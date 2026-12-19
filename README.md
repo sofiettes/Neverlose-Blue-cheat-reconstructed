@@ -270,10 +270,12 @@ The [wrapper baseline audit](Neverlose/research-tools/WRAPPER_BASELINE.md)
 records how startup patches and runtime bindings affect the raw-core component
 proofs. Those changes are being reconciled before native integration claims.
 
-I paused the next cleanup extension after its source review, strict compile/link and
-20 Python reference profiles. The [paused research snapshot](Neverlose/research-tools/source/error-context-cleanup/README.md)
-includes the draft source, saved results and 33 unevaluated input profiles.
-Full C++ behavior validation remains pending.
+I recorded a [follow-up cleanup validation checkpoint](Neverlose/research-tools/ERROR_CONTEXT_CLEANUP_CHECKPOINT.md)
+with 53 accepted reference profiles, 806 literal checks and a reviewed 346-case
+saved dataset. The 49-unit paired C++ fixture compiled and linked successfully.
+Its runtime validation and active-source integration remain pending. The
+[earlier research snapshot](Neverlose/research-tools/source/error-context-cleanup/README.md)
+preserves the source and input declarations as they stood before that follow-up.
 
 ## Build
 

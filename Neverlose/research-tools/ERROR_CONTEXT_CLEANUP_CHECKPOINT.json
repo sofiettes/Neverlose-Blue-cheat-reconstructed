@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "status": "saved reference results and static build audited; C++ runtime validation pending",
+  "checkpoint_basis_commit": "44030ff20b23251b499e8f833919020d9011225c",
+  "active_implementation": {
+    "basis_commit": "5dcd3634e58da2838330cf6c10f7404631558ec3",
+    "selected_instruction_locations": 611,
+    "entries": 22
+  },
+  "draft_selection": {
+    "entries": 24,
+    "instruction_locations": 746
+  },
+  "reference_groups": [
+    {
+      "group": "foundation",
+      "accepted_profiles": 20,
+      "constructor_attempts": 20,
+      "run_attempts": 20,
+      "literal_checks": 286,
+      "normal_outcomes": 10,
+      "guard_outcomes": 10
+    },
+    {
+      "group": "expanded_before_first_failure",
+      "accepted_profiles": 28,
+      "constructor_attempts": 29,
+      "run_attempts": 29,
+      "literal_checks": 440,
+      "normal_outcomes": 22,
+      "guard_outcomes": 6
+    },
+    {
+      "group": "corrected_and_unstarted_tail",
+      "accepted_profiles": 5,
+      "constructor_attempts": 5,
+      "run_attempts": 5,
+      "literal_checks": 80,
+      "normal_outcomes": 0,
+      "guard_outcomes": 5
+    }
+  ],
+  "reference_totals": {
+    "accepted_profiles": 53,
+    "constructor_attempts": 54,
+    "run_attempts": 54,
+    "literal_checks": 806,
+    "normal_outcomes": 32,
+    "guard_outcomes": 21
+  },
+  "preserved_first_failure": {
+    "case": "C746_FULL029",
+    "category": "input declaration mismatch",
+    "included_in_accepted_dataset": false,
+    "distinct_corrected_replacement": "C746_REPAIR029"
+  },
+  "saved_dataset": {
+    "cases": 346,
+    "case_groups": [
+      293,
+      20,
+      28,
+      5
+    ],
+    "reference_model_evaluations_during_assembly": 0,
+    "coverage": {
+      "PCs": 746,
+      "local_edges": 786,
+      "typed_sites": 78,
+      "actual_sites": 17,
+      "RET_sites": 28,
+      "normal_RET_sites": 28
+    },
+    "planned_cpp_invocations": 692,
+    "expected_cpp_normal": 386,
+    "expected_cpp_guards": 298,
+    "expected_cpp_poisoned": 8,
+    "expected_cpp_post_source_gp_queries": 1432,
+    "expected_cpp_post_source_fs0_queries": 662,
+    "cpp_execution_status": "pending"
+  },
+  "static_build": {
+    "translation_units": 49,
+    "ordinary_units": 22,
+    "observed_units": 22,
+    "fp_units": 3,
+    "abi_units": 1,
+    "fixture_units": 1,
+    "archives": 4,
+    "matching_archive_members": 48,
+    "runtime_validated": false,
+    "active_source_integration": false
+  },
+  "remaining_work": [
+    "Paired C++ behavior validation",
+    "Active source integration",
+    "Repository builds with testing enabled and disabled",
+    "Repository compatibility validation for this extension",
+    "Remaining algorithm and runtime dependencies",
+    "Full native core and game integration"
+  ],
+  "whole_binary_completion_percent": null,
+  "full_reconstruction_ETA": null,
+  "local_evidence_fingerprints": [
+    {
+      "report": "context746-reference-only20-r2-first-result.json",
+      "bytes": 11327,
+      "sha256": "1cde6d759989adb206d9fd834f448058c22b45e77968f38be4f376dcfb7f110a"
+    },
+    {
+      "report": "context746-reference-only20-r2-independent-result-review.json",
+      "bytes": 26758,
+      "sha256": "b08b87e5caf12e69a4403f12015ee03b1bf417f9d6288a679170875a793efcda"
+    },
+    {
+      "report": "context746-full-new33-r2-first-result.json",
+      "bytes": 15256,
+      "sha256": "87a3da03e4af040b0c710b4a1a78251efe1f4f7e7b5b022204b1d93aab1d84dc"
+    },
+    {
+      "report": "context746-full-new33-r2-independent-result-review.json",
+      "bytes": 13914,
+      "sha256": "6b45a5b82e7bb10d7f97c094eae520ee8c220f514883c20a08674217db0fbbd5"
+    },
+    {
+      "report": "context746-full-new33-r2-independent-result-acceptance.json",
+      "bytes": 579,
+      "sha256": "16e527a40bfd758c48ed009a552fc15fd5bf19db0d59ae15519d7bcc283b6592"
+    },
+    {
+      "report": "context746-full-final5-r1-first-result.json",
+      "bytes": 5019,
+      "sha256": "c076450db1e2ffc0429cdb097526800ca99c940ebcb7bbeaa3ad16fbc6e71bf4"
+    },
+    {
+      "report": "context746-full-final5-r1-independent-result-review.json",
+      "bytes": 7676,
+      "sha256": "a74295c8db94da5ae65bf3c191ad067409098e09a1d56129ba2626ec4fee6576"
+    },
+    {
+      "report": "context746-full-saved-inputs-r1-assembly-receipt.json",
+      "bytes": 106623,
+      "sha256": "c130b7197c56e2334c48e12add23e31c2186749c9a462fc1976b38a74d4ed67e"
+    },
+    {
+      "report": "context746-full-saved-inputs-r1-independent-assembly-review.json",
+      "bytes": 234566,
+      "sha256": "9446d41709ebb818485a75312436a6e0a12596850b2405563ee4dc7aee7e9254"
+    },
+    {
+      "report": "context746-paired-fixture-r1-first-compile-receipt.json",
+      "bytes": 57716,
+      "sha256": "fa74cac48f34b07e3c51a39f625a67afffd776e48479343c52c0ee6284ae5a04"
+    },
+    {
+      "report": "context746-paired-fixture-r1-independent-build-closure-review.json",
+      "bytes": 273549,
+      "sha256": "becfcfe3edf06becab7092200e6d8f247fa6d79bba194f787210baf127f6f154"
+    }
+  ],
+  "evidence_availability": "Fingerprints only. The report files and combined dataset remain local. This summary alone is not a standalone reproduction package."
+}
