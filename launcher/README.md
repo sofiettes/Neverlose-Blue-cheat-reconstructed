@@ -4,6 +4,17 @@ The Windows launcher for the bundled local Neverlose build. The corner badge is 
 
 The internal **Support me** dialog displays my public Litecoin, Bitcoin, and Ethereum addresses copied from the corresponding labeled buttons on my profile. Addresses are bundled as fixed text with full-address selection, copy buttons, and copied/error feedback. The launcher does not fetch addresses at runtime or initiate transactions. See [CHANGELOG.md](CHANGELOG.md).
 
+## Failure messages
+
+The current source displays the message from a serialized error and makes it
+selectable for copying. Missing messages and the literal text `[object Object]`
+use a readable fallback. A previously saved `[object Object]` string cannot
+recover the original error details.
+
+These are interface changes. Existing compiled releases require a separate
+rebuild to include them. The underlying cause of a failure still needs its own
+diagnosis.
+
 ## Build
 
 Use Bun 1.4.3, Rust 1.88 or newer, the Microsoft C++ build tools, and a Windows SDK. From this directory:

@@ -1,5 +1,12 @@
 # Launcher changelog
 
+## Unreleased
+
+- Display readable messages from serialized errors, including profile errors.
+- Show a fallback when a message is empty, missing or already reduced to `[object Object]`.
+- Stop progress animation after completion, failure or window cleanup.
+- Give failure messages the full panel width, wrapping, text selection and accessibility alerts.
+
 ## 1.1.6
 
 - Renamed the launcher to Neverlose, with an NL badge and matching application artwork.

@@ -81,6 +81,7 @@
   let themeVariables = $state('');
   let launchTimer: number | undefined;
   let closeTimer: number | undefined;
+  let progressFrame: number | undefined;
 
   const selectedVersionData = $derived(gitMetadata.releases[0]);
   const selectedVersionLabel = 'Latest';
@@ -127,13 +128,30 @@
     return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
   }
 
+  function errorMessage(error: unknown, fallback: string) {
+    // Tauri serializes LauncherError as { type, message }.
+    const message = error && typeof error === 'object' && 'message' in error
+      ? error.message
+      : error;
+    const text = typeof message === 'string' ? message.trim() : '';
+    return text && text !== '[object Object]' ? text : fallback;
+  }
+
+  function stopProgressAnimation() {
+    if (progressFrame !== undefined) {
+      cancelAnimationFrame(progressFrame);
+      progressFrame = undefined;
+    }
+  }
+
   onMount(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     if (hasTauriRuntime()) {
-      void listen<string>('lifecycle-error', (event) => {
+      void listen<unknown>('lifecycle-error', (event) => {
         window.clearTimeout(closeTimer);
-        launchError = event.payload;
+        stopProgressAnimation();
+        launchError = errorMessage(event.payload, 'The launcher returned no error details.');
         launchPending = false;
         view = 'details';
         progress = 0;
@@ -194,6 +212,9 @@
       disposed = true;
       unlisten?.();
       window.clearTimeout(bootTimer);
+      window.clearTimeout(launchTimer);
+      window.clearTimeout(closeTimer);
+      stopProgressAnimation();
       window.removeEventListener('contextmenu', blockContextMenu);
       window.removeEventListener('keydown', blockDevtoolsShortcuts, true);
       window.removeEventListener('mousedown', closeFloatingMenus, true);
@@ -411,7 +432,7 @@
       avatarDataUrl = rounded.dataUrl;
       profileError = '';
     } catch (error) {
-      profileError = String(error);
+      profileError = errorMessage(error, 'Could not load the profile image.');
     } finally {
       input.value = '';
     }
@@ -497,7 +518,7 @@
       applyLauncherSettings(settings);
       pendingAvatarBytes = null;
     } catch (error) {
-      profileError = String(error);
+      profileError = errorMessage(error, 'Could not save the profile.');
     } finally {
       profileSaving = false;
     }
@@ -549,29 +570,27 @@
 
   async function startLaunchProgress(versionToLaunch: string, configIdToLaunch: number | null, appid: number | null) {
     const startedAt = performance.now();
-    let finished = false;
+    stopProgressAnimation();
     const tick = () => {
       const elapsed = performance.now() - startedAt;
-      progress = finished ? 100 : Math.min(92, 18 + (elapsed / 3200) * 74);
-
-      if (!finished) {
-        requestAnimationFrame(tick);
-      }
+      progress = Math.min(92, 18 + (elapsed / 3200) * 74);
+      progressFrame = requestAnimationFrame(tick);
     };
 
-    requestAnimationFrame(tick);
+    progressFrame = requestAnimationFrame(tick);
 
     try {
       await invoke('download_and_launch_version', { tag: versionToLaunch, configId: configIdToLaunch, appid });
       // The Rust guardian keeps the managed session alive after this window hides.
-      finished = true;
+      stopProgressAnimation();
       progress = 100;
       closeTimer = window.setTimeout(() => {
         if (launchPending && !launchError) void appWindow?.close().catch(() => undefined);
       }, 1000);
     } catch (error) {
       console.warn('Failed to launch selected version', error);
-      launchError = String(error);
+      stopProgressAnimation();
+      launchError = errorMessage(error, 'The launcher returned no error details.');
       launchPending = false;
       view = 'details';
       progress = 0;
@@ -845,7 +864,7 @@
             </div>
 
             {#if profileError}
-              <p class="profile-error">{profileError}</p>
+              <p class="profile-error" role="alert" data-no-drag>{profileError}</p>
             {/if}
 
             {#if pendingAvatarBytes}
@@ -936,12 +955,12 @@
 
              <div class="detail-body">
               {#if launchError}
-                <div class="launch-error" transition:fade={{ duration: 150 }}>
+                <div class="launch-error" role="alert" transition:fade={{ duration: 150 }}>
                   <button aria-label="Dismiss error" class="launch-error-close" onclick={() => launchError = ''}>
                     {@render IconClose()}
                   </button>
                   <div class="launch-error-title">Launch Failed</div>
-                  <div class="launch-error-message">{launchError}</div>
+                  <div class="launch-error-message" data-no-drag>{launchError}</div>
                 </div>
               {:else}
                 <div class="metadata">
@@ -1374,7 +1393,7 @@
   }
 
   .profile-error {
-    @apply mt-[7px] mb-0 text-center text-[11px] leading-[1.35] text-[#ff8d8d];
+    @apply mt-[7px] mb-0 max-h-[45px] overflow-y-auto text-center text-[11px] leading-[1.35] text-[#ff8d8d];
   }
 
   .profile-actions {
@@ -1926,7 +1945,7 @@
   }
 
   .launch-error {
-    @apply relative flex flex-col items-center justify-center text-center p-6 h-[215px] box-border;
+    @apply relative col-span-full min-w-0 flex flex-col items-center justify-center text-center p-6 h-[195px] box-border;
     color: #ff8d8d;
   }
 
@@ -1935,7 +1954,14 @@
   }
 
   .launch-error-message {
-    @apply text-xs font-light leading-[1.4] overflow-y-auto max-h-[140px] px-2 text-[rgba(255,141,141,0.85)];
+    @apply max-w-full box-border text-xs leading-[1.4] overflow-y-auto max-h-[120px] px-2 text-[rgba(255,141,141,0.95)];
+  }
+
+  .launch-error-message,
+  .profile-error {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    user-select: text;
   }
 
   .launch-error-close {
