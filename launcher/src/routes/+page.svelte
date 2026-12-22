@@ -5,30 +5,12 @@
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { listen } from '@tauri-apps/api/event';
-
-  type Game = 'cs2-csgo_legacy' | 'csgo';
-  type View = 'boot' | 'launcher' | 'details' | 'closingDetails' | 'launching';
-  type InstalledGames = {
-    cs2_legacy_branch: boolean;
-    csgo_standalone: boolean;
-  };
-  type ConfigEntry = {
-    entry_id: number;
-    name: string;
-  };
-  type LauncherVersion = {
-    tag: string;
-    name: string;
-    changelog: string;
-    updated_at: string;
-    url: string;
-    assets: LauncherAsset[];
-  };
-  type LauncherAsset = {
-    name: string;
-    url: string;
-    size: number;
-  };
+  import { roundedAvatarPng } from '$lib/profile-image';
+  import { errorMessage } from '$lib/errors';
+  import type {
+    Game, View, InstalledGames, ConfigEntry, LauncherVersion, LauncherAsset,
+    LauncherTheme, LauncherSettings, LauncherGitMetadata
+  } from '$lib/launcher-types';
 
   const GITHUB_URL = 'https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed?tab=GPL-3.0-1-ov-file';
   // Public addresses copied from the labeled buttons on e-z.bio/sofiette.
@@ -99,23 +81,6 @@
   });
 
 
-  type LauncherTheme = {
-    source: string;
-    variables: Record<string, string>;
-  };
-
-  type LauncherSettings = {
-    username: string;
-    avatar_data_url: string | null;
-    selected_config_id: number | null;
-    configs: ConfigEntry[];
-  };
-
-  type LauncherGitMetadata = {
-    releases: LauncherVersion[];
-    nightlies: LauncherVersion[];
-  };
-
   function getOptionalCurrentWindow() {
     try {
       return getCurrentWindow();
@@ -126,15 +91,6 @@
 
   function hasTauriRuntime() {
     return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-  }
-
-  function errorMessage(error: unknown, fallback: string) {
-    // Tauri serializes LauncherError as { type, message }.
-    const message = error && typeof error === 'object' && 'message' in error
-      ? error.message
-      : error;
-    const text = typeof message === 'string' ? message.trim() : '';
-    return text && text !== '[object Object]' ? text : fallback;
   }
 
   function stopProgressAnimation() {
@@ -443,53 +399,6 @@
     avatarDataUrl = avatarDataUrlBeforeEdit;
     pendingAvatarBytes = null;
     profileError = '';
-  }
-
-  async function roundedAvatarPng(file: File) {
-    const source = await fileToDataUrl(file);
-    const image = await loadImage(source);
-    const size = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const context = canvas.getContext('2d');
-    if (!context) {
-      throw new Error('Could not prepare profile image.');
-    }
-
-    const edge = Math.min(image.naturalWidth, image.naturalHeight);
-    const sx = (image.naturalWidth - edge) / 2;
-    const sy = (image.naturalHeight - edge) / 2;
-    context.clearRect(0, 0, size, size);
-    context.save();
-    context.beginPath();
-    context.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
-    context.clip();
-    context.drawImage(image, sx, sy, edge, edge, 0, 0, size, size);
-    context.restore();
-
-    const dataUrl = canvas.toDataURL('image/png');
-    const response = await fetch(dataUrl);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    return { bytes, dataUrl };
-  }
-
-  function loadImage(src: string) {
-    return new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('Could not load profile image.'));
-      image.src = src;
-    });
-  }
-
-  function fileToDataUrl(file: File) {
-    return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ''));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
   }
 
   async function saveProfile() {

@@ -1,0 +1,62 @@
+name: Source-only smoke
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-and-native:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Python contracts and source identities
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s Neverlose/tools/tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python Neverlose/tools/check_source_boundary.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: MSVC Win32 authored-source smoke
+        shell: pwsh
+        run: ./Neverlose/build.ps1 -Generator 'Visual Studio 17 2022' -BuildDirectory Neverlose/build/ci-smoke
+
+  rust-libraries:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install documented minimum Rust toolchain
+        shell: pwsh
+        run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Shared profiles
+        shell: pwsh
+        run: cargo +1.88.0 test --manifest-path shared/cloud-profile/Cargo.toml --locked
+      - name: Server library without private assets
+        shell: pwsh
+        run: cargo +1.88.0 test --manifest-path runtime/server/rust-server/Cargo.toml --lib --locked
+      - name: Launcher process lifecycle contracts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          rustc +1.88.0 --edition=2021 --test launcher/src-tauri/src/session_monitor.rs -o artifacts/session-monitor-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./artifacts/session-monitor-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,5 +1,49 @@
 # Building Neverlose
 
+## Supported source-only smoke build
+
+The supported first build needs no original binary or private data. From the
+repository root on Windows:
+
+```powershell
+.\Neverlose\build.ps1
+```
+
+The script selects installed MSVC x86 tools from Visual Studio 2022 or 2026,
+prefers that installation's bundled CMake, builds `fc_smoke`, and runs only
+CTest's `smoke` label. The smoke target checks source identities and builds
+four authored suites: bit writer, shot feedback, shot-result geometry and
+candidate result. It never launches a game, server, injector or original core.
+
+For explicit CMake entry points, run from this directory:
+
+```powershell
+cmake --preset windows-x86-2022
+cmake --build --preset windows-x86-2022
+ctest --preset windows-x86-2022
+```
+
+Use the `windows-x86-2026` presets with Visual Studio 2026 and a CMake version
+supporting that generator. The legacy `windows-x86` preset name remains a
+VS 2026 alias. `build.ps1 -Generator 'Visual Studio 17 2022'` chooses explicitly;
+use a fresh `-BuildDirectory` when switching generators.
+
+| Scope | How to select it | Boundary |
+| --- | --- | --- |
+| Smoke (default) | `build.ps1` / `fc_smoke` / the smoke presets | Small supported source-only check |
+| Individual research component | An existing documented `--target` and matching CTest `-R` | Available without making every research target part of the default build |
+| All research targets | `build.ps1 -Scope Extended` or `FC_BUILD_EXTENDED_RESEARCH=ON` | Larger experimental graph; unfinished/WIP targets may fail |
+| Full Core/DLL | `build.ps1 -Scope Full` or `FC_BUILD_FULL_CORE=ON` | Currently unavailable: configure fails clearly when the excluded table is absent |
+
+Without `FC_BUILD_EXTENDED_RESEARCH`, unqualified builds default to the smoke
+aggregate. Use its test preset or `ctest -L '^smoke$'`; an unfiltered CTest run
+also lists experimental programs that were not built. `BUILD_TESTING=OFF`
+builds the same four smoke libraries plus source checks, without executables.
+
+The recipes below retain detailed component and historical validation scopes.
+They do not claim a complete reconstructed or gameplay-integrated core. For
+the source layers and terms, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Prerequisites
 
 - Windows with MSVC x86 C++ desktop tools and a Windows SDK.
@@ -15,7 +59,7 @@ Run from the `Neverlose` source directory (containing this file and
 `CMakeLists.txt`) in PowerShell with CMake on `PATH`:
 
 ```powershell
-cmake -S . -B build/full -G "Visual Studio 18 2026" -A Win32 -DBUILD_TESTING=ON
+cmake -S . -B build/full -G "Visual Studio 18 2026" -A Win32 -DBUILD_TESTING=ON -DFC_BUILD_FULL_CORE=ON -DFC_BUILD_EXTENDED_RESEARCH=ON
 cmake --build build/full --config Release --parallel 3
 ctest --test-dir build/full -C Release --output-on-failure
 ```
@@ -23,10 +67,17 @@ ctest --test-dir build/full -C Release --output-on-failure
 For Visual Studio 2022, use `-G "Visual Studio 17 2022"` with an appropriate CMake installation. The existing convenience script accepts `-Generator` and `-BuildDirectory`:
 
 ```powershell
-.\build.ps1 -Generator 'Visual Studio 18 2026' -BuildDirectory .\build\full
+.\build.ps1 -Generator 'Visual Studio 18 2026' -BuildDirectory .\build\full -Scope Full
 ```
 
-Configuration can succeed while compilation fails: `src/uniform_random_exp.cpp` includes the intentionally excluded `src/uniform_random_exp_tables.inc`. That file contains exact proprietary-module data whose redistribution rights remain unresolved. Consequently `fc_core`, `neverlose_experimental.dll`, the mock application and dependent full-suite tests are not standalone buildable in this candidate. Supplying a private file to make them compile would not validate the public source closure. No approximation or replacement implementation has been inserted.
+The explicit full-core configuration fails before compilation because
+`src/uniform_random_exp.cpp` includes the intentionally excluded
+`src/uniform_random_exp_tables.inc`. That file contains exact proprietary-module
+data whose redistribution rights remain unresolved. Consequently `fc_core`,
+`neverlose_experimental.dll`, the mock application and dependent full-suite
+tests are not standalone buildable in this candidate. Supplying a private file
+would not validate the public source closure. No approximation or replacement
+implementation has been inserted.
 
 ## Native power source graph
 

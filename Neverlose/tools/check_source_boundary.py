@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from research_manifest import validate_research_transformations
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -122,6 +123,12 @@ if runtime_manifest.is_file():
         if record.get("candidate_matches_original_raw_sha256") is not (record.get("source_sha256") == record["candidate_sha256"]):
             errors.append(f"inconsistent original/candidate runtime identity: {record['path']}")
         runtime_imports_checked += 1
+research_root = root / "research-tools"
+research_metadata = json.loads((research_root / "TRANSFORMATIONS.json").read_text(encoding="utf-8"))
+research_validation = validate_research_transformations(research_root, research_metadata)
+errors.extend(research_validation["errors"])
+candidate_eol_normalizations += research_validation["normalized"]
+
 third_party_checked = 0
 for pin in root.glob("third_party/*/SOURCE_MANIFEST.json"):
     vendor_root = pin.parent.resolve()
@@ -156,6 +163,8 @@ result = {"passed": not errors, "source_files_checked": checked,
           "recovered_branding_derivations_checked": derived_checked,
           "static_tool_hashes_checked": static_tools_checked,
           "runtime_import_hashes_checked": runtime_imports_checked,
+          "research_transformation_hashes_checked": research_validation["checked"],
+          "research_transformation_source_records": research_validation["source_records"],
           "canonical_candidate_hashes_checked": candidate_hashes_checked,
           "working_copy_eol_normalizations": candidate_eol_normalizations,
           "third_party_source_hashes_checked": third_party_checked,

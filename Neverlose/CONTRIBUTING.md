@@ -1,6 +1,13 @@
 # Contributing
 
-This is a local release candidate with unresolved source/data rights and no project-wide licence. Resolve those issues before public distribution or accepting public contributions under a new grant.
+Project source is provided under the repository's [GPL-3.0 license](../LICENSE),
+subject to the retained third-party notices. The original closed-source core,
+private runtime inputs and excluded proprietary data are separate; publishing
+this source does not establish rights to redistribute those inputs.
+
+Start with the [architecture and terminology](ARCHITECTURE.md). The playable
+binary-backed runtime and the experimental source reconstruction have different
+build and integration boundaries.
 
 Use the existing CMake architecture and explicit experimental interfaces. Keep sources readable. Preserve vendored sources and their original notices; update their hash manifests only after reviewing an intentional upstream revision change.
 

@@ -43,3 +43,7 @@ sha2 = "0.10"
 thiserror = "2"
 keyvalues-parser = "0.2"
 tokio = { version = "1", features = ["fs", "io-util"] }
+nl-cloud-profile = { path = "../../shared/cloud-profile" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

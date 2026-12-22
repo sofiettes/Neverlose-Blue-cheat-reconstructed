@@ -1,6 +1,8 @@
 {
   "schema": 1,
   "scope": "research .py/.cpp/.h/.hpp/.inc source only; no output/data/binaries",
+  "staged_normalization": "git-text-lf",
+  "staged_pin_scope": "Current staged file identities after CRLF-to-LF normalization; source_sha256 remains the immutable original input identity. The separate error-context-cleanup archive has its own manifest.",
   "source_count": 171,
   "counts": {
     "hold_instruction_proof": 73,
@@ -1298,7 +1300,8 @@
       "disposition": "staged_source_only",
       "reason": "text-only authored/native RNG comparator; private capture omitted",
       "staged_path": "source/vstdlib-rng/native-reference-run-1/compare_vm_rng.py",
-      "staged_sha256": "8082d2179dc2e6199a0cd9b21c6d4d22b98f59dc7b969e6b72be543e524e7590",
+      "prior_staged_sha256": "8082d2179dc2e6199a0cd9b21c6d4d22b98f59dc7b969e6b72be543e524e7590",
+      "staged_sha256": "1f79a883e817aa06c1b7157c301f41881c5977d7450761ed69c7b28cc9dc9dc3",
       "transformations": [
         "capture directory, output directory, guest identity/paths and address delta -> explicit environment",
         "all generated output routed to required external FC_RESEARCH_OUTPUT_DIR; public-tree paths rejected",
@@ -1312,7 +1315,8 @@
       "disposition": "staged_source_only",
       "reason": "text-only authored/native RNG comparator; private capture omitted",
       "staged_path": "source/vstdlib-rng/native-reference-run-2/compare_vm_rng.py",
-      "staged_sha256": "140f5e24a6ffd50eb5df57e22f72eb97820129059c270d21924dfb56260feb7a",
+      "prior_staged_sha256": "140f5e24a6ffd50eb5df57e22f72eb97820129059c270d21924dfb56260feb7a",
+      "staged_sha256": "f12ef89ba680a5976ead039cc927650b8f76f2e9646700b89cbbb98c1cb09c4f",
       "transformations": [
         "capture directory, output directory, guest identity/paths and address delta -> explicit environment",
         "all generated output routed to required external FC_RESEARCH_OUTPUT_DIR; public-tree paths rejected",
@@ -1392,7 +1396,8 @@
       "disposition": "staged_source_only",
       "reason": "strict text-only per-action comparator; private captures and media omitted",
       "staged_path": "source/vstdlib-rng/native-reference-run-3/private-workflow/compare_run3.py",
-      "staged_sha256": "ba7c33fb11501db6d1cd3bfa983ac23cfbde6feaeefdd9b11848897bea47ddab",
+      "prior_staged_sha256": "ba7c33fb11501db6d1cd3bfa983ac23cfbde6feaeefdd9b11848897bea47ddab",
+      "staged_sha256": "2db5bfcf1fcffdfd191b353b3121d06fdc8edb704b4eac0d981e68941df07360",
       "transformations": [
         "archived input, guest identity, authored source/probe locations -> explicit environment where present",
         "all generated output routed to required external FC_RESEARCH_OUTPUT_DIR; public-tree paths rejected",

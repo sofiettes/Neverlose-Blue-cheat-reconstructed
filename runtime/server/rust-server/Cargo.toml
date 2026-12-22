@@ -24,8 +24,12 @@ rustls = { version = "0.23", features = ["ring"] }
 rcgen = "0.13"
 notify = { version = "7", default-features = false }
 indexmap = "2"
+nl-cloud-profile = { path = "../../../shared/cloud-profile" }
 
 [profile.release]
 strip = "symbols"
 debug = 0
 lto = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

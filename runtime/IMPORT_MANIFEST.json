@@ -3288,13 +3288,23 @@
       "source_display_path": "Neverlose/server/rust-server/Cargo.lock",
       "source_sha256": "7feafe8ce79ce6c34805efcf31ae3f772389684471a968397ca7726f5b6a0790",
       "pre_branding_candidate_sha256": "7feafe8ce79ce6c34805efcf31ae3f772389684471a968397ca7726f5b6a0790",
-      "candidate_sha256": "7feafe8ce79ce6c34805efcf31ae3f772389684471a968397ca7726f5b6a0790",
-      "candidate_bytes": 47660,
-      "branding_byte_identical": true,
+      "candidate_sha256": "2e06fa2f86accab44beb83ddeb5cf3ba42021884f567e705c128de4fe805d4d5",
+      "candidate_bytes": 49904,
+      "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "a458d910281c1c4a307c5ba9fd9eb1133972c13c",
+      "candidate_git_blob_oid": "35bb0423880151f045ec79d903e785ffbc1af93c",
       "pre_branding_git_blob_oid": "a458d910281c1c4a307c5ba9fd9eb1133972c13c",
-      "candidate_matches_original_raw_sha256": true
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "7feafe8ce79ce6c34805efcf31ae3f772389684471a968397ca7726f5b6a0790",
+      "pre_hardening_git_blob_oid": "a458d910281c1c4a307c5ba9fd9eb1133972c13c",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "7feafe8ce79ce6c34805efcf31ae3f772389684471a968397ca7726f5b6a0790",
+          "to_candidate_sha256": "2e06fa2f86accab44beb83ddeb5cf3ba42021884f567e705c128de4fe805d4d5",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/Cargo.toml",
@@ -3303,13 +3313,23 @@
       "source_display_path": "Neverlose/server/rust-server/Cargo.toml",
       "source_sha256": "e370b78a3ff2284728f69216a8c8c7a9788aa387facbb5fcd1a7ca9191563bc8",
       "pre_branding_candidate_sha256": "2e3050cdaa042bea66220e86ddac24130b8ba468ee82d5f7e6df358a8ae9b67b",
-      "candidate_sha256": "2e3050cdaa042bea66220e86ddac24130b8ba468ee82d5f7e6df358a8ae9b67b",
-      "candidate_bytes": 852,
-      "branding_byte_identical": true,
+      "candidate_sha256": "010b5ed5845253572cc4f11e124bf200d2ce547d3b9649d9eff4abe6d6cbd41b",
+      "candidate_bytes": 1048,
+      "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "90cf93585daeb586b44c9cadf2800869e3c8419e",
+      "candidate_git_blob_oid": "c90905fb3c586fed87c0f9096e2fc873dbd58da7",
       "pre_branding_git_blob_oid": "90cf93585daeb586b44c9cadf2800869e3c8419e",
-      "candidate_matches_original_raw_sha256": false
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "2e3050cdaa042bea66220e86ddac24130b8ba468ee82d5f7e6df358a8ae9b67b",
+      "pre_hardening_git_blob_oid": "90cf93585daeb586b44c9cadf2800869e3c8419e",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "2e3050cdaa042bea66220e86ddac24130b8ba468ee82d5f7e6df358a8ae9b67b",
+          "to_candidate_sha256": "010b5ed5845253572cc4f11e124bf200d2ce547d3b9649d9eff4abe6d6cbd41b",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/branding/Pink.style",
@@ -3633,13 +3653,23 @@
       "source_display_path": "Neverlose/server/rust-server/src/storage/default_style.rs",
       "source_sha256": "cf78301eb410a38bb8fd369b3a1039552d8e9cf941244f5576fd702536b18623",
       "pre_branding_candidate_sha256": "cf78301eb410a38bb8fd369b3a1039552d8e9cf941244f5576fd702536b18623",
-      "candidate_sha256": "8df45f375d636bc100d4821a1ade58a66d2640c9807bdd498efa9c04b555d752",
-      "candidate_bytes": 6191,
+      "candidate_sha256": "78d53d2e3ec16da63f1bbd5691dd85a6b18447f9b6a71e12f400bf76245778d4",
+      "candidate_bytes": 6698,
       "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "234f7bc4325c5cf73b75e5325680b7122d8e6c85",
+      "candidate_git_blob_oid": "044c2b99b1d1d2eeaa3703adf244e9ac9e0e22f0",
       "pre_branding_git_blob_oid": "21973344ec6342dc96f9784dc4e4e0aa849e339a",
-      "candidate_matches_original_raw_sha256": false
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "8df45f375d636bc100d4821a1ade58a66d2640c9807bdd498efa9c04b555d752",
+      "pre_hardening_git_blob_oid": "234f7bc4325c5cf73b75e5325680b7122d8e6c85",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "8df45f375d636bc100d4821a1ade58a66d2640c9807bdd498efa9c04b555d752",
+          "to_candidate_sha256": "78d53d2e3ec16da63f1bbd5691dd85a6b18447f9b6a71e12f400bf76245778d4",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/src/storage/files.rs",
@@ -3648,13 +3678,23 @@
       "source_display_path": "Neverlose/server/rust-server/src/storage/files.rs",
       "source_sha256": "2a8b542a675a6212c752198696b3dfa3f60730c58747f55c4e3286f152ba3779",
       "pre_branding_candidate_sha256": "2a8b542a675a6212c752198696b3dfa3f60730c58747f55c4e3286f152ba3779",
-      "candidate_sha256": "2a8b542a675a6212c752198696b3dfa3f60730c58747f55c4e3286f152ba3779",
-      "candidate_bytes": 2276,
-      "branding_byte_identical": true,
+      "candidate_sha256": "e752f7497a10e795cd981fe22e2ce20ddf99709c9f630e06e8e4a8bd16ba89e3",
+      "candidate_bytes": 2416,
+      "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "06859d2a5bda7f7df0118c18cda259704c2f8b17",
+      "candidate_git_blob_oid": "10170b827945bf2bbe51145e9e3929b69133569e",
       "pre_branding_git_blob_oid": "06859d2a5bda7f7df0118c18cda259704c2f8b17",
-      "candidate_matches_original_raw_sha256": true
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "2a8b542a675a6212c752198696b3dfa3f60730c58747f55c4e3286f152ba3779",
+      "pre_hardening_git_blob_oid": "06859d2a5bda7f7df0118c18cda259704c2f8b17",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "2a8b542a675a6212c752198696b3dfa3f60730c58747f55c4e3286f152ba3779",
+          "to_candidate_sha256": "e752f7497a10e795cd981fe22e2ce20ddf99709c9f630e06e8e4a8bd16ba89e3",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/src/storage/mod.rs",
@@ -3663,13 +3703,23 @@
       "source_display_path": "Neverlose/server/rust-server/src/storage/mod.rs",
       "source_sha256": "aa00d514b113f6215d29b721afecdc240ff36be3a690a42121cf563745970c06",
       "pre_branding_candidate_sha256": "aa00d514b113f6215d29b721afecdc240ff36be3a690a42121cf563745970c06",
-      "candidate_sha256": "aa00d514b113f6215d29b721afecdc240ff36be3a690a42121cf563745970c06",
-      "candidate_bytes": 9133,
-      "branding_byte_identical": true,
+      "candidate_sha256": "e50dc31c3d9a03828bbc77108d7bb59f8c745329e03bccee5f280a6bff58f933",
+      "candidate_bytes": 12280,
+      "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "8493dfa2544d4357a500ed421fcbe8d46bfb4b51",
+      "candidate_git_blob_oid": "95b794b9bb69ecd9b4bd083d55c9e4ed0573b1d7",
       "pre_branding_git_blob_oid": "8493dfa2544d4357a500ed421fcbe8d46bfb4b51",
-      "candidate_matches_original_raw_sha256": true
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "aa00d514b113f6215d29b721afecdc240ff36be3a690a42121cf563745970c06",
+      "pre_hardening_git_blob_oid": "8493dfa2544d4357a500ed421fcbe8d46bfb4b51",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "aa00d514b113f6215d29b721afecdc240ff36be3a690a42121cf563745970c06",
+          "to_candidate_sha256": "e50dc31c3d9a03828bbc77108d7bb59f8c745329e03bccee5f280a6bff58f933",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/src/storage/scan.rs",
@@ -3678,13 +3728,23 @@
       "source_display_path": "Neverlose/server/rust-server/src/storage/scan.rs",
       "source_sha256": "a883f19d8bd9b0b342b79a6410e827c14037e9c3c99410611724891f7c0395c5",
       "pre_branding_candidate_sha256": "a883f19d8bd9b0b342b79a6410e827c14037e9c3c99410611724891f7c0395c5",
-      "candidate_sha256": "a883f19d8bd9b0b342b79a6410e827c14037e9c3c99410611724891f7c0395c5",
-      "candidate_bytes": 7976,
-      "branding_byte_identical": true,
+      "candidate_sha256": "64b6f237e29a1efdd58c769e831843430dcda5dc25cedde85475f5decb7d5bb6",
+      "candidate_bytes": 8375,
+      "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "20ff9a3517705b7a9cc5a89ffec2a3d1e459c7cc",
+      "candidate_git_blob_oid": "8efde0f7645bc12a0c9c5f580c049962558d8c36",
       "pre_branding_git_blob_oid": "20ff9a3517705b7a9cc5a89ffec2a3d1e459c7cc",
-      "candidate_matches_original_raw_sha256": true
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "a883f19d8bd9b0b342b79a6410e827c14037e9c3c99410611724891f7c0395c5",
+      "pre_hardening_git_blob_oid": "20ff9a3517705b7a9cc5a89ffec2a3d1e459c7cc",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "a883f19d8bd9b0b342b79a6410e827c14037e9c3c99410611724891f7c0395c5",
+          "to_candidate_sha256": "64b6f237e29a1efdd58c769e831843430dcda5dc25cedde85475f5decb7d5bb6",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/src/storage/trash.rs",
@@ -3693,13 +3753,23 @@
       "source_display_path": "Neverlose/server/rust-server/src/storage/trash.rs",
       "source_sha256": "62069dbfdc2bc2d49545fac4528180c5895d574d58166ca2d5200c221a3c0ffb",
       "pre_branding_candidate_sha256": "62069dbfdc2bc2d49545fac4528180c5895d574d58166ca2d5200c221a3c0ffb",
-      "candidate_sha256": "62069dbfdc2bc2d49545fac4528180c5895d574d58166ca2d5200c221a3c0ffb",
-      "candidate_bytes": 6520,
-      "branding_byte_identical": true,
+      "candidate_sha256": "13f420f0187e50dd74f0155a32215b5f8166ad730893e202b504363f573ce6f5",
+      "candidate_bytes": 5903,
+      "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "27b7084e1cdd03d1f77c71b24c652a649860ccc8",
+      "candidate_git_blob_oid": "9fdb4819ba6afbd8c84a193a103d5be99e5e2b6a",
       "pre_branding_git_blob_oid": "27b7084e1cdd03d1f77c71b24c652a649860ccc8",
-      "candidate_matches_original_raw_sha256": true
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "62069dbfdc2bc2d49545fac4528180c5895d574d58166ca2d5200c221a3c0ffb",
+      "pre_hardening_git_blob_oid": "27b7084e1cdd03d1f77c71b24c652a649860ccc8",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "62069dbfdc2bc2d49545fac4528180c5895d574d58166ca2d5200c221a3c0ffb",
+          "to_candidate_sha256": "13f420f0187e50dd74f0155a32215b5f8166ad730893e202b504363f573ce6f5",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/src/storage/types.rs",
@@ -3708,13 +3778,23 @@
       "source_display_path": "Neverlose/server/rust-server/src/storage/types.rs",
       "source_sha256": "ca7f33af98fdb3911bb67b48b0519deb835824d83487152b626f89bbdac9167c",
       "pre_branding_candidate_sha256": "ca7f33af98fdb3911bb67b48b0519deb835824d83487152b626f89bbdac9167c",
-      "candidate_sha256": "ca7f33af98fdb3911bb67b48b0519deb835824d83487152b626f89bbdac9167c",
-      "candidate_bytes": 1349,
-      "branding_byte_identical": true,
+      "candidate_sha256": "596be0f5bd1e987d86b431d85a42769d284154565d4e0eea350c7e5b20f5db1e",
+      "candidate_bytes": 1379,
+      "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "fdc536b0275de7dd3bf091ae4d713a6970385d8b",
+      "candidate_git_blob_oid": "1cc68d6c43d1ec587ce14ebab35de5a590c38e60",
       "pre_branding_git_blob_oid": "fdc536b0275de7dd3bf091ae4d713a6970385d8b",
-      "candidate_matches_original_raw_sha256": true
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "ca7f33af98fdb3911bb67b48b0519deb835824d83487152b626f89bbdac9167c",
+      "pre_hardening_git_blob_oid": "fdc536b0275de7dd3bf091ae4d713a6970385d8b",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "ca7f33af98fdb3911bb67b48b0519deb835824d83487152b626f89bbdac9167c",
+          "to_candidate_sha256": "596be0f5bd1e987d86b431d85a42769d284154565d4e0eea350c7e5b20f5db1e",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/src/storage/util.rs",
@@ -3723,13 +3803,23 @@
       "source_display_path": "Neverlose/server/rust-server/src/storage/util.rs",
       "source_sha256": "48258983521a79aa62156a4bc37135ed4604f3647b49914ee55193a83dc563e9",
       "pre_branding_candidate_sha256": "48258983521a79aa62156a4bc37135ed4604f3647b49914ee55193a83dc563e9",
-      "candidate_sha256": "48258983521a79aa62156a4bc37135ed4604f3647b49914ee55193a83dc563e9",
-      "candidate_bytes": 1899,
-      "branding_byte_identical": true,
+      "candidate_sha256": "1ee94f7b8a72595bc3420c681881aca08c8185d6f3d02d854d9efd715428a19c",
+      "candidate_bytes": 4231,
+      "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "252908f64b800da79cf8056eca4945ce9312b1a3",
+      "candidate_git_blob_oid": "6ebd5cfa9bb5ae3bce450f27e3dc0deb3c958804",
       "pre_branding_git_blob_oid": "252908f64b800da79cf8056eca4945ce9312b1a3",
-      "candidate_matches_original_raw_sha256": true
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "48258983521a79aa62156a4bc37135ed4604f3647b49914ee55193a83dc563e9",
+      "pre_hardening_git_blob_oid": "252908f64b800da79cf8056eca4945ce9312b1a3",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "48258983521a79aa62156a4bc37135ed4604f3647b49914ee55193a83dc563e9",
+          "to_candidate_sha256": "1ee94f7b8a72595bc3420c681881aca08c8185d6f3d02d854d9efd715428a19c",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     },
     {
       "path": "runtime/server/rust-server/src/tls.rs",
@@ -3768,13 +3858,23 @@
       "source_display_path": "Neverlose/server/rust-server/src/ws.rs",
       "source_sha256": "fd2862b32c36c0c53d150415bd252debc643ce298fe3d7235d6802c245f167a4",
       "pre_branding_candidate_sha256": "fd2862b32c36c0c53d150415bd252debc643ce298fe3d7235d6802c245f167a4",
-      "candidate_sha256": "34f93f4bb9537f5c8a8d33b68037400b765c246874a73800f42d28dfef0e8537",
-      "candidate_bytes": 28728,
+      "candidate_sha256": "10e5c187631f0a7351f64c29d726fc6b85e5ef4e4dac8cecf6b95a21581a4d89",
+      "candidate_bytes": 27460,
       "branding_byte_identical": false,
       "candidate_normalization": "git-text-lf",
-      "candidate_git_blob_oid": "dca91b59fdcb140f15f4aede4946329687552063",
+      "candidate_git_blob_oid": "e8f069c73114eb411e9f1b853f5fe9f72047e29d",
       "pre_branding_git_blob_oid": "0b4c0ac7c7978af71cb75583dd230053b4189306",
-      "candidate_matches_original_raw_sha256": false
+      "candidate_matches_original_raw_sha256": false,
+      "pre_hardening_candidate_sha256": "34f93f4bb9537f5c8a8d33b68037400b765c246874a73800f42d28dfef0e8537",
+      "pre_hardening_git_blob_oid": "dca91b59fdcb140f15f4aede4946329687552063",
+      "local_modifications": [
+        {
+          "change": "data-integrity-and-supported-build-hardening",
+          "from_candidate_sha256": "34f93f4bb9537f5c8a8d33b68037400b765c246874a73800f42d28dfef0e8537",
+          "to_candidate_sha256": "10e5c187631f0a7351f64c29d726fc6b85e5ef4e4dac8cecf6b95a21581a4d89",
+          "description": "Maintained source changes after import: storage retention/transactions, single-writer profile integration, source-only tests and dependency wiring. Original upstream source identity is unchanged."
+        }
+      ]
     }
   ],
   "schema_version": 2,
@@ -3785,8 +3885,9 @@
   "candidate_hash_policy": "candidate/sha256 and candidate_bytes identify canonical Git blob bytes under each record candidate_normalization. git-text-lf replaces CRLF with LF only; none preserves exact bytes. Original/source hashes remain immutable raw upstream pins. Branding identity compares the pre-branding Git content under the same candidate policy, never Windows checkout EOL artifacts.",
   "canonical_candidate_summary": {
     "pinned_files": 248,
-    "branding_derived_files": 7,
-    "unchanged_pre_branding_git_files": 241,
-    "identity_basis": "Pre-branding and current Git content under the same per-record candidate_normalization; upstream raw source hashes are separate."
-  }
+    "branding_derived_files": 15,
+    "unchanged_pre_branding_git_files": 233,
+    "identity_basis": "Legacy branding fields compare pre-branding and current canonical Git content, including subsequent maintained functional changes. They measure baseline identity, not attribution of every difference to branding. Original raw upstream pins remain immutable."
+  },
+  "maintained_source_policy": "Imported source_sha256 and pre-branding pins remain historical identities. Current candidate pins include explicitly recorded local_modifications. Newly authored modules are not misrepresented as upstream imports."
 }

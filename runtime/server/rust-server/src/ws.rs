@@ -19,7 +19,6 @@ use crate::config::{AUTH_DATA, AUTH_MESSAGE};
 use crate::data::KEY_BIN;
 use crate::module_builder::LogEntryWithContent;
 use crate::response::{self, entry_type_id_from_name, entry_type_name};
-use crate::storage::LogEntryData;
 use crate::utils;
 use crate::{AppState, module_builder};
 
@@ -365,51 +364,11 @@ async fn handle_client_msg(
         } => {
             let type_str = entry_type_name(*entry_type);
 
-            let entry_id = match state.storage.next_entry_id().await {
-                Ok(id) => id,
-                Err(e) => {
-                    tracing::error!("{prefix} next entry_id error: {e}");
-                    return None;
-                }
-            };
-
-            let now_ts = utils::unix_timestamp();
-
-            let log_entry = LogEntryData {
-                entry_id,
-                timestamp: now_ts,
-                entry_type: type_str.to_string(),
-                author: username.to_string(),
-                name: name.clone(),
-                created_at: utils::now_iso(),
-                deleted_at: None,
-            };
-
-            if let Err(e) = state.storage.add_log_entry(log_entry).await {
-                tracing::error!("{prefix} add log entry error: {e}");
-                return None;
-            }
-
-            let initial_content = content.as_deref().unwrap_or("");
-            let mut actual_content = match state.storage.read_entry_content(entry_id).await {
-                Ok(Some(existing)) if !existing.is_empty() => existing,
-                _ => {
-                    if let Err(e) = state
-                        .storage
-                        .write_entry_content(entry_id, initial_content)
-                        .await
-                    {
-                        tracing::error!("{prefix} write content error: {e}");
-                        return None;
-                    }
-                    initial_content.to_string()
-                }
-            };
+            let mut actual_content = content.as_deref().unwrap_or("").to_string();
+            let mut language_value = None;
 
             if type_str == "Language" && !actual_content.is_empty() {
                 if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&actual_content) {
-                    let lang_code = name.clone();
-
                     let base_lang = value
                         .get("info")
                         .and_then(|i| i.get("base_lang"))
@@ -436,14 +395,31 @@ async fn handle_client_msg(
                             .unwrap_or_else(|_| actual_content.clone());
                     }
 
-                    state
-                        .language_translations
-                        .write()
-                        .await
-                        .insert(lang_code.clone(), value);
+                    language_value = Some(value);
                 } else {
                     tracing::warn!("{prefix} language create invalid json for '{name}'");
                 }
+            }
+
+            let created = match state
+                .storage
+                .create_entry(type_str, name, &actual_content, None)
+                .await
+            {
+                Ok(entry) => entry,
+                Err(e) => {
+                    tracing::error!("{prefix} create entry error: {e}");
+                    return None;
+                }
+            };
+            let entry_id = created.entry_id;
+            let now_ts = created.timestamp;
+            if let Some(value) = language_value {
+                state
+                    .language_translations
+                    .write()
+                    .await
+                    .insert(name.clone(), value);
             }
 
             tracing::info!("created {type_str} #{entry_id} '{name}'");
@@ -473,7 +449,7 @@ async fn handle_client_msg(
                     now_ts as u32,
                     entry_type_id_from_name(type_str),
                     name,
-                    username,
+                    &created.author,
                     Some(&actual_content),
                 ) {
                     Ok(reply) => Some(reply),
@@ -506,10 +482,13 @@ async fn handle_client_msg(
             }
 
             if let Some(new_name) = name {
-                let _ = state
+                if let Err(e) = state
                     .storage
                     .update_log_entry_name(*entry_id as i32, new_name)
-                    .await;
+                    .await
+                {
+                    tracing::error!("{prefix} rename entry error: {e}");
+                }
             }
 
             if let Some(new_content) = content {
@@ -540,16 +519,6 @@ async fn handle_client_msg(
         } => {
             let type_str = entry_type_name(*entry_type);
             tracing::info!("dupe {type_str} #{entry_id}");
-
-            let new_entry_id = match state.storage.next_entry_id().await {
-                Ok(id) => id,
-                Err(e) => {
-                    tracing::error!("{prefix} dupe next entry_id error: {e}");
-                    return None;
-                }
-            };
-
-            let now_ts = utils::unix_timestamp();
 
             let (source_author, source_name) = match state.storage.get_log_entry(*entry_id as i32).await {
                 Some(entry) => (entry.author, entry.name),
@@ -584,29 +553,24 @@ async fn handle_client_msg(
                 .map(ToOwned::to_owned)
                 .unwrap_or(source_name);
 
-            let log_entry = LogEntryData {
-                entry_id: new_entry_id,
-                timestamp: now_ts,
-                entry_type: type_str.to_string(),
-                author: source_author.clone(),
-                name: duplicate_name.clone(),
-                created_at: utils::now_iso(),
-                deleted_at: None,
-            };
-
-            if let Err(e) = state.storage.add_log_entry(log_entry).await {
-                tracing::error!("{prefix} dupe add log entry error: {e}");
-                return None;
-            }
-
-            if let Err(e) = state
+            let created = match state
                 .storage
-                .write_entry_content(new_entry_id, &source_content)
+                .create_entry(
+                    type_str,
+                    &duplicate_name,
+                    &source_content,
+                    Some(&source_author),
+                )
                 .await
             {
-                tracing::error!("{prefix} dupe write content error: {e}");
-                return None;
-            }
+                Ok(entry) => entry,
+                Err(e) => {
+                    tracing::error!("{prefix} dupe create entry error: {e}");
+                    return None;
+                }
+            };
+            let new_entry_id = created.entry_id;
+            let now_ts = created.timestamp;
 
             if type_str == "Language" {
                 if let Ok(value) = serde_json::from_str::<serde_json::Value>(&source_content) {
@@ -660,16 +624,19 @@ async fn handle_client_msg(
             let type_str = entry_type_name(*entry_type);
             tracing::info!("delete {type_str} #{entry_id}");
 
-            match action {
+            let result = match action {
                 crate::client_msg::DeleteAction::Delete => {
-                    let _ = state.storage.move_to_trash(*entry_id as i32).await;
+                    state.storage.move_to_trash(*entry_id as i32).await
                 }
                 crate::client_msg::DeleteAction::DeletePermanently => {
-                    let _ = state.storage.delete_from_trash(*entry_id as i32).await;
+                    state.storage.delete_from_trash(*entry_id as i32).await
                 }
                 crate::client_msg::DeleteAction::Restore => {
-                    let _ = state.storage.restore_from_trash(*entry_id as i32).await;
+                    state.storage.restore_from_trash(*entry_id as i32).await
                 }
+            };
+            if let Err(e) = result {
+                tracing::error!("{prefix} delete/restore entry error: {e}");
             }
 
             None
@@ -696,12 +663,12 @@ async fn save_type7_blob(
     if let Some(selection) = decode_style_selection(&blob) {
         match selection {
             StyleSelection::BuiltIn { .. } => {
-                let _ = state.storage.set_last_loaded_style(None).await;
+                state.storage.set_last_loaded_style(None).await?;
             }
             StyleSelection::Other(id) => {
                 if let Ok(entry_id) = i32::try_from(id) {
                     if state.storage.entry_exists(entry_id).await {
-                        let _ = state.storage.set_last_loaded_style(Some(entry_id)).await;
+                        state.storage.set_last_loaded_style(Some(entry_id)).await?;
                     }
                 }
             }

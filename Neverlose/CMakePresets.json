@@ -1,13 +1,45 @@
 {
   "version": 3,
-  "configurePresets": [{
-    "name": "windows-x86",
-    "displayName": "Isolated MSVC Win32 research build",
-    "generator": "Visual Studio 18 2026",
-    "architecture": "Win32",
-    "binaryDir": "${sourceDir}/build/windows-x86",
-    "cacheVariables": { "BUILD_TESTING": "ON" }
-  }],
-  "buildPresets": [{ "name": "windows-x86", "configurePreset": "windows-x86", "configuration": "Release" }],
-  "testPresets": [{ "name": "windows-x86", "configurePreset": "windows-x86", "configuration": "Release", "output": { "outputOnFailure": true } }]
+  "configurePresets": [
+    {
+      "name": "smoke-base",
+      "hidden": true,
+      "architecture": "Win32",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON",
+        "FC_BUILD_FULL_CORE": "OFF",
+        "FC_BUILD_EXTENDED_RESEARCH": "OFF"
+      }
+    },
+    {
+      "name": "windows-x86-2022",
+      "inherits": "smoke-base",
+      "displayName": "Supported source-only smoke (VS 2022 Win32)",
+      "generator": "Visual Studio 17 2022",
+      "binaryDir": "${sourceDir}/build/windows-x86-2022"
+    },
+    {
+      "name": "windows-x86-2026",
+      "inherits": "smoke-base",
+      "displayName": "Supported source-only smoke (VS 2026 Win32)",
+      "generator": "Visual Studio 18 2026",
+      "binaryDir": "${sourceDir}/build/windows-x86-2026"
+    },
+    {
+      "name": "windows-x86",
+      "inherits": "windows-x86-2026",
+      "displayName": "VS 2026 smoke (legacy preset name)",
+      "binaryDir": "${sourceDir}/build/windows-x86"
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-x86-2022", "configurePreset": "windows-x86-2022", "configuration": "Release", "targets": ["fc_smoke"] },
+    { "name": "windows-x86-2026", "configurePreset": "windows-x86-2026", "configuration": "Release", "targets": ["fc_smoke"] },
+    { "name": "windows-x86", "configurePreset": "windows-x86", "configuration": "Release", "targets": ["fc_smoke"] }
+  ],
+  "testPresets": [
+    { "name": "windows-x86-2022", "configurePreset": "windows-x86-2022", "configuration": "Release", "filter": { "include": { "label": "^smoke$" } }, "execution": { "noTestsAction": "error" }, "output": { "outputOnFailure": true } },
+    { "name": "windows-x86-2026", "configurePreset": "windows-x86-2026", "configuration": "Release", "filter": { "include": { "label": "^smoke$" } }, "execution": { "noTestsAction": "error" }, "output": { "outputOnFailure": true } },
+    { "name": "windows-x86", "configurePreset": "windows-x86", "configuration": "Release", "filter": { "include": { "label": "^smoke$" } }, "execution": { "noTestsAction": "error" }, "output": { "outputOnFailure": true } }
+  ]
 }

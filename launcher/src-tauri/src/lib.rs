@@ -4,6 +4,8 @@ mod downloader;
 mod theme;
 mod commands;
 mod lifecycle;
+mod session_monitor;
+mod profile;
 
 use tauri::{Manager, menu::{Menu, MenuItem}, tray::TrayIconBuilder};
 

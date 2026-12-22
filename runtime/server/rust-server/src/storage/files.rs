@@ -38,17 +38,6 @@ impl Storage {
         let name = stem[pos + 1..].to_string();
         Some((id, name))
     }
-
-    pub(crate) fn parse_entry_filename_loose(fname: &str, ext: &str, fallback_id: i32) -> (i32, String) {
-        let stem = fname.strip_suffix(&format!(".{}", ext)).unwrap_or(fname);
-        match stem.find('_') {
-            Some(pos) => match stem[..pos].parse::<i32>() {
-                Ok(id) => (id, stem[pos + 1..].to_string()),
-                Err(_) => (fallback_id, stem.to_string()),
-            },
-            None => (fallback_id, stem.to_string()),
-        }
-    }
 }
 
 pub(crate) fn sanitize_filename(name: &str) -> String {
@@ -66,4 +55,23 @@ pub(crate) fn sanitize_filename(name: &str) -> String {
     } else {
         s.to_string()
     }
+}
+
+// Metadata may change only the display casing while Windows resolves both
+// spellings to the same file. Do not treat an unrelated existing file as this
+// entry merely because its content or file ID happens to match.
+pub(super) fn same_file_name(left: &Path, right: &Path) -> bool {
+    if left == right {
+        return true;
+    }
+    #[cfg(windows)]
+    if left
+        .to_string_lossy()
+        .eq_ignore_ascii_case(&right.to_string_lossy())
+    {
+        if let (Ok(left), Ok(right)) = (std::fs::canonicalize(left), std::fs::canonicalize(right)) {
+            return left == right;
+        }
+    }
+    false
 }

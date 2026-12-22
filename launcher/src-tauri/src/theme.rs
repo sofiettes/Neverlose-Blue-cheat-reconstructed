@@ -1,10 +1,11 @@
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use serde::{Deserialize, Serialize};
+use crate::error::LauncherError;
+use crate::profile::CloudState;
+use crate::steam;
 use base64::Engine as _;
 use rmpv::Value;
-use crate::error::LauncherError;
-use crate::steam;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 const STYLE_ALPHA: &str = "177670";
 const STYLE_BLUE: &str = "177671";
@@ -18,27 +19,6 @@ const BUILTIN_STYLE_BLUE: &str = include_str!("../builtin-styles/Blue.style");
 const BUILTIN_STYLE_BLACK: &str = include_str!("../builtin-styles/Black.style");
 const BUILTIN_STYLE_LIGHT: &str = include_str!("../builtin-styles/Light.style");
 const BUILTIN_STYLE_PINK: &str = include_str!("../builtin-styles/Pink.style");
-
-#[derive(Debug, Deserialize)]
-pub struct CloudState {
-    #[serde(default)]
-    pub username: String,
-    #[serde(default)]
-    pub type7_blob: Option<String>,
-    #[serde(default)]
-    pub last_loaded_config_id: Option<i32>,
-    pub last_loaded_style_id: Option<i32>,
-    pub log: Vec<LogEntry>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct LogEntry {
-    pub entry_id: i32,
-    pub entry_type: String,
-    pub name: String,
-    #[serde(default)]
-    pub deleted_at: Option<i32>,
-}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ThemeColor {
@@ -61,9 +41,12 @@ pub async fn load_launcher_theme() -> Result<LauncherTheme, LauncherError> {
     }
     let state_text = tokio::fs::read_to_string(&state_path)
         .await
-        .map_err(|error| LauncherError::Io(format!("failed to read {}: {error}", state_path.display())))?;
-    let state: CloudState = serde_json::from_str(&state_text)
-        .map_err(|error| LauncherError::SerdeJson(format!("failed to parse {}: {error}", state_path.display())))?;
+        .map_err(|error| {
+            LauncherError::Io(format!("failed to read {}: {error}", state_path.display()))
+        })?;
+    let state: CloudState = serde_json::from_str(&state_text).map_err(|error| {
+        LauncherError::SerdeJson(format!("failed to parse {}: {error}", state_path.display()))
+    })?;
 
     let style_id = state
         .type7_blob
@@ -96,7 +79,9 @@ pub async fn load_launcher_theme() -> Result<LauncherTheme, LauncherError> {
     ));
     let style_text = tokio::fs::read_to_string(&style_path)
         .await
-        .map_err(|error| LauncherError::Io(format!("failed to read {}: {error}", style_path.display())))?;
+        .map_err(|error| {
+            LauncherError::Io(format!("failed to read {}: {error}", style_path.display()))
+        })?;
     let colors = decode_style_colors(&style_text)?;
 
     Ok(LauncherTheme {
@@ -109,7 +94,8 @@ pub fn default_theme(source: &str) -> LauncherTheme {
     LauncherTheme {
         source: source.to_string(),
         variables: decode_style_colors(BUILTIN_STYLE_PINK)
-            .map(|colors| build_launcher_variables(&colors)).unwrap_or_default(),
+            .map(|colors| build_launcher_variables(&colors))
+            .unwrap_or_default(),
     }
 }
 
@@ -125,7 +111,10 @@ pub fn launcher_cloud_dir() -> Result<PathBuf, LauncherError> {
     // The portable local build keeps its existing user data beside the binaries.
     if let Ok(executable) = std::env::current_exe() {
         if let Some(dir) = executable.parent() {
-            if ["neverlose.dll", "neverlose-server.exe", "injector.exe"].iter().all(|name| dir.join(name).is_file()) {
+            if ["neverlose.dll", "neverlose-server.exe", "injector.exe"]
+                .iter()
+                .all(|name| dir.join(name).is_file())
+            {
                 return Ok(dir.join("nl_cloud"));
             }
         }
@@ -149,8 +138,8 @@ pub fn launcher_cloud_dir() -> Result<PathBuf, LauncherError> {
         return Ok(game_dir.join("nl_cloud"));
     }
 
-    let appdata =
-        std::env::var("APPDATA").map_err(|error| LauncherError::System(format!("APPDATA is not available: {error}")))?;
+    let appdata = std::env::var("APPDATA")
+        .map_err(|error| LauncherError::System(format!("APPDATA is not available: {error}")))?;
     Ok(Path::new(&appdata).join("neverlose").join("nl_cloud"))
 }
 
@@ -192,11 +181,12 @@ fn map_get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
 }
 
 fn decode_style_colors(style_text: &str) -> Result<Vec<ThemeColor>, LauncherError> {
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(style_text.trim())?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(style_text.trim())?;
     let value = rmpv::decode::read_value(&mut &bytes[..])?;
     let Value::Array(items) = value else {
-        return Err(LauncherError::Validation("style payload was not an array".to_string()));
+        return Err(LauncherError::Validation(
+            "style payload was not an array".to_string(),
+        ));
     };
 
     items
@@ -207,7 +197,9 @@ fn decode_style_colors(style_text: &str) -> Result<Vec<ThemeColor>, LauncherErro
 
 fn decode_style_color(value: &Value) -> Result<ThemeColor, LauncherError> {
     let Value::Map(entries) = value else {
-        return Err(LauncherError::Validation("style color entry was not a map".to_string()));
+        return Err(LauncherError::Validation(
+            "style color entry was not a map".to_string(),
+        ));
     };
 
     let alpha = style_channel(entries, STYLE_ALPHA)?;
@@ -243,7 +235,9 @@ fn style_channel(entries: &[(Value, Value)], key: &str) -> Result<f64, LauncherE
                 None
             }
         })
-        .ok_or_else(|| LauncherError::Validation(format!("style color entry was missing channel {key}")))
+        .ok_or_else(|| {
+            LauncherError::Validation(format!("style color entry was missing channel {key}"))
+        })
 }
 
 fn channel_to_u8(value: f64) -> u8 {
@@ -410,121 +404,15 @@ pub fn build_launcher_variables(colors: &[ThemeColor]) -> HashMap<String, String
     variables
 }
 
-#[derive(Debug, Serialize)]
-pub struct LauncherSettings {
-    pub username: String,
-    pub avatar_data_url: Option<String>,
-    pub selected_config_id: Option<i32>,
-    pub configs: Vec<ConfigEntry>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ConfigEntry {
-    pub entry_id: i32,
-    pub name: String,
-}
+pub use crate::profile::LauncherSettings;
 
 pub async fn read_launcher_settings() -> Result<LauncherSettings, LauncherError> {
-    let cloud = nl_cloud_path()?;
-    let state_path = cloud.join("state.json");
-    let state_text = tokio::fs::read_to_string(&state_path)
-        .await
-        .map_err(|error| LauncherError::Io(format!("failed to read {}: {error}", state_path.display())))?;
-    let state: CloudState = serde_json::from_str(&state_text)
-        .map_err(|error| LauncherError::SerdeJson(format!("failed to parse {}: {error}", state_path.display())))?;
-
-    let configs = state
-        .log
-        .iter()
-        .filter(|entry| entry.entry_type == "Config" && entry.deleted_at.is_none())
-        .map(|entry| ConfigEntry {
-            entry_id: entry.entry_id,
-            name: entry.name.clone(),
-        })
-        .collect::<Vec<_>>();
-
-    Ok(LauncherSettings {
-        username: state.username,
-        avatar_data_url: load_avatar_data_url(&cloud).await?,
-        selected_config_id: state.last_loaded_config_id,
-        configs,
-    })
-}
-
-async fn load_avatar_data_url(cloud: &Path) -> Result<Option<String>, LauncherError> {
-    let avatar_path = cloud.join("avatar.png");
-    if !avatar_path.exists() {
-        return Ok(None);
-    }
-
-    let bytes = tokio::fs::read(&avatar_path)
-        .await
-        .map_err(|error| LauncherError::Io(format!("failed to read {}: {error}", avatar_path.display())))?;
-    let mime = image_mime_type(&bytes).unwrap_or("image/png");
-    Ok(Some(format!(
-        "data:{mime};base64,{}",
-        base64::engine::general_purpose::STANDARD.encode(bytes)
-    )))
-}
-
-fn image_mime_type(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
-        return Some("image/png");
-    }
-    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        return Some("image/jpeg");
-    }
-    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-        return Some("image/gif");
-    }
-    if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
-        return Some("image/webp");
-    }
-    None
+    crate::profile::read_settings_in(&nl_cloud_path()?).await
 }
 
 pub async fn save_launcher_profile(
     username: String,
     avatar_bytes: Option<Vec<u8>>,
 ) -> Result<LauncherSettings, LauncherError> {
-    let username = username.trim();
-    if username.is_empty() {
-        return Err(LauncherError::Validation("profile name cannot be empty".to_string()));
-    }
-
-    let cloud = nl_cloud_path()?;
-    tokio::fs::create_dir_all(&cloud)
-        .await
-        .map_err(|error| LauncherError::Io(format!("failed to create {}: {error}", cloud.display())))?;
-
-    let state_path = cloud.join("state.json");
-    let state_text = tokio::fs::read_to_string(&state_path)
-        .await
-        .map_err(|error| LauncherError::Io(format!("failed to read {}: {error}", state_path.display())))?;
-    let mut state_value: serde_json::Value = serde_json::from_str(&state_text)
-        .map_err(|error| LauncherError::SerdeJson(format!("failed to parse {}: {error}", state_path.display())))?;
-    let Some(state_object) = state_value.as_object_mut() else {
-        return Err(LauncherError::Validation("state.json root was not an object".to_string()));
-    };
-    state_object.insert(
-        "username".to_string(),
-        serde_json::Value::String(username.to_string()),
-    );
-    let next_state = serde_json::to_string_pretty(&state_value)
-        .map_err(|error| LauncherError::SerdeJson(format!("failed to serialize {}: {error}", state_path.display())))?;
-    tokio::fs::write(&state_path, next_state)
-        .await
-        .map_err(|error| LauncherError::Io(format!("failed to write {}: {error}", state_path.display())))?;
-
-    if let Some(bytes) = avatar_bytes {
-        if bytes.is_empty() {
-            return Err(LauncherError::Validation("profile image was empty".to_string()));
-        }
-        let avatar_path = cloud.join("avatar.png");
-        tokio::fs::write(&avatar_path, bytes)
-            .await
-            .map_err(|error| LauncherError::Io(format!("failed to write {}: {error}", avatar_path.display())))?;
-    }
-
-    read_launcher_settings().await
+    crate::profile::save_profile_in(&nl_cloud_path()?, username, avatar_bytes).await
 }

@@ -1,189 +1,162 @@
-use anyhow::{Context, Result};
-
-use super::types::LogEntryData;
-use super::util;
-use super::Storage;
+use super::{Storage, types::LogEntryData, util};
+use anyhow::{Context, Result, bail};
 
 impl Storage {
-    pub async fn move_to_trash(&self, entry_id: i32) -> Result<bool> {
-        let (src, dst, _found) = {
-            let s = self.inner.read().await;
-            match s.log.iter().find(|e| e.entry_id == entry_id) {
-                Some(e) => (
-                    Self::entry_path(&self.root, entry_id, &e.entry_type, &e.name),
-                    Self::trash_path(&self.root, entry_id, &e.entry_type, &e.name),
-                    true,
-                ),
-                None => return Ok(false),
-            }
+    // Resolve only files belonging to this known entry. Unknown trash is never
+    // removed by retention. Multiple matches require explicit recovery.
+    pub(super) async fn existing_trash_path(
+        &self,
+        entry: &LogEntryData,
+    ) -> Result<Option<std::path::PathBuf>> {
+        let expected = Self::trash_path(&self.root, entry.entry_id, &entry.entry_type, &entry.name);
+        if util::exists(&expected).await? {
+            return Ok(Some(expected));
+        }
+        let extension = match entry.entry_type.as_str() {
+            "Script" => "lua",
+            "Style" => "style",
+            "Language" => "lang",
+            _ => "cfg",
         };
-        let mut s = self.inner.write().await;
-        if let Some(entry) = s.log.iter_mut().find(|e| e.entry_id == entry_id) {
-            entry.deleted_at = Some(util::unix_timestamp());
-        }
-        self.persist(&s).await?;
-        drop(s);
-        if src.exists() {
-            if let Some(parent) = dst.parent() {
-                tokio::fs::create_dir_all(parent).await?;
+        let mut files = tokio::fs::read_dir(self.root.join(".trash")).await?;
+        let mut found = None;
+        while let Some(file) = files.next_entry().await? {
+            let name = file.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if Self::parse_entry_filename(name, extension)
+                .is_some_and(|(id, _)| id == entry.entry_id)
+            {
+                if found.is_some() {
+                    bail!(
+                        "multiple trash files match entry {}; preserving all",
+                        entry.entry_id
+                    );
+                }
+                found = Some(file.path());
             }
-            tokio::fs::rename(&src, &dst)
-                .await
-                .with_context(|| format!("failed to move {} to trash", src.display()))?;
         }
+        Ok(found)
+    }
+
+    pub async fn move_to_trash(&self, entry_id: i32) -> Result<bool> {
+        let mut state = self.inner.write().await;
+        self.recover_operation(&state).await?;
+        let mut next = state.clone();
+        let Some(entry) = next.log.iter_mut().find(|e| e.entry_id == entry_id) else {
+            return Ok(false);
+        };
+        if entry.deleted_at.is_some() {
+            return Ok(false);
+        }
+        let source = Self::entry_path(&self.root, entry_id, &entry.entry_type, &entry.name);
+        let destination = Self::trash_path(&self.root, entry_id, &entry.entry_type, &entry.name);
+        entry.deleted_at = Some(util::unix_timestamp());
+        self.commit_files(
+            &mut state,
+            next,
+            vec![self.file_move(&source, &destination)?],
+        )
+        .await?;
         Ok(true)
     }
 
     pub async fn restore_from_trash(&self, entry_id: i32) -> Result<bool> {
-        {
-            let mut s = self.inner.write().await;
-            if let Some(entry) = s.log.iter_mut().find(|e| e.entry_id == entry_id) {
-                if entry.deleted_at.is_none() {
-                    return Ok(false);
-                }
-                entry.deleted_at = None;
-                self.persist(&s).await?;
-            } else {
-                return Ok(false);
-            }
+        let mut state = self.inner.write().await;
+        self.recover_operation(&state).await?;
+        let mut next = state.clone();
+        let Some(entry) = next.log.iter_mut().find(|e| e.entry_id == entry_id) else {
+            return Ok(false);
+        };
+        if entry.deleted_at.is_none() {
+            return Ok(false);
         }
-        let prefix = format!("{}_", entry_id);
-        let trash_dir = self.root.join(".trash");
-        if !trash_dir.exists() {
-            return Ok(true);
-        }
-        let mut entries = tokio::fs::read_dir(&trash_dir).await?;
-        while let Some(entry) = entries.next_entry().await? {
-            let path = entry.path();
-            let Some(fname) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            if !fname.starts_with(&prefix) {
-                continue;
-            }
-            let s = self.inner.read().await;
-            let Some(log) = s.log.iter().find(|e| e.entry_id == entry_id) else {
-                continue;
-            };
-            let dest = Self::entry_path(&self.root, entry_id, &log.entry_type, &log.name);
-            drop(s);
-            if let Some(parent) = dest.parent() {
-                tokio::fs::create_dir_all(parent).await?;
-            }
-            tokio::fs::rename(&path, &dest)
-                .await
-                .with_context(|| {
-                    format!(
-                        "failed to restore {} -> {}",
-                        path.display(),
-                        dest.display()
-                    )
-                })?;
-            return Ok(true);
-        }
+        let source = self
+            .existing_trash_path(entry)
+            .await?
+            .context("trash content is missing")?;
+        let destination = Self::entry_path(&self.root, entry_id, &entry.entry_type, &entry.name);
+        entry.deleted_at = None;
+        self.commit_files(
+            &mut state,
+            next,
+            vec![self.file_move(&source, &destination)?],
+        )
+        .await?;
         Ok(true)
     }
 
     pub async fn delete_from_trash(&self, entry_id: i32) -> Result<bool> {
-        let prefix = format!("{}_", entry_id);
-        let trash_dir = self.root.join(".trash");
-        if trash_dir.exists() {
-            let mut entries = tokio::fs::read_dir(&trash_dir).await?;
-            while let Some(entry) = entries.next_entry().await? {
-                let path = entry.path();
-                if path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .map_or(false, |n| n.starts_with(&prefix))
-                {
-                    tokio::fs::remove_file(&path).await?;
-                    break;
-                }
-            }
-        }
-        let mut s = self.inner.write().await;
-        let prev = s.log.len();
-        s.log.retain(|e| e.entry_id != entry_id);
-        if s.log.len() == prev {
+        let mut state = self.inner.write().await;
+        self.recover_operation(&state).await?;
+        let Some(entry) = state.log.iter().find(|e| e.entry_id == entry_id) else {
+            return Ok(false);
+        };
+        if entry.deleted_at.is_none() {
             return Ok(false);
         }
-        self.persist(&s).await?;
+        let moves = match self.existing_trash_path(entry).await? {
+            Some(path) => vec![self.file_delete(&path)?],
+            None => Vec::new(),
+        };
+        let mut next = state.clone();
+        next.log.retain(|e| e.entry_id != entry_id);
+        self.commit_files(&mut state, next, moves).await?;
         Ok(true)
     }
 
     pub async fn sync_removed(&self) -> Result<Vec<LogEntryData>> {
-        let mut s = self.inner.write().await;
+        let mut state = self.inner.write().await;
+        self.recover_operation(&state).await?;
         let mut removed = Vec::new();
-        let mut to_remove = Vec::new();
-        for entry in &s.log {
-            if entry.deleted_at.is_some() {
-                let path = Self::trash_path(
-                    &self.root,
-                    entry.entry_id,
-                    &entry.entry_type,
-                    &entry.name,
-                );
-                if !path.exists() {
-                    to_remove.push(entry.entry_id);
-                    removed.push(entry.clone());
-                }
+        for entry in &state.log {
+            let present = if entry.deleted_at.is_some() {
+                self.existing_trash_path(entry).await?.is_some()
             } else {
-                let path = Self::entry_path(
+                util::exists(&Self::entry_path(
                     &self.root,
                     entry.entry_id,
                     &entry.entry_type,
                     &entry.name,
-                );
-                if !path.exists() {
-                    to_remove.push(entry.entry_id);
-                    removed.push(entry.clone());
-                }
+                ))
+                .await?
+            };
+            if !present {
+                removed.push(entry.clone());
             }
         }
-        if !to_remove.is_empty() {
-            s.log.retain(|e| !to_remove.contains(&e.entry_id));
-            self.persist(&s).await?;
+        if !removed.is_empty() {
+            let mut next = state.clone();
+            next.log
+                .retain(|e| !removed.iter().any(|r| r.entry_id == e.entry_id));
+            self.commit(&mut state, next).await?;
         }
         Ok(removed)
     }
 
     pub async fn cleanup_trash(&self) -> Result<usize> {
-        let cutoff = util::unix_timestamp() - 7 * 86400;
-        let mut removed = 0;
-
-        let trash_dir = self.root.join(".trash");
-        if trash_dir.exists() {
-            let mut entries = tokio::fs::read_dir(&trash_dir).await?;
-            while let Some(entry) = entries.next_entry().await? {
-                let path = entry.path();
-                if !path.is_file() {
-                    continue;
-                }
-                let Ok(meta) = path.metadata() else { continue };
-                let Ok(modif) = meta.modified() else { continue };
-                if modif
-                    < std::time::UNIX_EPOCH + std::time::Duration::from_secs(cutoff as u64)
-                {
-                    tokio::fs::remove_file(&path).await?;
-                    removed += 1;
-                }
+        let mut state = self.inner.write().await;
+        self.recover_operation(&state).await?;
+        let cutoff = util::unix_timestamp().saturating_sub(7 * 86400);
+        let expired: Vec<_> = state
+            .log
+            .iter()
+            .filter(|e| e.deleted_at.is_some_and(|at| at <= cutoff))
+            .cloned()
+            .collect();
+        if expired.is_empty() {
+            return Ok(0);
+        }
+        let mut moves = Vec::new();
+        for entry in &expired {
+            if let Some(path) = self.existing_trash_path(entry).await? {
+                moves.push(self.file_delete(&path)?);
             }
         }
-
-        let mut s = self.inner.write().await;
-        let prev = s.log.len();
-        s.log.retain(|e| {
-            e.deleted_at.unwrap_or(0) == 0 || e.deleted_at.unwrap_or(0) > cutoff
-        });
-        removed += prev - s.log.len();
-        if prev != s.log.len() {
-            self.persist(&s).await?;
-        }
-        drop(s);
-
-        if removed > 0 {
-            tracing::info!("cleaned {} trash", removed);
-        }
-        Ok(removed)
+        let mut next = state.clone();
+        next.log
+            .retain(|e| !expired.iter().any(|old| old.entry_id == e.entry_id));
+        self.commit_files(&mut state, next, moves).await?;
+        tracing::info!("cleaned {} expired trash entries", expired.len());
+        Ok(expired.len())
     }
 }

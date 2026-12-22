@@ -1,6 +1,23 @@
 # Optional research utilities
 
-This optional source subtree accompanies the experimental reconstruction. `source/` contains 44 independently authored research utilities. `TRANSFORMATIONS.json` records the source-relative path, original SHA-256, disposition, reason, transformed path, transformed SHA-256, and each portability change for all 171 research Python/C++ source files reviewed. No generated result, original PE/core, guest capture, VM disk, ISO, PDB, executable, object file, or downloaded Python wheel is included.
+This optional source subtree accompanies the experimental reconstruction.
+`TRANSFORMATIONS.json` records the original identity, disposition and portability
+changes for the original 171-file review, including 44 staged research sources.
+The later [error-context-cleanup archive](source/error-context-cleanup/README.md)
+is a separate 35-file snapshot with its own manifest; it is not part of that
+44-file staged subset. No original PE/core, guest capture, VM disk, ISO, PDB,
+executable, object file or downloaded Python wheel is included.
+
+Staged-file hashes use canonical Git text bytes: replace CRLF with LF before
+hashing. The manifest declares `staged_normalization: git-text-lf`; immutable
+`source_sha256` values still identify the original reviewed inputs. Updated
+staged pins retain their prior value where a later source rename changed it.
+From the repository root, validate the staged files and other source boundaries:
+
+```powershell
+python Neverlose/tools/check_source_boundary.py
+python -m unittest discover -s Neverlose/tools/tests -v
+```
 
 The utilities fall into four groups: static scanners of caller-supplied private byte files; read-only offline VDI/NTFS/hive readers; text-only evidence comparers and synthetic controls; and authored-only C++ probes. They do not confer permission to redistribute their private inputs. Some tools remain case-specific and will fail cleanly without archived input text. A hash in source is an evidence identifier, not a recheck of absent original bytes. Do not treat the presence of a utility as clearance to publish its output.
 

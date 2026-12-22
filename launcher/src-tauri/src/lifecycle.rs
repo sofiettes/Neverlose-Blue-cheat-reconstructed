@@ -1,4 +1,5 @@
-//! Own only the server started for this launch;never terminate processes by filename.
+//! Own only the server started for this launch; never terminate processes by filename.
+use crate::session_monitor::{MonitorEvent, SessionMonitor};
 use std::os::windows::{io::AsRawHandle, process::CommandExt};
 use std::{
     fs::{self, OpenOptions},
@@ -260,9 +261,8 @@ fn monitor(
     mut injector: Child,
     control: &Control,
 ) -> Result<(), String> {
-    let mut seen = false;
-    let mut absent_since = None;
-    let mut injector_ended = None;
+    let started = Instant::now();
+    let mut monitor = SessionMonitor::default();
     loop {
         if control.cancel.load(Ordering::Acquire) {
             log(&options.directory, "session_cancelled");
@@ -273,26 +273,27 @@ fn monitor(
                 "Server stopped unexpectedly ({code}). See logs/server.log."
             ));
         }
-        if game_running(&options.game_name)? {
-            if !seen {
-                log(&options.directory, "game_seen");
-                seen = true;
-            }
-            absent_since = None;
-        } else if seen {
-            let since = absent_since.get_or_insert_with(Instant::now);
-            if since.elapsed() > Duration::from_millis(800) {
+        let injector_exit = injector
+            .try_wait()
+            .map_err(|error| error.to_string())?
+            .map(|code| {
+                if code.success() {
+                    Ok(())
+                } else {
+                    Err(format!("Injector exited unsuccessfully ({code})."))
+                }
+            });
+        match monitor.update(
+            started.elapsed(),
+            game_running(&options.game_name)?,
+            injector_exit,
+        )? {
+            MonitorEvent::GameSeen => log(&options.directory, "game_seen"),
+            MonitorEvent::GameClosed => {
                 log(&options.directory, "game_closed");
                 return Ok(());
             }
-        } else if let Some(code) = injector.try_wait().map_err(|e| e.to_string())? {
-            if !code.success() {
-                return Err(format!("Injector exited before the game started ({code})."));
-            }
-            let since = injector_ended.get_or_insert_with(Instant::now);
-            if since.elapsed() > Duration::from_secs(5) {
-                return Err("The injector closed without a running game.".into());
-            }
+            MonitorEvent::Continue => {}
         }
         thread::sleep(Duration::from_millis(100));
     }

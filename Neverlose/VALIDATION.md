@@ -3531,7 +3531,7 @@ Independent review checked accumulated-range/attenuation recurrence, the
 binary32 `pow` boundary, thickness grouping, MAXSS operand behavior and writes
 before rejection. This is static analysis; complete scalar/loss source, native
 trace/exit/math contracts and live gameplay remain unverified. See
-[the scalar checkpoint](research-tools/POINT_CALCULATION.md#scalar-attenuation-and-loss-checkpoint).
+[the scalar checkpoint](research-tools/POINT_SCALAR_RECONSTRUCTION.md).
 
 ## Connected scalar, loss, target gate and exit source, 2026-11-02
 
