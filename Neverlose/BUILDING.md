@@ -53,6 +53,155 @@ the source layers and terms, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 The development environment used Visual Studio 2026, MSVC 19.51.36260 and Windows SDK 10.0.26100.0. This is a tested environment record, not a requirement for a particular personal installation path. Older toolchains need independent validation.
 
+## Offline CRT tests
+
+From the repository root, use Visual Studio 2022 and Python 3 to run the
+[stream model](src/crt_model/README.md) and [math reporter](research-tools/NATIVE_MATH_REPORTER.md)
+tests together. The targets are optional and use only files in this checkout.
+
+```powershell
+cmake -S Neverlose -B Neverlose/build/crt -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON -DFC_BUILD_FULL_CORE=OFF
+cmake --build Neverlose/build/crt --config Release --target fc_crt_report_tests fc_crt_model_tests --parallel 4
+ctest --test-dir Neverlose/build/crt -C Release -L '^crt-(report|model)$' --no-tests=error --output-on-failure
+python -B Neverlose/tools/check_crt_progress.py
+```
+
+The `crt-report` label selects eleven programs, including context cleanup.
+The `crt-model` label selects the synthetic stream suite. Building the
+context test assembles 293 retained cases and 53 additions under the build
+directory and verifies their combined SHA-256. With `BUILD_TESTING=OFF`,
+build `fc_crt_model` or the individual reporter libraries directly.
+
+The remaining component recipes use the `Neverlose` directory as their
+working directory.
+
+## CRT status getter
+
+The ordinary nine-instruction status getter builds independently of Core:
+
+```powershell
+cmake -S . -B build/math-status -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build build/math-status --config Debug --target fc_runtime_math_status_native_tests
+ctest --test-dir build/math-status -C Debug --output-on-failure -R '^research\.runtime_math_status_native$'
+```
+
+Its source owns the physical frame, WAIT, checked two-byte status store,
+current-memory reload, signed EAX result and plain return. The fixture uses
+the existing individual WAIT/FNSTSW adapter. It requires no original image.
+See [source scope](research-tools/NATIVE_REPORT_MATH_HELPERS.md#status-getter).
+
+## CRT math reporter parent
+
+The ordinary reporter parent and the individual FNCLEX contract build
+independently of Core:
+
+```powershell
+cmake -S . -B build/math-reporter -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build build/math-reporter --config Debug --parallel 3 --target fc_runtime_math_report_native_tests fc_candidate_native_fnclex_tests fc_candidate_native_fp_state_tests fc_runtime_math_status_native_tests
+ctest --test-dir build/math-reporter -C Debug --output-on-failure -R '^research\.(runtime_math_report_native|candidate_native_fnclex|candidate_native_fp_state|runtime_math_status_native)$'
+```
+
+The four suites pass 11,739 checks. The ordinary reporter library also builds
+with `BUILD_TESTING=OFF` using target `fc_runtime_math_report_native`. The
+finite fixture needs no original image. Lower reporter and handler algorithms
+remain required boundaries; see [source and numerical scope](research-tools/NATIVE_MATH_REPORTER.md).
+
+## CRT status capture and clear
+
+The no-wait status capture/clear source builds independently of Core:
+
+```powershell
+cmake -S . -B build/status-clear -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build build/status-clear --config Debug --parallel 3 --target fc_runtime_math_status_clear_native_tests
+ctest --test-dir build/status-clear -C Debug --output-on-failure -R '^research\.runtime_math_status_clear_native$'
+```
+
+The software-only suite passes 1,391 checks. Target
+`fc_runtime_math_status_clear_native` also builds with `BUILD_TESTING=OFF`.
+The actual saved-WORD return and independent live status clear are described
+in the [source scope](research-tools/NATIVE_REPORT_MATH_HELPERS.md#status-capture-and-clear).
+
+## CRT frame reporter wrapper
+
+The standalone `42027506` source forwards six current DWORD formals and a
+seventh zero to its remaining reporter child:
+
+```powershell
+cmake -S . -B build/frame-reporter -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build build/frame-reporter --config Debug --parallel 3 --target fc_runtime_math_frame_report_native_tests
+ctest --test-dir build/frame-reporter -C Debug --output-on-failure -R '^research\.runtime_math_frame_report_native$'
+```
+
+The software-only suite passes 2,072 checks. The ordinary
+`fc_runtime_math_frame_report_native` target also builds with testing disabled.
+The legacy overload retains its boundary; the required-source parent route
+now enters this wrapper directly. See [source join](#crt-reporter-source-join).
+
+## CRT record reporter
+
+The standalone `420275C9` source enters the real status getter and capture/clear
+children, with one current-target import boundary:
+
+```powershell
+cmake -S . -B build/record-reporter -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build build/record-reporter --config Debug --parallel 2 --target fc_runtime_math_record_report_native_tests
+ctest --test-dir build/record-reporter -C Debug --output-on-failure -R '^research\.runtime_math_record_report_native$'
+```
+
+The suite passes 8,926 checks. It uses qualified individual scalar-instruction
+fixtures with host restoration checks and software status/FNCLEX outcomes;
+no original module or imported procedure is needed. The ordinary target
+`fc_runtime_math_record_report_native` also builds with testing disabled.
+The required-source wrapper now enters this reporter directly. See [source scope and limits](research-tools/NATIVE_MATH_REPORTER.md#ordinary-record-reporter)
+and the [source join](#crt-reporter-source-join).
+
+## CRT reporter source join
+
+The required parent/frame/record route and existing legacy interfaces build
+independently of Core. Use a short build directory for the long CRT filenames:
+
+```powershell
+cmake -S . -B build/rj -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build build/rj --config Debug --parallel 2 --target fc_runtime_math_report_source_join_tests fc_runtime_math_report_native_tests fc_runtime_math_frame_report_native_tests
+ctest --test-dir build/rj -C Debug --output-on-failure -R '^research\.(runtime_math_report_source_join|runtime_math_report_native|runtime_math_frame_report_native)$'
+```
+
+These three programs pass 7,618 checks, including 2,046 join checks over 24
+invocations. The join uses real source children and qualified individual FP
+fixtures; actual imported algorithms remain typed boundaries. The ordinary
+parent/frame targets also build with testing disabled. Their dependency
+closure now includes the record reporter and both status leaves. Existing
+source component types and legacy entry overloads remain supported; the new
+required-source form needs no legacy frame or record binding. See [scope and finite profiles](research-tools/NATIVE_MATH_REPORTER.md#joined-frame-and-record-source-route).
+
+## Connected error-context cleanup
+
+The active 746-instruction context graph and its saved-data fixture build
+independently of Core:
+
+```powershell
+cmake -S . -B build/context-cleanup -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build build/context-cleanup --config Debug --parallel 3 --target fc_runtime_math_context_composed_source_tests fc_native_abi_fs0_capture_tests
+ctest --test-dir build/context-cleanup -C Debug --output-on-failure -R '^research\.(runtime_math_context_composed_source|native_abi_fs0_capture)$'
+```
+
+The build assembles and verifies `fixtures/inputs746.json` automatically. The 346-case fixture
+compares ordinary and observed source with saved results; it needs no original
+image, private data or reference-model execution. Historical `inputs.json`
+remains available to the archive's baseline audit.
+
+The ordinary library also builds with testing disabled:
+
+```powershell
+cmake -S . -B build/context-cleanup-off -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=OFF
+cmake --build build/context-cleanup-off --config Debug --parallel 3 --target fc_runtime_math_context_composed_source
+```
+
+The focused pass covers 870,851 cleanup checks and 166 virtual FS0 checks.
+The separate 17-program compatibility pass and its 112/37 translation-unit
+build scope are recorded in [validation](research-tools/ERROR_CONTEXT_COMPOSED_EVIDENCE.md).
+Seventeen actual lower call sites remain explicit runtime dependencies.
+
 ## Full build: currently blocked by an excluded dependency
 
 Run from the `Neverlose` source directory (containing this file and
@@ -1054,3 +1203,38 @@ All Detours execution in these tests uses authored targets. It is separate from 
 ## Validation records and CI
 
 See [VALIDATION.md](VALIDATION.md) for the clean prepared-copy results. Raw build logs and personal paths are kept outside the candidate. No hosted CI result or badge is claimed. A full-build GitHub workflow is deferred until the source closure and licensing blockers are resolved; publishing a workflow that predictably fails on the missing table would not establish reliable CI.
+
+## Standalone CRT reporter entries
+
+The integer report-code helper and selector reporter build independently of Core:
+
+```powershell
+cmake -S . -B build/crt-reporter-entries -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build build/crt-reporter-entries --config Debug --parallel 2 --target fc_runtime_math_report_code_native_tests fc_runtime_math_sse_report_native_tests
+ctest --test-dir build/crt-reporter-entries -C Debug --output-on-failure -R '^research\.runtime_math_(report_code|sse_report)_native$'
+python tools/check_source_boundary.py --build build/crt-reporter-entries
+```
+
+The suites pass 2,024/213 and 24,332/346 checks/attempts respectively. Their separate testing-on/off closures contain 6/5 and 36/28 translation units; these closures overlap and are not added. The FP reporter uses qualified individual instruction fixtures with 1,420 source operations and 40 separate lazy admissions. No original module or captured external target executes. Consumer adoption and live runtime bindings remain unfinished.
+
+## CRT exception reporter
+
+Build the standalone ordinary `42027529` source and its finite suite:
+
+```powershell
+cmake -S Neverlose -B work/exception-report-on -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build work/exception-report-on --config Debug --target fc_runtime_math_exception_report_native_tests --parallel 2 -- /p:CL_MPCount=1 /nodeReuse:false
+ctest --test-dir work/exception-report-on -C Debug -R '^research.runtime_math_exception_report_native$' --output-on-failure
+python Neverlose/tools/check_source_boundary.py --build work/exception-report-on
+
+cmake -S Neverlose -B work/exception-report-off -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=OFF
+cmake --build work/exception-report-off --config Debug --target fc_runtime_math_exception_report_native --parallel 2 -- /p:CL_MPCount=1 /nodeReuse:false
+python Neverlose/tools/check_source_boundary.py --build work/exception-report-off
+```
+
+The recorded selected strict Win32 Debug closures contain nine source-built libraries:
+37 translation units with testing on and 29 with testing off. The numerical
+fixture uses the existing individual-instruction backend. It executes no
+original binary or actual imported/checker/callback target. The test-only JSON
+header comes from the existing `runtime/neverlose/json.hpp` with its upstream notices.
+See [behavior and limits](research-tools/NATIVE_MATH_REPORTER.md#ordinary-exception-reporter).

@@ -76,8 +76,16 @@ Start with the [architecture and terminology](Neverlose/ARCHITECTURE.md) and
 source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
-- [Published checkpoint](Neverlose/research-tools/ERROR_CONTEXT_CLEANUP_CHECKPOINT.md):
-  bounded validation and unresolved runtime work; whole-core percentage/ETA are unknown.
+The [December 24 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
+covers **23,028 distinct instruction locations** across 62,928 bytes. The
+[earlier math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
+is included once. These counts cover selected routines. The percentage of the
+whole program and its completion date remain unknown.
+
+- [Offline CRT model](Neverlose/src/crt_model/README.md) walks through a buffered
+  write and maps the source directories.
+- [Build the CRT tests](Neverlose/BUILDING.md#offline-crt-tests) to run the
+  synthetic stream, context and math reporter suites.
 - [Reconstruction history](RESEARCH_HISTORY.md): the complete previous README,
   preserving every milestone, checkpoint link and count.
 - [Validation archive](Neverlose/VALIDATION.md): historical tests and their limits.

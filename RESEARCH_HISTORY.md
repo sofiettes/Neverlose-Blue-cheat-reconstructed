@@ -3,7 +3,7 @@
 This is the complete previous root README, retained as a historical record.
 Its milestone counts have separate scopes and may overlap. Use the current
 [README](README.md), [build guide](Neverlose/BUILDING.md), and
-[validation archive](Neverlose/VALIDATION.md) for
+[progress ledger](Neverlose/research-tools/crt-progress/README.md) for
 current entry points and limitations; historical commands below are not the
 default build instructions.
 
@@ -51,14 +51,24 @@ Updates are published directly to `main`.
 I connected the native error-context allocation route through handler lookup,
 decoding, indexed helpers, frame/record cleanup and conditional linking. Its
 [source and validation record](Neverlose/research-tools/ERROR_CONTEXT_COMPOSED_EVIDENCE.md)
-covers 611 selected instructions in 22 entries, with a 479,052-check paired
-source pass. The repository compatibility pass completed 17 software-only
-programs and 1,527,601 checks, with testing-on and testing-off builds verified. Remaining lower routines and live runtime integration are explicit
-dependencies.
+covers 746 selected instructions in 24 entries, including nested and reference
+block cleanup, with an 870,851-check paired source pass. The repository
+compatibility pass completed 17 software-only programs and 1,919,400 checks,
+with testing-on and testing-off builds verified. Remaining lower routines and
+live runtime integration are explicit dependencies.
 
 I also exposed the existing native classifier and rounding helpers as ordinary
 source entries for the remaining math reconstruction, with explicit rounding
 instruction metadata and checked physical frames.
+
+The [CRT math reporter parent](Neverlose/research-tools/NATIVE_MATH_REPORTER.md)
+now has tested ordinary source for its 110 selected instructions. The
+individual FNCLEX contract and separate status capture/clear entry also have
+tested source. The separate 14-instruction frame wrapper and 269-instruction
+record reporter pass standalone validation. A required-source route now joins
+the parent through both reporters and passes 2,046 checks; existing interfaces
+remain supported. Live bindings and consumer adoption remain unfinished. The [progress ledger](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
+records measured scopes separately from the unknown whole-core percentage.
 
 The [point-calculation pipeline](Neverlose/research-tools/POINT_CALCULATION.md)
 now has tested ordinary source, including its 128-sample logic, geometry, scalar
@@ -279,10 +289,10 @@ The [wrapper baseline audit](Neverlose/research-tools/WRAPPER_BASELINE.md)
 records how startup patches and runtime bindings affect the raw-core component
 proofs. Those changes are being reconciled before native integration claims.
 
-I recorded a [follow-up cleanup validation checkpoint](Neverlose/research-tools/ERROR_CONTEXT_CLEANUP_CHECKPOINT.md)
-with 53 accepted reference profiles, 806 literal checks and a reviewed 346-case
-saved dataset. The 49-unit paired C++ fixture compiled and linked successfully.
-Its runtime validation and active-source integration remain pending. The
+I completed the [follow-up cleanup validation checkpoint](Neverlose/research-tools/ERROR_CONTEXT_CLEANUP_CHECKPOINT.md)
+and active-source integration. Its 346-case ordinary/observed fixture passed
+870,851 checks across all 746 selected instructions; the 17-program
+compatibility pass completed 1,919,400 checks. The
 [earlier research snapshot](Neverlose/research-tools/source/error-context-cleanup/README.md)
 preserves the source and input declarations as they stood before that follow-up.
 

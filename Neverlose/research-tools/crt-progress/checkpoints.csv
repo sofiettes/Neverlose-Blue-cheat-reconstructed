@@ -1,0 +1,42 @@
+checkpoint,added_starts,added_bytes,added_changed_only_starts,added_changed_only_bytes,total_starts,total_bytes,total_changed_only_starts,total_changed_only_bytes
+Public baseline,2428,6823,9,26,2428,6823,9,26
+Earlier work,1531,4113,3,12,3959,10936,12,38
+Locale names,876,2178,13,22,4835,13114,25,60
+Locale enumeration,541,1514,13,22,5376,14628,38,82
+Locale identifiers,397,982,7,12,5773,15610,45,94
+Number conversion,893,2654,0,0,6666,18264,45,94
+Case mapping,222,650,0,0,6888,18914,45,94
+Locale fallback,83,220,0,0,6971,19134,45,94
+Argument handling,91,242,0,0,7062,19376,45,94
+Legacy locale handling,919,2400,12,28,7981,21776,57,122
+Locale expansion,1288,3297,13,22,9269,25073,70,144
+Locale categories,844,2607,23,47,10113,27680,93,191
+Locale publication,335,951,0,0,10448,28631,93,191
+Narrow text,511,1204,13,22,10959,29835,106,213
+Conversion backends,415,1129,4,8,11374,30964,110,221
+Character conversion,336,831,0,0,11710,31795,110,221
+Unicode scalars,329,833,0,0,12039,32628,110,221
+Memory operations,493,1676,0,0,12532,34304,110,221
+Byte comparison,1668,5626,0,0,14200,39930,110,221
+Integer formatting,248,594,0,0,14448,40524,110,221
+Byte integer parsing,842,2062,0,0,15290,42586,110,221
+Wide integer parsing,549,1816,0,0,15839,44402,110,221
+Time zone parsing,405,1021,7,12,16244,45423,117,233
+Time zone initialization,259,727,0,0,16503,46150,117,233
+Daylight rules,342,959,0,0,16845,47109,117,233
+Time zone locking,59,174,0,0,16904,47283,117,233
+UTC conversion,394,964,0,0,17298,48247,117,233
+Local time conversion,288,707,0,0,17586,48954,117,233
+Wide environment tables,522,1280,0,0,18108,50234,117,233
+Byte environment tables,884,2166,0,0,18992,52400,117,233
+Environment blocks,830,2117,0,0,19822,54517,117,233
+Environment row operations,482,1193,0,0,20304,55710,117,233
+Text collation,369,963,0,0,20673,56673,117,233
+Multibyte tables,663,1890,2,3,21336,58563,119,236
+Byte mapping,222,568,0,0,21558,59131,119,236
+Byte case conversion,214,604,0,0,21772,59735,119,236
+Character input and output,363,947,0,0,22135,60682,119,236
+Wide string scanning,150,360,0,0,22285,61042,119,236
+Stream pushback,208,524,0,0,22493,61566,119,236
+Stream output,270,711,0,0,22763,62277,119,236
+Stream buffer exhaustion,265,651,0,0,23028,62928,119,236

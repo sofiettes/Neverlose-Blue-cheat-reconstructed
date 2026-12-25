@@ -1,5 +1,169 @@
 # Validation
 
+## Offline CRT publication
+
+I built the [CRT model](src/crt_model/README.md) and the math reporters with
+Visual Studio 2022 for Win32 Release. All 12 [public CTest programs](BUILDING.md#offline-crt-tests)
+passed. The context test compared 346 cases in ordinary and observed modes.
+Its 692 invocations passed 870,851 checks and visited all 746 selected
+instruction locations. The stream test ran ten synthetic cases. The libraries
+also built with testing disabled.
+
+I separately linked the reorganized model to the saved local fixture.
+All 33,329,039 bytes of its output matched the earlier Release run, including
+8,829 returning cases, 120 terminal paths, 1,859 simulated storage interruptions
+and 5,070,010 assertions. The output SHA-256 was
+`51c8e01dbae983f7cbe0127a0e249dfaf26b20022e345884c494ad17d4168d43`.
+That comparison measures behavior on saved inputs. It does not involve
+running the original program. The local fixture uses captured tables and
+stays outside this checkout.
+
+The [cumulative counts](research-tools/crt-progress/README.md) include the
+earlier 2,428 locations once. Historical hashes below describe the source and
+builds at the time of each observation. The current build groups the reporter
+targets in [one CMake module](cmake/RuntimeMathReports.cmake) and shares the
+existing JSON header between the two fixtures.
+
+## Required reporter source join, 2026-12-20
+
+The actual required parent/frame/record source route passes **2,046 checks /
+24 invocations**: six ordinary and six observed normal cases, four ordinary
+and eight observed constructed cases. Normal observers reach 104/110 parent,
+14/14 wrapper and 170/269 lower PCs, with original-set identity gates. Physical
+CALL/RET ownership and current input packets span all three source layers.
+
+The corpus checks real status children, source control-word update, alternate
+current pointers/frame/stack/mode, output prefixes, pending WAIT and failure
+poisoning. It also checks import/checker/callback phase identities, CW027F at
+later entries, a changed current callback target, callback-return CW0C7F with
+no later FP instruction, and checker failure without a fabricated upper return.
+
+There are 120 qualified individual native scalar arms and 18 native FLDCW
+transports, all with host-restoration audits. Two bypass FLDCWs load 0040 with
+no following arithmetic; sixteen load 027F. The lower backend has 61 software
+WAIT/FNSTSW and 18 authored FNCLEX arms; parent WAIT/FNSTCW each occur 18 times
+in software. Original code and actual imported targets never run.
+
+Fresh strict Win32 Debug testing-on/off builds pass: 18 ordinary libraries,
+51 testing-on translation units across three programs and 38 testing-off
+ordinary units. The join closure alone has 45 units. Legacy parent (3,500) and
+wrapper (2,072) regressions retain their prior counts, giving **7,618 checks
+across the three affected programs**. The other five reporter/status suites
+were not repeated; the eight distinct selected suites account for 26,174 checks.
+
+Legacy component layouts/overloads remain, and the two new source edges add
+zero original PC locations. Runtime bindings, native continuation and
+power/fmod consumer adoption remain unfinished. See [source scope](research-tools/NATIVE_MATH_REPORTER.md#joined-frame-and-record-source-route)
+and [build commands](BUILDING.md#crt-reporter-source-join).
+
+## CRT record reporter, 2026-12-20
+
+The actual standalone `420275C9` target passes **8,926 checks / 142 invocation
+attempts**. Normal cases run 54 ordinary and 54 observed invocations;
+constructed cases run two ordinary and 32 observed attempts. Exact equality
+gates cover all 269 original PCs and three CALL sites. Normal observations
+cover 297 of 299 original edges; the printed missing edges are the exhaustive
+decode fallbacks `42027700 -> 4202772B` and `42027848 -> 42027872`.
+
+The five source-built libraries pass fresh strict MSVC 19.44 Win32 Debug
+builds with testing on/off, compiling eleven/seven translation units. Source,
+observer and literal tables match the independently accepted private run;
+only one header comment and the test's literal-header include name changed.
+Each of the 759 individual native scalar arms checks host FP restoration.
+The 404 WAIT/FNSTSW and 127 authored FNCLEX arms are software outcomes.
+No original code or imported procedure runs.
+
+The earlier six reporter/status suites were not rerun for this isolated
+addition; the seven selected suites total 24,128 checks. The wrapper/parent
+source adoption and runtime bindings remain unfinished. See [source scope](research-tools/NATIVE_MATH_REPORTER.md#ordinary-record-reporter)
+and [build commands](BUILDING.md#crt-record-reporter).
+
+## CRT frame reporter wrapper, 2026-12-20
+
+The actual standalone wrapper target passes **2,072 checks / 109 invocation
+attempts**. Normal cases run 25 ordinary and 24 observed invocations;
+constructed cases run two ordinary and 58 observed attempts. Exact gates
+cover all 14 original PCs, 13 conditional-normal-return edges and one CALL.
+
+The source/test/observer match the privately reviewed version; only header
+comments were clarified. Both strict MSVC 19.44 Win32 Debug build modes pass:
+three source-built libraries, seven testing-on translation units and five
+testing-off units. No native numerical fixture or original code ran. The
+earlier five suites were not rerun for this isolated addition; the six selected
+suites total 15,202 checks. Lower `420275C9` behavior and parent adoption remain
+unfinished. See [source scope](research-tools/NATIVE_MATH_REPORTER.md#ordinary-frame-wrapper)
+and [build commands](BUILDING.md#crt-frame-reporter-wrapper).
+
+## CRT reporter parent and FNCLEX, 2026-12-20
+
+The actual repository reporter target passes **3,500 checks / 136 source
+invocations**, with exact successful coverage of 110 parent instruction
+locations and all seven CALL sites. The parent enters six real ordinary source
+children; its `42027506` child and handler/checker algorithms remain explicit
+unresolved boundaries. Normal inputs run 62 ordinary and 62 observed
+invocations; constructed inputs run one ordinary and 11 observed invocations.
+
+The new single-instruction FNCLEX validator passes **6,628 software checks**
+without native execution. The existing 379-check FP-state and 1,232-check
+status-getter regressions also pass, giving 11,739 checks across four suites.
+The reporter library passes strict MSVC 19.44 Win32 Debug builds with testing
+enabled and disabled. No original module ran. See [source scope and limits](research-tools/NATIVE_MATH_REPORTER.md)
+and [build commands](BUILDING.md#crt-math-reporter-parent).
+
+The separate no-wait status capture/clear source passes another **1,391 checks /
+77 invocation attempts**: 43 normal (22 ordinary / 21 observed) and 34
+constructed (11 ordinary / 23 observed). Its successful trace equals all nine
+original PCs. It keeps the signed saved-WORD return separate from live cleared
+status, and retains the actual store/clear/failure order. The suite uses no
+native instruction. This brings the five selected suites to 13,130 checks;
+its ordinary target also passes a testing-disabled build. See [source scope](research-tools/NATIVE_REPORT_MATH_HELPERS.md#status-capture-and-clear).
+
+## Active connected context cleanup, 2026-12-20
+
+I integrated the two archived normal cleanup bodies into the active context
+graph. The current ordinary/observed fixture passes **870,851 checks** across
+346 saved cases and 692 invocations, observing all 746 selected instructions.
+Its 386 normal, 298 guard and eight poisoned outcomes match the saved plan.
+The included compact fixture data has the same JSON values as the earlier
+validated dataset; no model was reevaluated.
+
+The established compatibility set passes **17 programs / 1,919,400 checks**.
+The active MSVC 19.44 Win32 Debug closure compiles 112 translation units with
+testing enabled and 37 with testing disabled. Both modes build all 17 ordinary
+libraries; only the testing-enabled closure builds the 17 fixture executables.
+The historical fixture input and archive remain unchanged.
+
+These are finite source and virtual-ABI checks. The 17 actual opaque call
+sites retain unresolved lower algorithms or runtime bindings. Original core,
+game and native imports were not executed. See the [checkpoint](research-tools/ERROR_CONTEXT_CLEANUP_CHECKPOINT.md),
+[source scope](research-tools/ERROR_CONTEXT_COMPOSED_EVIDENCE.md) and
+[build commands](BUILDING.md#connected-error-context-cleanup).
+
+## CRT status getter, 2026-12-19
+
+I validated the ordinary `4204495F` entry with **1,232 checks**. Successful
+observed paths cover all nine selected instructions / 16 bytes; constructed
+current-state and failure cases cover an overlapping nine-row subset. The
+existing FP-state regression passes another 379 checks.
+
+The focused suite checks both ordinary and observed copies, all 16 stack
+residues, sparse SW-only input, all 25 retained FP fields, unchanged known and
+unknown integer conditions, captured PUSH operands, current frame/local/RET
+reloads, sign extension, write-only status publication, both failed WORD-store
+prefixes, pending WAIT delivery and stale post-publication commits. Negative
+status reloads and external state mutations are constructed protocol cases.
+The individual WAIT/FNSTSW adapter enters no native numerical arm.
+
+The source and test target pass MSVC 19.44 Win32 C++20 with `/W4 /WX`,
+`/permissive-`, `/fp:strict` and `/arch:SSE2`. The ordinary library also builds
+with `BUILD_TESTING=OFF`. A separate pinned-image static audit confirms the
+exact nine source addresses and original 16-byte sequence. Static matching
+and finite software tests do not establish original runtime equivalence.
+
+The status caller, adjacent FNCLEX entry, reporter algorithms and native fault
+continuation remain unfinished. See [source scope](research-tools/NATIVE_REPORT_MATH_HELPERS.md#status-getter)
+and [build commands](BUILDING.md#crt-status-getter).
+
 ## Thirteen-field context cleanup at 0x4204D016
 
 The isolated software fixture passed **14,856 checks**: 20 ordinary and 20
@@ -3590,3 +3754,35 @@ Installed IDA Pro 9.4 corroborated 998 ray/caller, 561 trace-controller,
 live interface/entity/filter/property/convar acquisition, opaque/TLS paths,
 native unwind and complete FP status/NaN-payload parity remain unverified. See
 [the detailed scope](research-tools/RAY_TRACE_TRANSFORMS.md).
+## Ordinary report-code helper, 2026-12-20
+
+The strict MSVC Win32 `research.runtime_math_report_code_native` suite passes **2,024 checks / 213 source-entry attempts** with exact 29 normal PC, 30 edge and 3 RET coverage. The public testing-on selected graph has 6 translation units/3 libraries; testing-off has 5 translation units/3 libraries and excludes the collector/test target. Source-boundary checks pass. No FP backend/admission, original code or imported target executes. Current physical words, full-DWORD guards, incomplete PUSH prefixes and issued-call/RET identity remain covered. This accepts the pure `42027221` helper only; broader report callers remain separate.
+
+## Ordinary selector reporter, 2026-12-20
+
+The strict Win32 `research.runtime_math_sse_report_native` suite passes **24,332 checks / 346 attempts** with exact 147 normal PC, 167 edge and 23 numeric-site sets. The qualified native operations are 690 FLD64, 708 FSTP64 and 22 FLD1, with 40 separate lazy constructor admissions and host restoration audits. Public testing-on/off closures have 36/28 translation units and eight source-built libraries; both source-boundary checks pass. No original module or captured external target executes. Current lower boundary packets and consumer/runtime adoption remain separate.
+
+## Ordinary exception reporter source, 2026-12-20
+
+The standalone ordinary `42027529` source passes **24,976 checks across 318
+attempts**. Exact normal-set gates cover 56 original instruction addresses,
+58 edges, five CALL sites, two RET sites and two FLD64 sites. The matrix contains
+108 normal attempts and 210 constructed attempts, including 194 failure-prefix
+attempts. It checks all first-match positions, the 29-entry miss, current table
+and stack reads, condition flags, record-copy order, real control/context/handler
+children, opaque phase replacement and checked failure prefixes.
+
+The selected process executes 328 qualified individual native instructions:
+198 FLDCW and 130 FLD64, with restoration audits. Requests total 200 and 138,
+plus 214 software WAIT and 210 FNSTCW outcomes. There are no admission
+instructions or original/actual external target runs. The first private failure
+was preserved and corrected in the negative fixture's final callback packet;
+the candidate source and all literal profile/count predictions stayed unchanged.
+
+Fresh strict MSVC Win32 Debug testing-on/off builds pass with nine source-built
+libraries and 37/29 translation units. The selected public CTest and both source
+boundary checks pass. Existing shared-dependency suites were not rerun for this
+standalone addition. The result reporter and caller adoption remain unvalidated;
+finite declared outcomes do not establish native continuation or complete lower
+algorithms. See [source scope](research-tools/NATIVE_MATH_REPORTER.md#ordinary-exception-reporter)
+and [build commands](BUILDING.md#crt-exception-reporter).

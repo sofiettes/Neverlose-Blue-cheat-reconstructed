@@ -19,4 +19,11 @@ The historical wrapper, launcher and Rust service sources are now included separ
 
 Original core/game/OS images, compiled dependencies, decompiler/disassembly output, protected loaders, raw VM captures, machine identifiers, private filesystem records and unrelated research are excluded. Selected authored contracts and portable utilities may refer to evidence hashes or address identifiers; those references are not bundled binaries, executable permissions or compatibility guarantees.
 
+The [offline C runtime model](src/crt_model/README.md) contains authored
+C++ operations on checked virtual state. The public stream tests supply
+synthetic inputs. The cleanup fixture reuses the existing baseline and its
+error mapping. The [progress tables](research-tools/crt-progress/README.md)
+contain aggregate counts. The original images, captured table snapshots
+and larger local replay fixture remain outside the repository.
+
 The complete private omission and transformation report is stored outside this candidate. Original development inputs are preserved. The initial preparation did not publish a remote release. The current owner-directed source publication is a later change recorded by Git; no original binaries or private inputs are included.

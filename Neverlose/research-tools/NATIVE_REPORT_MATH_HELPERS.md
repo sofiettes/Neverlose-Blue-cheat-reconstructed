@@ -66,3 +66,77 @@ and PC00/10/11. Pending delivery and unmasked effects remain constructed.
 No original core instructions execute. This component does not complete the
 reporter algorithms, ENV28 operations, live bindings or standalone DLL, and
 does not establish original-runtime parity or native fault continuation.
+
+## Status getter
+
+I reconstructed the separate `4204495F` entry as ordinary source in
+`runtime_math_status_native.cpp`: nine instructions and 16 bytes, ending at
+`4204496E`. It has no physical formals or child calls. The status reporter at
+`420275C9` calls this entry at `420276A3`; that enclosing reporter remains
+unreconstructed.
+
+The source preserves the actual PUSH EBP/MOV EBP,ESP/PUSH ECX frame. WAIT at
+`42044965` completes before the no-wait FNSTSW at `42044966`. A delivered
+pending exception commits its admitted delivery and stops before the store
+and epilogue. Optional genuine waiter metadata stays separate from evidence
+addresses; there is no computational-origin callback or blanket masked-CW
+precondition.
+
+FNSTSW publishes two checked bytes to current SS:`[EBP-4]` before committing
+the instruction. MOVSX independently reloads that current memory WORD and
+defines all of EAX, including its sign extension. LEAVE and RET use the current
+physical frame. The source preserves integer conditions, unused register
+metadata and the x87 environment. Partial stores and stale prepared tickets
+retain their completed memory prefixes.
+
+This entry uses the existing WAIT/FNSTSW instruction contract. The separate
+`42044924` source below uses the new no-wait FNCLEX contract. Reporter policy,
+imported exception delivery, native fault continuation and live adoption
+remain unfinished.
+
+The focused Win32 suite passes **1,232 checks**. Successful observed source
+reaches all nine instruction locations; constructed mutation and failure
+cases reach an overlapping nine-row subset. Cases cover all 16 stack
+residues, sparse inputs, unchanged FP fields and condition knowledge, current
+frame redirects, fresh signed-WORD reloads, write-only status publication,
+both failed store prefixes, stale commits, pending WAIT delivery and checked
+returns. Negative reload values and external frame/status changes are
+explicitly constructed cases. The adapter enters no native numerical arm.
+The existing FP-state suite also passes its 379 checks. Testing-enabled and
+testing-disabled strict source builds pass. See [build commands](../BUILDING.md#crt-status-getter).
+
+## Status capture and clear
+
+I reconstructed the separate `42044924` entry: nine instructions / 17 bytes,
+with no formals and plain RET. `runtime_math_status_clear_native.hpp` takes the
+shared ABI/FP/condition state and an individual-instruction backend. It has no
+WAIT, computational-origin provider or control-word preflight.
+
+The source publishes FNSTSW's current status WORD to checked SS:`[EBP-4]`
+before committing that instruction. FNCLEX then clears the live exception
+status through its independent validated effect. MOVSX reloads the current
+local WORD after the clear and returns full signed EAX. The normally returned
+pre-clear value is separate from the live post-clear SW; later local or frame
+mutations remain visible. FNCLEX's raw undefined C bits come from the backend.
+
+The strict Win32 suite passes **1,391 checks / 77 source invocation attempts**:
+43 normal invocations (22 ordinary / 21 observed) and 34 constructed
+invocations (11 ordinary / 23 observed). Successful observations equal all nine
+original PCs. The backend is entirely software-only and requests no CW or
+unrelated FP state. Pending negative pre-status values are normal no-wait
+inputs, rather than a constructed shortcut around WAIT.
+
+Checks distinguish the saved signed WORD from cleared live status, cover all
+16 stack residues, sparse inputs, current frame/local/RET reloads, captured
+PUSH operands, both failed WORD-store prefixes and stale tickets. A failed
+preceding store never clears status; failures after a completed FNCLEX retain
+the clear. Source, testing-on and testing-off builds passed; no original or
+native instructions were executed for this suite. See the [FNCLEX contract](NATIVE_MATH_REPORTER.md#individual-fnclex-contract)
+and [build commands](../BUILDING.md#crt-status-capture-and-clear).
+## Ordinary report-code mapping
+
+I reconstructed `42027221` as ordinary source in `runtime_math_report_code_native.cpp`: 29 selected instructions, 52 bytes and three plain RET sites. One physical DWORD supplies flags; the original low-byte test order selects code 5, 1, 2, 3, then 0 or 4. The full DWORD read, INC carry behavior and current saved/PUSH/POP/return words remain part of the checked contract.
+
+The focused strict Win32 suite passes **2,024 checks across 213 source-entry attempts**. Normal observations equal the original 29 PC, 30 edge and 3 RET sets. The finite corpus covers 32 literal flag vectors, ignored bits, all 16 stack residues, current word changes, checked DWORD extents, incomplete PUSH prefixes and call/RET identity failures. The helper uses condition ownership only; no FP state/backend/origin, native FP admission, original module or imported target is executed.
+
+The ordinary target is `fc_runtime_math_report_code_native`, with public dependency `fc_candidate_native_fp_state`. `BUILD_TESTING` gates `fc_runtime_math_report_code_native_tests` and CTest `research.runtime_math_report_code_native`. Selected testing-on/off source builds and source-boundary checks pass with 6/5 translation units and 3 source-built libraries. This remains a separate helper. The [ordinary exception reporter](NATIVE_MATH_REPORTER.md#ordinary-exception-reporter) at `42027529` has separate standalone source and finite validation; the larger `42027064` reporter and caller adoption remain unfinished.

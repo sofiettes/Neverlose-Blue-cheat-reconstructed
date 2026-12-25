@@ -50,6 +50,7 @@ replace exact register/FP semantics with a cleaner-looking approximation.
 Use the [source-only smoke build](BUILDING.md#supported-source-only-smoke-build)
 for a first check, then run the component's documented tests. Larger historical
 recipes remain in [BUILDING.md](BUILDING.md) and [VALIDATION.md](VALIDATION.md).
-The [published checkpoint](research-tools/ERROR_CONTEXT_CLEANUP_CHECKPOINT.md)
-records bounded validation and unresolved runtime work; [RESEARCH_HISTORY.md](../RESEARCH_HISTORY.md) retains
-the longer milestone narrative.
+The [offline CRT model](src/crt_model/README.md) has its own source map and
+fixture. The [progress tables](research-tools/crt-progress/README.md) track
+the cumulative inventory. [RESEARCH_HISTORY.md](../RESEARCH_HISTORY.md)
+retains the longer milestone narrative.

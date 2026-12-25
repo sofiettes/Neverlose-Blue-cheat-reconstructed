@@ -1,11 +1,12 @@
 {
-  "version": 1,
-  "status": "saved reference results and static build audited; C++ runtime validation pending",
+  "version": 3,
+  "status": "active cleanup746 source integration and 17-program compatibility validated on 2026-12-20",
   "checkpoint_basis_commit": "44030ff20b23251b499e8f833919020d9011225c",
   "active_implementation": {
-    "basis_commit": "5dcd3634e58da2838330cf6c10f7404631558ec3",
-    "selected_instruction_locations": 611,
-    "entries": 22
+    "selected_instruction_locations": 746,
+    "entries": 24,
+    "previous_published_basis_commit": "5dcd3634e58da2838330cf6c10f7404631558ec3",
+    "state": "Validated at the December 20 checkpoint. The current build assembles the same test data from the baseline and added cases."
   },
   "draft_selection": {
     "entries": 24,
@@ -77,7 +78,7 @@
     "expected_cpp_poisoned": 8,
     "expected_cpp_post_source_gp_queries": 1432,
     "expected_cpp_post_source_fs0_queries": 662,
-    "cpp_execution_status": "pending"
+    "cpp_execution_status": "passed: 692 paired invocations and 870851 checks"
   },
   "static_build": {
     "translation_units": 49,
@@ -88,14 +89,51 @@
     "fixture_units": 1,
     "archives": 4,
     "matching_archive_members": 48,
-    "runtime_validated": false,
-    "active_source_integration": false
+    "runtime_validated": true,
+    "runtime_validation_scope": "Preserved authored fixture against saved reference results; no original native execution",
+    "active_source_integration": true,
+    "scope": "Historical preserved 49-TU fixture; current CMake closure recorded separately"
+  },
+  "cpp_validation": {
+    "completed_utc": "2026-12-19T21:20:47.255281+00:00",
+    "status": "PASS_PAIRED_CPP_BEHAVIOR_VALIDATION",
+    "cases": 346,
+    "paired_invocations": 692,
+    "checks": 870851,
+    "selected_instruction_locations_observed": 746,
+    "normal_outcomes": 386,
+    "guard_outcomes": 298,
+    "poisoned_outcomes": 8,
+    "post_source_gp_queries": 1432,
+    "post_source_virtual_fs0_queries": 662,
+    "process_attempts": 1,
+    "processes": 1,
+    "hidden": true,
+    "exit_code": 0,
+    "timed_out": false,
+    "verified_compiled_artifacts": 128,
+    "verified_source_and_metadata_records": 63,
+    "selected_public_source_drift": false,
+    "reference_model_evaluations": 0,
+    "original_native_core_game_or_import_executions": 0,
+    "executable": {
+      "basename": "fc_context746_paired_tests.exe",
+      "bytes": 1247232,
+      "sha256": "7def63b592f8a4330b7b16f5d90da793f363aa22dd67cd398f677b626758770f"
+    },
+    "dataset": {
+      "basename": "context746-full-fixture-inputs-r1.json",
+      "bytes": 59297031,
+      "sha256": "4da6090ec2f22ad6f7d73a87cefc277646f3173542a119864e0f487a4a382e3a"
+    },
+    "scope": "Execution-only validation of the preserved authored virtual-ABI/software-FP paired source fixture against saved results; opaque calls consume literal fixture packets",
+    "limitations": [
+      "Finite software results do not establish original native runtime equivalence",
+      "The 17 opaque sites retain unresolved underlying algorithms or runtime dependencies",
+      "Active source integration and repository compatibility remain pending"
+    ]
   },
   "remaining_work": [
-    "Paired C++ behavior validation",
-    "Active source integration",
-    "Repository builds with testing enabled and disabled",
-    "Repository compatibility validation for this extension",
     "Remaining algorithm and runtime dependencies",
     "Full native core and game integration"
   ],
@@ -156,7 +194,140 @@
       "report": "context746-paired-fixture-r1-independent-build-closure-review.json",
       "bytes": 273549,
       "sha256": "becfcfe3edf06becab7092200e6d8f247fa6d79bba194f787210baf127f6f154"
+    },
+    {
+      "report": "result.json",
+      "report_group": "context746-validation-20261219-r1",
+      "bytes": 2568,
+      "sha256": "43fe89fe2381d68107bf9c93ea68d9fe10c535f5f02b1c1263834c4f069b3254"
+    },
+    {
+      "report": "preflight.json",
+      "report_group": "context746-validation-20261219-r1",
+      "bytes": 2044,
+      "sha256": "0f70ce5f8abcac72790bba92015b0d91a1bf4f593223504ab4a9a219b73d41e5"
+    },
+    {
+      "report": "stdout.log",
+      "report_group": "context746-validation-20261219-r1",
+      "bytes": 137,
+      "sha256": "112213b1f8905de7d0e74b4f44df342a70207b9a77fcabcd61e6b4d34d6a9395"
+    },
+    {
+      "report": "integration-result.json",
+      "report_group": "context746-integration-20261219-r1",
+      "bytes": 6058,
+      "sha256": "bdeffa037253f5297f8b6e090c125742167b3344570d9ac2228ca39340757a08"
+    },
+    {
+      "report": "independent-preflight.json",
+      "report_group": "context746-integration-20261219-r1",
+      "bytes": 16503,
+      "sha256": "eb5ca54e4948e47a2be28b35af9b0f498286c16155e373c3da344ba49c6f805b"
+    },
+    {
+      "report": "independent-integration-review-resumed.json",
+      "report_group": "context746-integration-20261219-r1",
+      "bytes": 101541,
+      "sha256": "f3824caafa7dbcd038ad59bf7e9a5901de45c59bd9d0aa0ab8fdda79224b6db5"
+    },
+    {
+      "report": "ctest-focused.log",
+      "report_group": "context746-integration-20261219-r1",
+      "bytes": 2826,
+      "sha256": "c186d07524dde8be3654270b597e0fcbd8dfc6740f8ee02b676e7ddfc3a10019"
+    },
+    {
+      "report": "compatibility-tests-resumed.log",
+      "report_group": "context746-integration-20261219-r1",
+      "bytes": 11086,
+      "sha256": "82271f3e91adff7170019af016c4cf3ad057e7282ed8ac6f9b033ff6054ffc98"
+    },
+    {
+      "report": "off-closure-result.json",
+      "report_group": "context746-integration-20261219-r1",
+      "bytes": 3274,
+      "sha256": "738f61cba4659dd078c420ce97e255578c104c890f6e79dab0a793ce4de04f56"
     }
   ],
-  "evidence_availability": "Fingerprints only. The report files and combined dataset remain local. This summary alone is not a standalone reproduction package."
+  "evidence_availability": "The complete compact saved dataset and active fixture are included in source; original core excluded. Raw historical and integration reports remain local and are fingerprinted here. BUILDING.md gives the active source validation commands.",
+  "active_integration_validation": {
+    "completed_utc": "2026-12-20T04:35:30.166852+00:00",
+    "focused": {
+      "cases": 346,
+      "paired_invocations": 692,
+      "checks": 870851,
+      "observed_instruction_locations": 746,
+      "virtual_gp_queries": 1432,
+      "virtual_fs0_queries": 662,
+      "normal": 386,
+      "guards": 298,
+      "poisoned": 8
+    },
+    "compatibility": {
+      "programs": 17,
+      "checks": 1919400,
+      "per_ctest_id": {
+        "223": 870851,
+        "224": 166,
+        "54": 127,
+        "205": 787,
+        "206": 1579,
+        "207": 2289,
+        "208": 1663,
+        "209": 2088,
+        "210": 847,
+        "211": 2297,
+        "213": 3649,
+        "214": 5087,
+        "217": 5310,
+        "219": 8456,
+        "220": 15029,
+        "221": 554995,
+        "222": 444180
+      },
+      "focused_programs_repeated": false
+    },
+    "build": {
+      "compiler": "MSVC 19.44.35229.0",
+      "architecture": "Win32",
+      "configuration": "Debug",
+      "ON_translation_units": 112,
+      "OFF_translation_units": 37,
+      "static_libraries_each_mode": 17,
+      "ON_programs": 17,
+      "OFF_programs": 0
+    },
+    "public_fixture": {
+      "relative_path": "fixtures/inputs746.json",
+      "path_base": "CMake build directory",
+      "assembler": "tests/runtime_math_context_composed/assemble_inputs.py",
+      "basename": "inputs746.json",
+      "bytes": 19402205,
+      "sha256": "6f515d0329fc42cbe4c35224f9424b42bb18855843bd1744cc672bf23506df92"
+    },
+    "historical_input_preserved": true,
+    "reference_model_evaluations": 0,
+    "original_core_game_or_native_import_executions": 0,
+    "active_library_ON": {
+      "basename": "fc_runtime_math_context_composed_source.lib",
+      "bytes": 1755374,
+      "sha256": "ed792e245816cb131a5a66dd15c63067649f429e20b6ddbafee333e1db65bb0f"
+    },
+    "active_library_OFF": {
+      "basename": "fc_runtime_math_context_composed_source.lib",
+      "bytes": 1755382,
+      "sha256": "4a14709b91d6292fcba374bfe4f9f70e0fc53d77cab433a225224f7480723dc1"
+    },
+    "active_fixture": {
+      "basename": "fc_runtime_math_context_composed_source_tests.exe",
+      "bytes": 1247232,
+      "sha256": "e731fd8f84b7b025e7cd7c708455542e16b037a15f5786f2e23cb58acee3a9fc"
+    },
+    "scope": [
+      "Finite authored software fixtures and literal unresolved lower-call packets.",
+      "17 actual opaque call sites retain separate algorithm/runtime dependencies.",
+      "Live bindings, native exception continuation and the complete standalone core are unfinished."
+    ]
+  }
 }

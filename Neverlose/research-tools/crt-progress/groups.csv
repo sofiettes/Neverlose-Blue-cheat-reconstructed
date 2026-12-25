@@ -1,0 +1,70 @@
+checkpoint,group,origin,starts,bytes,changed_only_starts,changed_only_bytes
+Public baseline,Control helpers,Public baseline,204,524,0,0
+Public baseline,Earlier math routines,Public baseline,217,636,9,26
+Public baseline,Error helpers,Public baseline,135,344,0,0
+Public baseline,Exception reporter,Public baseline,56,160,0,0
+Public baseline,Floating point remainder,Public baseline,251,815,0,0
+Public baseline,Frame wrapper,Public baseline,14,35,0,0
+Public baseline,Record reporter,Public baseline,269,753,0,0
+Public baseline,Report code mapping,Public baseline,29,52,0,0
+Public baseline,Reporter parent,Public baseline,110,272,0,0
+Public baseline,Result handler,Public baseline,232,640,0,0
+Public baseline,Runtime context,Public baseline,746,2059,0,0
+Public baseline,Selector reporter,Public baseline,147,500,0,0
+Public baseline,Status capture and clear,Public baseline,9,17,0,0
+Public baseline,Status getter,Public baseline,9,16,0,0
+Earlier work,Additional square root logic,Earlier extension,43,153,3,12
+Earlier work,Binary64 addition,Earlier extension,7,13,0,0
+Earlier work,Context lifetime,Integrated draft,47,129,0,0
+Earlier work,Context lifetime,New reconstruction,279,786,0,0
+Earlier work,Locale foundation,Integrated draft,5,12,0,0
+Earlier work,Locale foundation,New reconstruction,418,1119,0,0
+Earlier work,Power arithmetic,Imported work,27,90,0,0
+Earlier work,Power reporting,Imported work,32,83,0,0
+Earlier work,Shared square root logic,Earlier extension,5,13,0,0
+Earlier work,Single argument result,Earlier extension,81,206,0,0
+Earlier work,Square root dispatch,Earlier extension,34,113,0,0
+Earlier work,Two argument result,Earlier extension,88,226,0,0
+Earlier work,Wide text pairs,Integrated draft,23,54,0,0
+Earlier work,Wide text pairs,New reconstruction,375,941,0,0
+Earlier work,Wide text search,New reconstruction,67,175,0,0
+Locale names,Locale names,Integrated draft,27,58,0,0
+Locale names,Locale names,New reconstruction,849,2120,13,22
+Locale enumeration,Locale enumeration,New reconstruction,541,1514,13,22
+Locale identifiers,Locale identifiers,New reconstruction,397,982,7,12
+Number conversion,Number conversion,New reconstruction,893,2654,0,0
+Case mapping,Case mapping,New reconstruction,222,650,0,0
+Locale fallback,Locale fallback,New reconstruction,83,220,0,0
+Argument handling,Argument handling,New reconstruction,91,242,0,0
+Legacy locale handling,Legacy locale handling,New reconstruction,919,2400,12,28
+Locale expansion,Locale expansion,New reconstruction,1288,3297,13,22
+Locale categories,Locale categories,New reconstruction,844,2607,23,47
+Locale publication,Locale publication,New reconstruction,335,951,0,0
+Narrow text,Narrow text,New reconstruction,511,1204,13,22
+Conversion backends,Conversion backends,New reconstruction,415,1129,4,8
+Character conversion,Character conversion,New reconstruction,336,831,0,0
+Unicode scalars,Unicode scalars,New reconstruction,329,833,0,0
+Memory operations,Memory operations,New reconstruction,493,1676,0,0
+Byte comparison,Byte comparison,New reconstruction,1668,5626,0,0
+Integer formatting,Integer formatting,New reconstruction,248,594,0,0
+Byte integer parsing,Byte integer parsing,New reconstruction,842,2062,0,0
+Wide integer parsing,Wide integer parsing,New reconstruction,549,1816,0,0
+Time zone parsing,Time zone parsing,New reconstruction,405,1021,7,12
+Time zone initialization,Time zone initialization,New reconstruction,259,727,0,0
+Daylight rules,Daylight rules,New reconstruction,342,959,0,0
+Time zone locking,Time zone locking,New reconstruction,59,174,0,0
+UTC conversion,UTC conversion,New reconstruction,394,964,0,0
+Local time conversion,Local time conversion,New reconstruction,288,707,0,0
+Wide environment tables,Wide environment tables,New reconstruction,522,1280,0,0
+Byte environment tables,Byte environment tables,New reconstruction,884,2166,0,0
+Environment blocks,Environment blocks,New reconstruction,830,2117,0,0
+Environment row operations,Environment row operations,New reconstruction,482,1193,0,0
+Text collation,Text collation,New reconstruction,369,963,0,0
+Multibyte tables,Multibyte tables,New reconstruction,663,1890,2,3
+Byte mapping,Byte mapping,New reconstruction,222,568,0,0
+Byte case conversion,Byte case conversion,New reconstruction,214,604,0,0
+Character input and output,Character input and output,New reconstruction,363,947,0,0
+Wide string scanning,Wide string scanning,New reconstruction,150,360,0,0
+Stream pushback,Stream pushback,New reconstruction,208,524,0,0
+Stream output,Stream output,New reconstruction,270,711,0,0
+Stream buffer exhaustion,Stream buffer exhaustion,New reconstruction,265,651,0,0
