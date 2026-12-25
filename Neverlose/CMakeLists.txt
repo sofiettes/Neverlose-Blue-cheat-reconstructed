@@ -2825,6 +2825,7 @@ endif()
 # FC_RUNTIME_MATH_CONTEXT_COMPOSED_SOURCE_END
 
 include(cmake/RuntimeMathReports.cmake)
+add_subdirectory(src/crt_model)
 
 
 # Supported public entry point. Existing component targets remain explicitly
