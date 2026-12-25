@@ -73,4 +73,10 @@ void observed_composed_4204c914(
 void observed_composed_41e02a10(
     const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
     CandidateNativeFpState&, CandidateNativeConditionState&);
+void observed_composed_4204ca19(
+    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,CandidateNativeFpState&,CandidateNativeConditionState&,
+    const RuntimeMathErrorContextComposedSourceNativeComponents&);
+void observed_composed_4204cbb3(
+    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,CandidateNativeFpState&,CandidateNativeConditionState&,
+    const RuntimeMathErrorContextComposedSourceNativeComponents&);
 } // namespace fc

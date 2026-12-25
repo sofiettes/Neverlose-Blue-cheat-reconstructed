@@ -23,6 +23,8 @@
 #define map_runtime_math_error_code_42026ffd_ordinary observed_composed_42026ffd
 #define query_runtime_math_allocation_mode_4204c914_ordinary observed_composed_4204c914
 #define apply_runtime_math_exception_frame_41e02a10_ordinary observed_composed_41e02a10
+#define apply_runtime_math_context_nested_cleanup_4204ca19_ordinary observed_composed_4204ca19
+#define apply_runtime_math_reference_block_cleanup_4204cbb3_ordinary observed_composed_4204cbb3
 #define FC_RUNTIME_MATH_COMPOSED_TRACE(pc,cpu,fp,conditions,entered) (::context611_test::observe(pc,cpu,fp,conditions,entered))
 #define FC_RUNTIME_MATH_ERROR_CODE_MAP_TRACE(pc,cpu,fp,conditions) (::context611_test::observe(pc,cpu,fp,conditions,entered))
 #define FC_RUNTIME_MATH_CONTEXT_ALLOCATION_MODE_TRACE(pc,cpu,fp,conditions) (::context611_test::observe(pc,cpu,fp,conditions,entered))

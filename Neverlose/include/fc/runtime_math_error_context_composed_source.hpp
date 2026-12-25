@@ -78,4 +78,12 @@ void finish_runtime_math_context_record_4203e007_ordinary(
 // Call-free decoder; no FP field or opaque phase is acquired.
 void decode_runtime_math_handler_4202605e_ordinary(
     const CandidateNativeCallBoundary&,CandidateNativeAbiState&,CandidateNativeFpState&,CandidateNativeConditionState&);
+// Original normal entry 4204CA19.
+void apply_runtime_math_context_nested_cleanup_4204ca19_ordinary(
+    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,CandidateNativeFpState&,CandidateNativeConditionState&,
+    const RuntimeMathErrorContextComposedSourceNativeComponents&);
+// Original normal entry 4204CBB3.
+void apply_runtime_math_reference_block_cleanup_4204cbb3_ordinary(
+    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,CandidateNativeFpState&,CandidateNativeConditionState&,
+    const RuntimeMathErrorContextComposedSourceNativeComponents&);
 } // namespace fc

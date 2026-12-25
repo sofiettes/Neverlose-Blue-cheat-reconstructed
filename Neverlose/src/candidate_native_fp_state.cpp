@@ -216,6 +216,7 @@ ExpectedOutput expected_output(Op opcode) {
     case Op::Mulsd: case Op::Subsd: case Op::Divsd: case Op::Addpd:
     case Op::Mulpd: case Op::Cvtdq2pd: return {Destination::None, 0};
     case Op::Cvtsd2si32: return {Destination::FullGp32, 4};
+    case Op::Fnclex: return {Destination::None, 0};
     case Op::FnstswMemory16: return {Destination::MemoryOperand, 2};
     case Op::FldSt: case Op::Fldz: case Op::Fabs: case Op::Fchs:
     case Op::Fscale: case Op::Fxam: case Op::Fprem: case Op::Fcomp64:
@@ -254,6 +255,12 @@ void validate_instruction(const CandidateNativeFpInstruction& instruction) {
         unsupported("x87 compare status profile is unknown or unrelated to this opcode");
     if (instruction.xmm_destination >= 8 || instruction.xmm_source >= 8 || instruction.logical_st_index >= 8 ||
         instruction.captured_operand.size > 16) unsupported("invalid FP instruction register or operand extent");
+    if (instruction.opcode == Op::Fnclex) {
+        if (instruction.xmm_destination || instruction.xmm_source || instruction.logical_st_index ||
+            instruction.operand_kind != CandidateNativeFpOperandKind::None || instruction.captured_operand.size)
+            unsupported("FNCLEX requires canonical unused indices and no captured operand");
+        return;
+    }
     if (report_x87_opcode(instruction.opcode)) {
         const bool indexed=instruction.opcode==Op::FucompSt||instruction.opcode==Op::FmulpSt||
             instruction.opcode==Op::FdivrpSt;
@@ -506,6 +513,34 @@ void validate_effects(const CandidateNativeFpInstruction& instruction, const Can
         }
     }
 }
+// Intel SDM 253666-093 pp.3-320/321: no pending check, low8/B cleared,
+// TOP retained and C0/C1/C2/C3 undefined. This is separate from the waiting
+// x87 validators: no old cause/mask, numerical operand or origin is consumed.
+void validate_fnclex_effects(const CandidateNativeFpInstructionEffects& effects,
+    const CandidateNativeFpReadView& before) {
+    const Key sw{Field::X87StatusWord, 0};
+    const std::optional<std::uint16_t> zero{std::uint16_t{0}};
+    if (effects.completion != Completion::Advanced || effects.write_count != 1 ||
+        effects.unbound_environment_count || effects.delivery ||
+        effects.writeback != Writeback::None || effects.result_destination != Destination::None ||
+        effects.result.size || effects.conditions.known_mask || effects.conditions.undefined_mask ||
+        effects.conditions.value || effects.detected_x87_causes != zero || effects.pending_x87_causes_after != zero)
+        unsupported("FNCLEX must only publish its status clear with zero cause and pending audits");
+    const auto& status = effects.writes[0];
+    if (status.field != sw || status.offset || status.captured.size != 2)
+        unsupported("FNCLEX requires exactly one complete status WORD write");
+    const U after = U(status.captured.bytes[0]) | (U(status.captured.bytes[1]) << 8);
+    if (after & 0x80FFu)
+        unsupported("FNCLEX must clear the exception, stack-fault, summary and busy bits");
+    // Only the high byte is needed for TOP. The old low byte, CW and every
+    // other FP field may remain unavailable, even with a prior pending cause.
+    const auto old_high = before.read_field(sw, 1, 1);
+    const U old_top = (U(old_high.bytes[0]) & 0x38u) << 8;
+    if ((after & 0x3800u) != old_top)
+        unsupported("FNCLEX must preserve the actual current TOP");
+    // The remaining 0x4700 bits are an admissible supplied undefined outcome,
+    // not a promise that FNCLEX preserves or clears its prior condition codes.
+}
 // FC_UCOMISS_MEMORY21_VALIDATOR_BEGIN
 #include "candidate_native_ucomiss_memory_validation_detail.hpp"
 // FC_UCOMISS_MEMORY21_VALIDATOR_END
@@ -639,7 +674,11 @@ CandidateNativePreparedFpInstruction CandidateNativeFpState::prepare_instruction
     std::unique_ptr<CandidateNativeFpReadView> double_sse_before;
     std::unique_ptr<CandidateNativeFpReadView> pow_x87_before;
     std::unique_ptr<CandidateNativeFpReadView> report_x87_before;
-    if(report_x87_opcode(instruction.opcode)){
+    std::unique_ptr<CandidateNativeFpReadView> fnclex_before;
+    if(instruction.opcode==Op::Fnclex){
+        fnclex_before=snapshot_view();
+        prepared->effects=backend.prepare_instruction(instruction,*fnclex_before);
+    }else if(report_x87_opcode(instruction.opcode)){
         report_x87_before=snapshot_view();
         prepared->effects=backend.prepare_instruction(instruction,*report_x87_before);
     }else if(pow_x87_opcode(instruction.opcode)){
@@ -666,6 +705,10 @@ CandidateNativePreparedFpInstruction CandidateNativeFpState::prepare_instruction
     // FC_MULPS28_ADDITIVE_SNAPSHOT_END
     prepared->effects = backend.prepare_instruction(instruction, *this);
     prepared->validate(); validate_effects(instruction, prepared->effects);
+    if(fnclex_before){
+        validate_fnclex_effects(prepared->effects,*fnclex_before);
+        prepared->validate(); // both states after the retained TOP input callback
+    }
     if(report_x87_before){
         validate_report_x87_effects(instruction,prepared->effects,*report_x87_before);
         prepared->validate();

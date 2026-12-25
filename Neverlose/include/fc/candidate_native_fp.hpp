@@ -94,6 +94,9 @@ enum class CandidateNativeFpOpcode {
     // Additional individual x87 forms needed by the math error helpers.
     , FucompSt = 68, FmulpSt = 69, Fistp32 = 70, FdivrpSt = 71, Fldpi = 72
     // FC_SCALAR_MIN_MAX31_32_ADDITIVE_ENUM_END
+    // No-wait status control. Undefined C bits are supplied raw outcomes;
+    // this form does not acquire exception masks or use a waiting FP path.
+    , Fnclex = 73
 };
 
 struct CandidateNativeFpInstructionOrigin {

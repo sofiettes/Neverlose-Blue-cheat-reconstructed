@@ -2738,8 +2738,12 @@ if(BUILD_TESTING)
 endif()
 # FC_RUNTIME_MATH_CONTEXT_ALLOCATION_SOURCE_END
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
 # FC_RUNTIME_MATH_CONTEXT_COMPOSED_SOURCE_BEGIN
 add_library(fc_runtime_math_context_composed_source STATIC
+ src/runtime_math_composed_nested_cleanup_native.cpp
+ src/runtime_math_composed_reference_block_cleanup_native.cpp
  src/runtime_math_composed_context_link_native.cpp
  src/runtime_math_composed_context_record_native.cpp
  src/runtime_math_error_context_composed_calls.cpp
@@ -2768,6 +2772,8 @@ endif()
 if(BUILD_TESTING)
  add_executable(fc_runtime_math_context_composed_source_tests
   tests/runtime_math_context_composed/fixture.cpp
+  tests/runtime_math_context_composed/observers/context611_observer_runtime_math_composed_nested_cleanup_native.cpp
+  tests/runtime_math_context_composed/observers/context611_observer_runtime_math_composed_reference_block_cleanup_native.cpp
   tests/runtime_math_context_composed/observers/context611_observer_runtime_math_composed_allocation_handler_native.cpp
   tests/runtime_math_context_composed/observers/context611_observer_runtime_math_composed_context_allocation_native.cpp
   tests/runtime_math_context_composed/observers/context611_observer_runtime_math_composed_context_cleanup_d016_native.cpp
@@ -2801,15 +2807,28 @@ if(BUILD_TESTING)
    target_compile_options(${item} PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
   endforeach()
  endif()
- add_test(NAME research.runtime_math_context_composed_source COMMAND fc_runtime_math_context_composed_source_tests "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_math_context_composed/inputs.json")
+ set(context_cases "${CMAKE_CURRENT_SOURCE_DIR}/tests/runtime_math_context_composed")
+ set(context_data "${CMAKE_CURRENT_BINARY_DIR}/fixtures/inputs746.json")
+ add_custom_command(
+  OUTPUT "${context_data}"
+  COMMAND "${Python3_EXECUTABLE}" -B "${context_cases}/assemble_inputs.py" "${CMAKE_CURRENT_BINARY_DIR}/fixtures"
+  DEPENDS "${context_cases}/assemble_inputs.py" "${context_cases}/inputs.json" "${context_cases}/cleanup_cases.json"
+  COMMENT "Verify and assemble the context cleanup cases"
+  VERBATIM)
+ add_custom_target(fc_context_cases DEPENDS "${context_data}")
+ add_dependencies(fc_runtime_math_context_composed_source_tests fc_context_cases)
+ add_test(NAME research.runtime_math_context_composed_source
+  COMMAND fc_runtime_math_context_composed_source_tests "${context_data}")
  add_test(NAME research.native_abi_fs0_capture COMMAND fc_native_abi_fs0_capture_tests)
  set_tests_properties(research.runtime_math_context_composed_source PROPERTIES TIMEOUT 120)
 endif()
 # FC_RUNTIME_MATH_CONTEXT_COMPOSED_SOURCE_END
 
+include(cmake/RuntimeMathReports.cmake)
+
+
 # Supported public entry point. Existing component targets remain explicitly
 # buildable; the default does not compile unfinished research or the full core.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_target(fc_source_boundary
  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_source_boundary.py"
  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

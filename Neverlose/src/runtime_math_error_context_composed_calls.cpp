@@ -78,6 +78,23 @@ U direct_evidence(U site){
     case 0x4204D4E3u:return 0x4203D838u;
     case 0x4204D4EEu:return 0x4203D838u;
     case 0x4204D789u:return 0x4203D838u;
+    case 0x4204CA52u:return 0x4203D838u;
+    case 0x4204CA5Du:return 0x4204D016u;
+    case 0x4204CA74u:return 0x4203D838u;
+    case 0x4204CA7Fu:return 0x4204D331u;
+    case 0x4204CA89u:return 0x4203D838u;
+    case 0x4204CA94u:return 0x4203D838u;
+    case 0x4204CAB6u:return 0x4203D838u;
+    case 0x4204CAC9u:return 0x4203D838u;
+    case 0x4204CAD7u:return 0x4203D838u;
+    case 0x4204CAE2u:return 0x4203D838u;
+    case 0x4204CAF0u:return 0x4204CBB3u;
+    case 0x4204CB1Au:return 0x4203D838u;
+    case 0x4204CB21u:return 0x4203D838u;
+    case 0x4204CB3Eu:return 0x4203D838u;
+    case 0x4204CB56u:return 0x4203D838u;
+    case 0x4204CBD4u:return 0x4204D415u;
+    case 0x4204CBDAu:return 0x4203D838u;
     default:unsupported("unselected composed direct CALL site");
     }
 }
@@ -155,6 +172,19 @@ void call_direct(U site,U evidence,CandidateNativeAbiState& cpu,CandidateNativeF
     case 0x4204D4E3u:
     case 0x4204D4EEu:
     case 0x4204D789u:
+    case 0x4204CA52u:
+    case 0x4204CA74u:
+    case 0x4204CA89u:
+    case 0x4204CA94u:
+    case 0x4204CAB6u:
+    case 0x4204CAC9u:
+    case 0x4204CAD7u:
+    case 0x4204CAE2u:
+    case 0x4204CB1Au:
+    case 0x4204CB21u:
+    case 0x4204CB3Eu:
+    case 0x4204CB56u:
+    case 0x4204CBDAu:
         apply_runtime_math_context_storage_release_4203d838_ordinary(call,cpu,fp,conditions,components);return;
     case 0x42026FB4u:
         resolve_runtime_math_context_4203dc15_ordinary(call,cpu,fp,conditions,components);return;
@@ -181,9 +211,19 @@ void call_direct(U site,U evidence,CandidateNativeAbiState& cpu,CandidateNativeF
     case 0x4204D4B4u:
     case 0x4204D4C2u:
         apply_runtime_math_context_range_4204d775_ordinary(call,cpu,fp,conditions,components);return;
+    case 0x4203DDE7u:
+        apply_runtime_math_context_nested_cleanup_4204ca19_ordinary(call,cpu,fp,conditions,components);return;
+    case 0x4204CAF0u:
+        apply_runtime_math_reference_block_cleanup_4204cbb3_ordinary(call,cpu,fp,conditions,components);return;
+    case 0x4204CA5Du:
+        apply_runtime_math_context_cleanup_4204d016_ordinary(call,cpu,fp,conditions,components);return;
+    case 0x4204CA7Fu:
+        apply_runtime_math_context_cleanup_4204d331_ordinary(call,cpu,fp,conditions,components);return;
+    case 0x4204CBD4u:
+        apply_runtime_math_context_range_cleanup_4204d415_ordinary(call,cpu,fp,conditions,components);return;
     default:break;
     }
-    // Only the nine already validated actual direct sites can reach this
+    // Only the eight original actual direct sites can reach this
     // branch. No reconstructed child is completed as an opaque return.
     CandidateNativeOpaqueFpCall joint(call,cpu,fp,conditions);
     components.actual_calls.unresolved_direct_call(expected,joint.context());joint.complete();
