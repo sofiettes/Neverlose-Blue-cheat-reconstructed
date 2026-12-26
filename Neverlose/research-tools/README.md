@@ -1,5 +1,10 @@
 # Optional research utilities
 
+To run the [standalone C++20 stream examples](crt-streams/README.md), use the
+included fixtures and CMake project. The [CRT progress tables](crt-progress/README.md)
+show which routines contribute to the research totals. Both are separate
+from the historical source archive below.
+
 This optional source subtree accompanies the experimental reconstruction.
 `TRANSFORMATIONS.json` records the original identity, disposition and portability
 changes for the original 171-file review, including 44 staged research sources.

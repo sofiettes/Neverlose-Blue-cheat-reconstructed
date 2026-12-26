@@ -66,8 +66,9 @@ and wrapper prerequisites. Full-runtime packaging requires separately supplied
 inputs; it is not part of the source-only smoke job.
 
 [Source-only CI](.github/workflows/source-smoke.yml) checks Python contracts,
-source identities, the Win32 smoke target, shared profiles, the server library
-and launcher lifecycle contracts. It does not test the original core or gameplay.
+source identities, standalone stream tests, the Win32 smoke target, shared
+profiles, the server library and launcher lifecycle contracts. The original
+core and gameplay remain outside these tests.
 
 ## Reading and contributing
 
@@ -77,11 +78,15 @@ source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
 The [December 26 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **25,999 distinct instruction locations** across 71,148 bytes. The latest
-11 checkpoints add 2,971 locations, from pending stream output to descriptor reads.
+covers **28,811 distinct instruction locations** across 78,586 bytes. The latest
+13 checkpoints add 2,812 locations, from stream input to 32-bit position queries.
 The [math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
 is included once. These figures cover selected C runtime routines. Whole-program
 coverage and the completion date remain unknown.
+
+The [standalone C++20 stream examples](Neverlose/research-tools/crt-streams/README.md)
+show how the same return value can signal a valid negative offset or an overflow.
+The project includes ten tests and a separate preview of stream opening.
 
 The [reader results](Neverlose/research-tools/crt-progress/README.md#reading-a-single-byte)
 show why a read can return zero while leaving Ctrl-Z in the buffer. The public

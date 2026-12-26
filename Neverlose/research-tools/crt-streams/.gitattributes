@@ -1,0 +1,2 @@
+# Keep generated case data separate from the C++ implementation in reviews.
+*/fixtures/*.inc linguist-generated=true

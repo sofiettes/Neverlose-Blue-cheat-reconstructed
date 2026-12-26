@@ -1,0 +1,67 @@
+position,end_reply,caller,wide_result,result,pending_primary,pending_system,published_primary,published_system
+500,same,position-forward,497,497,,,,
+500,same,narrow-owned,497,497,,,,
+500,same,narrow-borrowed,497,497,,,,
+500,error 5,position-forward,-9,-9,13,5,,
+500,error 5,narrow-owned,-9,-9,13,5,13,5
+500,error 5,narrow-borrowed,-9,-9,13,5,,
+508,same,position-forward,505,505,,,,
+508,same,narrow-owned,505,505,,,,
+508,same,narrow-borrowed,505,505,,,,
+508,error 5,position-forward,-1,-1,13,5,,
+508,error 5,narrow-owned,-1,-1,13,5,13,5
+508,error 5,narrow-borrowed,-1,-1,13,5,,
+509,same,position-forward,506,506,,,,
+509,same,narrow-owned,506,506,,,,
+509,same,narrow-borrowed,506,506,,,,
+509,error 5,position-forward,0,0,13,5,,
+509,error 5,narrow-owned,0,0,13,5,13,5
+509,error 5,narrow-borrowed,0,0,13,5,,
+510,same,position-forward,507,507,,,,
+510,same,narrow-owned,507,507,,,,
+510,same,narrow-borrowed,507,507,,,,
+510,error 5,position-forward,1,1,13,5,,
+510,error 5,narrow-owned,1,1,13,5,13,5
+510,error 5,narrow-borrowed,1,1,13,5,,
+2147484155,same,position-forward,2147484152,2147484152,,,,
+2147484155,same,narrow-owned,2147484152,-1,22,,22,
+2147484155,same,narrow-borrowed,2147484152,-1,22,,,
+2147484155,error 5,position-forward,2147483646,2147483646,13,5,,
+2147484155,error 5,narrow-owned,2147483646,2147483646,13,5,13,5
+2147484155,error 5,narrow-borrowed,2147483646,2147483646,13,5,,
+2147484156,same,position-forward,2147484153,2147484153,,,,
+2147484156,same,narrow-owned,2147484153,-1,22,,22,
+2147484156,same,narrow-borrowed,2147484153,-1,22,,,
+2147484156,error 5,position-forward,2147483647,2147483647,13,5,,
+2147484156,error 5,narrow-owned,2147483647,2147483647,13,5,13,5
+2147484156,error 5,narrow-borrowed,2147483647,2147483647,13,5,,
+2147484157,same,position-forward,2147484154,2147484154,,,,
+2147484157,same,narrow-owned,2147484154,-1,22,,22,
+2147484157,same,narrow-borrowed,2147484154,-1,22,,,
+2147484157,error 5,position-forward,2147483648,2147483648,13,5,,
+2147484157,error 5,narrow-owned,2147483648,-1,22,5,22,5
+2147484157,error 5,narrow-borrowed,2147483648,-1,22,5,,
+4294967295,same,position-forward,4294967292,4294967292,,,,
+4294967295,same,narrow-owned,4294967292,-1,22,,22,
+4294967295,same,narrow-borrowed,4294967292,-1,22,,,
+4294967295,error 5,position-forward,4294966786,4294966786,13,5,,
+4294967295,error 5,narrow-owned,4294966786,-1,22,5,22,5
+4294967295,error 5,narrow-borrowed,4294966786,-1,22,5,,
+4294967301,same,position-forward,4294967298,4294967298,,,,
+4294967301,same,narrow-owned,4294967298,-1,22,,22,
+4294967301,same,narrow-borrowed,4294967298,-1,22,,,
+4294967301,error 5,position-forward,4294966792,4294966792,13,5,,
+4294967301,error 5,narrow-owned,4294966792,-1,22,5,22,5
+4294967301,error 5,narrow-borrowed,4294966792,-1,22,5,,
+4294967804,same,position-forward,4294967801,4294967801,,,,
+4294967804,same,narrow-owned,4294967801,-1,22,,22,
+4294967804,same,narrow-borrowed,4294967801,-1,22,,,
+4294967804,error 5,position-forward,4294967295,4294967295,13,5,,
+4294967804,error 5,narrow-owned,4294967295,-1,22,5,22,5
+4294967804,error 5,narrow-borrowed,4294967295,-1,22,5,,
+4294967805,same,position-forward,4294967802,4294967802,,,,
+4294967805,same,narrow-owned,4294967802,-1,22,,22,
+4294967805,same,narrow-borrowed,4294967802,-1,22,,,
+4294967805,error 5,position-forward,4294967296,4294967296,13,5,,
+4294967805,error 5,narrow-owned,4294967296,-1,22,5,22,5
+4294967805,error 5,narrow-borrowed,4294967296,-1,22,5,,

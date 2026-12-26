@@ -79,3 +79,16 @@ Text mode and byte order marks,Text mode and byte order marks,New reconstruction
 Input translation,Input translation,New reconstruction,336,901,0,0
 UTF-8 input dispatch,UTF-8 input dispatch,New reconstruction,126,343,0,0
 Descriptor reads,Descriptor reads,New reconstruction,292,907,0,0
+Read and mode wrappers,Read and mode wrappers,New reconstruction,173,557,0,0
+Stream refill,Stream refill,New reconstruction,322,884,0,0
+Stream character readers,Stream character readers,New reconstruction,178,450,0,0
+Narrow line input,Narrow line input,New reconstruction,133,353,0,0
+Buffered block input,Buffered block input,New reconstruction,240,653,0,0
+Buffered block output,Buffered block output,New reconstruction,227,528,3,6
+Stream locks and temporary buffers,Stream locks and temporary buffers,New reconstruction,231,574,0,0
+Narrow string output,Narrow string output,New reconstruction,196,496,0,0
+Individual and table flushes,Individual and table flushes,New reconstruction,308,759,0,0
+Descriptor commit,Descriptor commit,New reconstruction,95,284,0,0
+Stream position wrappers,Stream position wrappers,New reconstruction,110,282,0,0
+Buffered position calculation,Buffered position calculation,New reconstruction,527,1434,0,0
+Stream position in 32 bits,Stream position in 32 bits,New reconstruction,72,184,0,0

@@ -2,6 +2,23 @@
 
 ## Offline CRT publication
 
+### Standalone C++20 stream examples
+
+I built the [stream examples](research-tools/crt-streams/README.md) with Visual
+Studio 2022 on Win32 Debug and x64 Release, with warnings treated as errors.
+All ten CTest programs passed on both builds. I compared their output with
+the saved examples, translating selector addresses to the corresponding
+branch names. The 2,046 selector traces and 1,738 opening rows matched in
+each build. Eight additional tests exercise competing reservations and check
+the order of releases. These use scripted operations in a single thread.
+
+The [checkpoint 63 inventory](research-tools/crt-progress/README.md) counts
+the four 32-bit position routines. The opening preview and the tests add no
+locations. The test data contains ordinary example inputs and expected results.
+The original module and private execution harness are outside the project.
+
+### Earlier model and math reporters
+
 I built the [CRT model](src/crt_model/README.md) and the math reporters with
 Visual Studio 2022 for Win32 Release. All 12 [public CTest programs](BUILDING.md#offline-crt-tests)
 passed. The context test compared 346 cases in ordinary and observed modes.

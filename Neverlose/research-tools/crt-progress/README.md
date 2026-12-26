@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 26 December 2026 snapshot covers **25,999 distinct instruction starts and 71,148 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 26 December 2026 snapshot covers **28,811 distinct instruction starts and 78,586 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -10,12 +10,39 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Other work before the named checkpoints | 1,531 | 4,113 | 3 | 12 |
 | Checkpoints 1 to 39 | 19,069 | 51,992 | 107 | 198 |
 | Checkpoints 40 to 50 | 2,971 | 8,220 | 0 | 0 |
-| **Total** | **25,999** | **71,148** | **119** | **236** |
+| Checkpoints 51 to 63 | 2,812 | 7,438 | 3 | 6 |
+| **Total** | **28,811** | **78,586** | **122** | **242** |
+
+## What changed since checkpoint 50
+
+I added stream input, block output, flushing, descriptor commit and position
+queries. The three new flags come from checkpoint 56. A simulated writer
+reported seven bytes for a six-byte request. That reply reached three
+instructions that cap the count. Bounded replies covered the other 224
+instructions in the block writer and its flush helper.
+
+The [standalone C++20 project](../crt-streams/README.md) includes the position
+callers and examples for opening a stream. The opening examples are experimental.
+I mapped 32 routines for this work and kept them outside the totals above.
+
+## Why a return value of -1 is ambiguous
+
+The [position tests](../crt-streams/position/tell32.cpp) compare three calls
+on each of 1,349 paired inputs. In 344 cases, narrowing returned all ones
+without touching the error state. In 485 other cases, the wide position
+exceeded 2,147,483,647. Narrowing returned the same bits and set error 22.
+
+The [seek experiment](../crt-streams/position/end-query.csv) covers 11 positions,
+two device replies and three callers. A failed end query followed by a successful
+restore left system error 5 pending. On five of the eleven failed queries, the
+caller with its own context replaced runtime error 13 with 22 while preserving
+system error 5. The [table tests](../../tools/tests/test_crt_position.py) check
+all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 50 checkpoints in order. The descriptor reader added 292 starts and 907 bytes. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 76 groups. Four groups each draw from two origins, so the file contains 80 rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 63 checkpoints in order. The last four position routines added 72 starts and 184 bytes. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 89 groups. Four groups each draw from two origins, so the file contains 93 rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.
@@ -63,7 +90,7 @@ python -B -m unittest discover -s Neverlose/tools/tests -p "test_crt_*.py"
 ```
 
 The validator reconciles the three inventory tables and checks a fingerprint of the
-group breakdown. The reader tests check counts, return values, descriptor flags
-and requested operations against the documented fixture rules. They use the
-published results. They cannot rerun the private model or establish how the original
-program behaves for other inputs.
+group breakdown. The Python tests check both the reader and position
+tables against the documented fixture rules. They use the published results.
+To run the C++ models directly, follow the [build guide](../crt-streams/README.md#build-and-test).
+The tests cover the supplied inputs and simulated devices.
