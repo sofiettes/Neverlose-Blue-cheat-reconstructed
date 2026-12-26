@@ -26,6 +26,19 @@ The output fields are open flags, stream flags, validity, invalid-argument event
 
 The first row means r+b. The second repeats x in a write mode. The third requests both binary and text and retains the binary bit on rejection. The last row has no mode units, so the supplied default stream flags survive. A malformed input record stops the program with status 2. A rejected file mode produces a normal output row.
 
+## What happens when a modifier fails?
+
+For `rbt`, the parser accepts the binary flag and then rejects the conflicting
+text flag. The result still holds open flags `0x8000` and stream flags `0x01`. Check `valid`
+before using the returned flags. The [opening tests](../opening/tests.cpp)
+check partially parsed modes in both widths.
+
+The update helper records the first `+` before it checks whether the update
+bit is already set. Calling it directly with that bit set rejects the request
+and consumes the first attempt. The [self-test](main.cpp) clears the bit and
+checks that the helper still rejects a retry. Normal mode strings cannot
+supply this combination of initial flags and a fresh helper.
+
 ## Interpreting the flags
 
 The model skips ordinary spaces. A leading r, w or a assigns the base flags and overwrites the initial stream setting. A plus sign changes the stream to update mode. The option families below apply in input order.

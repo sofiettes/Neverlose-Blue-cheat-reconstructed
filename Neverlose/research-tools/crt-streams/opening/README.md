@@ -10,7 +10,12 @@ Start at [open_stream](open.hpp). An empty filename with a nonempty mode sets er
 
 The [selector](../selector/selector.hpp) skips three reserved table entries and tests bit 13. A successful claim keeps the stream locked after table lock 8 is released. The [parser](../modes/modes.hpp) returns separate descriptor and stream flags. The six routines around the two parsers forward the path, flags, share mode, permissions and an extra argument to the descriptor service. Success updates the open counter and header. Failure clears the header and releases the reservation.
 
-In the [test fixture](tests.cpp), a failed operation supplies descriptor 66 and sets error 19. Cleanup clears the low flag bit in the descriptor table and releases 66 before restoring the invalid value. The stream then discards its slot and unlocks it. The descriptor flag and the stream header belong to different tables.
+The [test fixture](tests.cpp) checks that the original sharing value reaches
+the descriptor service. It supplies the lower operation's result. Even
+`0x80000041` can receive a success reply here, although the separate
+[sharing check](../../crt-progress/README.md) rejects that value.
+
+A failed operation supplies descriptor 66 and sets error 19. Cleanup clears the low flag bit in the descriptor table and releases 66 before restoring the invalid value. The stream then discards its slot and unlocks it. The descriptor flag and the stream header belong to different tables.
 
 [The test](tests.cpp) retries each failed descriptor request and each rejected mode with `r` against the same table. The new open succeeds while retaining the prior error value. The counter starts at its largest 32-bit value to exercise wraparound on success.
 
@@ -22,7 +27,13 @@ Eight more cases change unrelated flags while leaving the slot available. The fi
 
 ## Reading the test output
 
-The 20 selection checks are silent. Each line before a summary uses pipes to separate field values. It lists unit width, mode, original share input, table layout, descriptor failure request, retry marker, service sequence, error, counter, success, flags, descriptor and six buffer fields. The retry marker means the test issued another open request with `r` and share value 64. These rows retain the original input label.
+The tests check the parsed flags and validity separately for 17 modes in
+each width. They also try an initial byte of `0xff` and a 16-bit unit of
+`0x0200`. With a slot available both produce error 22. With the table full,
+both produce error 24 before parsing. These checks and the 20 selection checks
+are silent.
+
+Each line before a summary uses pipes to separate field values. It lists unit width, mode, original share input, table layout, descriptor failure request, retry marker, service sequence, error, counter, success, flags, descriptor and six buffer fields. The retry marker means the test issued another open request with `r` and share value 64. These rows retain the original input label.
 
 | Service marker | Meaning |
 | --- | --- |

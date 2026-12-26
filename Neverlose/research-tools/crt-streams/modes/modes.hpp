@@ -38,9 +38,13 @@ struct Options {
         case ' ':
             return true;
         case '+':
-            if (update || (out.open_flags & 2))
+            if (update)
                 return false;
+            // A direct call can start with the update bit set and a fresh guard.
+            // The first attempt consumes the guard even when that bit rejects it.
             update = true;
+            if (out.open_flags & 2)
+                return false;
             out.open_flags = (out.open_flags & ~1u) | 2;
             out.stream_flags = (out.stream_flags & ~3u) | 4;
             return true;

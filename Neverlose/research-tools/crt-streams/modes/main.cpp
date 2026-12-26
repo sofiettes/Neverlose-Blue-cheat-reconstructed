@@ -52,7 +52,26 @@ void example(std::string_view mode, Word open_flags, Word stream_flags, bool val
         throw std::runtime_error("Mode differs for " + std::string(mode));
 }
 
+void check_update_guard() {
+    for (Word access : {2u, 0xffffffffu}) {
+        for (Word attributes : {0u, 0xfffffffbu}) {
+            modes::detail::Options options;
+            const Result initial{access, attributes, false, false, 77};
+            options.out = initial;
+            if (options.apply('+') || !options.update || options.out != initial)
+                throw std::runtime_error("Rejected update must consume only its guard");
+
+            // Remove the flag conflict to isolate the duplicate check.
+            options.out.open_flags &= ~2u;
+            const Result retry = options.out;
+            if (options.apply('+') || !options.update || options.out != retry)
+                throw std::runtime_error("A consumed update guard must reject a second attempt");
+        }
+    }
+}
+
 void self_test() {
+    check_update_guard();
     example("", 0, 0x800, false);
     example("   ", 0, 0x800, false);
     example(" r ", 0, 1, true);

@@ -135,30 +135,37 @@ struct Mode {
     std::string_view name;
     Word access;
     Word attributes;
+    bool valid;
 };
-constexpr Mode modes_to_try[] = {{"r", 0, 1},
-                                 {"w", 0x301, 2},
-                                 {"a", 0x109, 2},
-                                 {"r+", 2, 4},
-                                 {"wb", 0x8301, 2},
-                                 {"a+t", 0x410a, 4},
-                                 {"w+x", 0x702, 4},
-                                 {"w,c cs=UTF-8", 0, 0},
-                                 {"rb+", 0x8002, 4},
-                                 {"w,ccs=UTF-8", 0x40301, 2},
-                                 {"r,ccs=UTF-16LE", 0x20000, 1},
-                                 {"a,ccs=UNICODE", 0x10109, 2},
-                                 {"wcc", 0, 0},
-                                 {"rx", 0, 0},
-                                 {"rbt", 0, 0},
-                                 {"r++", 0, 0},
-                                 {"r?", 0, 0}};
+// Rejection preserves the flag words accumulated before the offending unit.
+constexpr Mode modes_to_try[] = {
+    {"r", 0, 1, true},
+    {"w", 0x301, 2, true},
+    {"a", 0x109, 2, true},
+    {"r+", 2, 4, true},
+    {"wb", 0x8301, 2, true},
+    {"a+t", 0x410a, 4, true},
+    {"w+x", 0x702, 4, true},
+    {"w,c cs=UTF-8", 0x301, 2, false},
+    {"rb+", 0x8002, 4, true},
+    {"w,ccs=UTF-8", 0x40301, 2, true},
+    {"r,ccs=UTF-16LE", 0x20000, 1, true},
+    {"a,ccs=UNICODE", 0x10109, 2, true},
+    {"wcc", 0x301, 0x802, false},
+    {"rx", 0, 1, false},
+    {"rbt", 0x8000, 1, false},
+    {"r++", 2, 4, false},
+    {"r?", 0, 1, false},
+};
 
 template <class Unit> void run() {
     const Input<Unit> path("path"), empty(""), read("r");
     unsigned issued = 0, rejected = 0, success = 0, errors = 0;
     for (const auto& mode : modes_to_try) {
         const Input<Unit> options(mode.name);
+        const bool valid = mode.valid;
+        const modes::Result parsed{mode.access, mode.attributes, valid, !valid, valid ? 7u : 22u};
+        require(modes::parse(options.data, 0, 7) == parsed);
         for (Word share : {0x10u, 0x20u, 0x40u, 0x80000041u}) {
             for (int kind = 0; kind < 5; ++kind) {
                 for (bool fail : {false, true}) {
@@ -179,7 +186,6 @@ template <class Unit> void run() {
                     ++issued;
                     require(!api.held && !api.table_lock && api.reserved.flags == 0x2000);
                     const bool allocated = kind <= 1;
-                    const bool valid = mode.attributes != 0;
                     const bool accepted = allocated && valid && !fail;
                     const std::string before = kind == 0 ? "TLt" : "TAILt";
                     const std::string expected = allocated   ? before + (valid ? "OU" : "XU")
@@ -227,6 +233,31 @@ template <class Unit> void run() {
     }
     std::cout << "summary " << sizeof(Unit) << " " << issued << " " << success << " " << errors << " "
               << rejected << " " << 5 << '\n';
+}
+
+// The wide unit has a zero low byte. Both modes are nonempty, so a full
+// table stops the open before the parser can reject the first unit.
+template <class Unit> void check_high_unit(Unit first) {
+    const Input<Unit> path("path");
+    const std::array<Unit, 2> units{first, 0};
+    const std::span<const Unit> mode(units);
+    require(modes::parse(mode, 0x800, 7) == modes::Result{0, 0x800, false, true, 22});
+    for (bool available : {false, true}) {
+        Fixture api;
+        State state{7, 5, 0x800};
+        const std::span<Stream*> table(api.table.data(), available ? 5 : 4);
+        require(!open_stream<Unit>(state, api, table, path.span(), mode));
+        require(!api.held && !api.table_lock && state.opened == 5);
+        if (available) {
+            require(api.calls == "TLtXU" && state.error == invalid_argument);
+            require(!api.stream.flags && api.stream.descriptor == no_descriptor);
+            require(api.fields == Buffer{});
+        } else {
+            require(api.calls == "Tt" && state.error == table_exhausted);
+            require(api.stream.flags == 0x80000020u && api.stream.descriptor == 55);
+            require(api.fields == Buffer{1, 2, 3, 4, 5, 6});
+        }
+    }
 }
 
 // The selector must release a lost slot while it still holds the table lock.
@@ -367,6 +398,8 @@ template <class Unit> void won_after_retry() {
 int main() {
     run<std::uint8_t>();
     run<std::uint16_t>();
+    check_high_unit<std::uint8_t>(0xff);
+    check_high_unit<std::uint16_t>(0x0200);
     lost_claims<std::uint8_t>();
     lost_claims<std::uint16_t>();
     won_after_retry<std::uint8_t>();

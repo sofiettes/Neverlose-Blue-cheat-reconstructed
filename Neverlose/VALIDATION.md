@@ -6,8 +6,24 @@
 
 I built the [stream examples](research-tools/crt-streams/README.md) with Visual
 Studio 2022 and warnings treated as errors. All 12 CTest programs passed on
-Win32 Debug and x64 Release. Their printed output matched the checkpoint 64
-builds byte for byte, including 2,046 selector traces and 1,738 opening rows.
+Win32 Debug and x64 Release. On both builds the programs produced the same
+959,953 bytes of output as checkpoint 65. I also ran the 3,196 saved byte
+and wide inputs through the [mode CLI](research-tools/crt-streams/modes/README.md).
+Every result matched the expected two flag words, validity, handler event and
+error value.
+
+I also compared 320 direct calls to the portable modifier helpers. Four
+changed the update guard while preserving the flag words and rejection
+result. The new [regression test](research-tools/crt-streams/modes/main.cpp)
+failed against the old header and passed against the revised one.
+The opening tests check the flags retained after rejection and the effect
+of slot availability on the reported error.
+
+I compared the [checkpoint 67 inventory](research-tools/crt-progress/README.md)
+against the separate instruction-level model. The six adapters in checkpoint
+66 reached all 144 starts. In checkpoint 67 the direct parser inputs reached
+all 567 new starts and 628 of 629 transitions. Four of the 320 direct
+modifier tests covered the final transition.
 
 The [selector tests](research-tools/crt-streams/selector/README.md) also check
 the expected, observed and proposed flag words on each attempt in seven cases.
@@ -15,9 +31,8 @@ The [opening tests](research-tools/crt-streams/opening/README.md) check 12
 lost claims and eight wins after a retry across both input widths. These
 additional assertions leave the printed output unchanged.
 
-I compared the [checkpoint 65 inventory](research-tools/crt-progress/README.md)
-against a separate instruction-level model. The same 288 opening requests
-reached 136 of the 139 new locations. Simulating a claim by another caller
+In checkpoint 65, the 288 opening requests reached 136 of the 139 new
+locations. Simulating a claim by another caller
 reached the three remaining locations. Together the fixtures covered all
 142 transitions in the four slot routines.
 

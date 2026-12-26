@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 26 December 2026 snapshot covers **29,101 distinct instruction starts and 79,368 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 26 December 2026 snapshot covers **29,812 distinct instruction starts and 81,165 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -13,7 +13,43 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoints 51 to 63 | 2,812 | 7,438 | 3 | 6 |
 | Checkpoint 64 | 151 | 427 | 0 | 0 |
 | Checkpoint 65 | 139 | 355 | 3 | 7 |
-| **Total** | **29,101** | **79,368** | **125** | **249** |
+| Checkpoint 66 | 144 | 348 | 0 | 0 |
+| Checkpoint 67 | 567 | 1,449 | 0 | 0 |
+| **Total** | **29,812** | **81,165** | **125** | **249** |
+
+## How checkpoints 66 and 67 handle file modes
+
+I connected six [opening adapters](../crt-streams/opening/README.md), two
+[mode parsers](../crt-streams/modes/README.md) and eight modifier helpers.
+These 16 routines add 711 instruction locations in 1,797 bytes. There are
+now 28 of the original 32 opening candidates in the inventory. Four
+[descriptor routines](../crt-streams/descriptor/README.md) remain separate.
+
+Of the 288 opening requests, 168 stopped before parsing. The other 120
+split evenly between the byte and wide parsers. The parsers rejected 24
+requests, each of which invoked the invalid-argument handler once. The
+scripted descriptor service returned success 72 times and failure 24 times.
+The caller's return value and error code matched checkpoint 66 in all 288 cases.
+
+The descriptor responses limit what the test proves. In a separate check
+of the next layer, 16 requests supplied `0x80000041` for sharing. That layer
+rejected all 16 before descriptor reservation. The scripted replies had
+allowed 12 of them to succeed. I left the descriptor layer outside this
+checkpoint so the comparison isolates the parser change.
+
+| Instruction-level tests | Cases | Distinct starts | Local transitions |
+| --- | ---: | ---: | ---: |
+| Opening adapters in checkpoint 66 | 288 | 144 | 142 |
+| Parsers reached through the adapters | 120 | 226 | 232 |
+| Direct parser inputs | 3,196 | 567 | 628 |
+| Direct modifier inputs | 320 | 130 | 123 |
+| Direct tests combined, counting each instruction once | 3,516 | 567 | 629 |
+
+The opening and direct tests overlap. I replaced the same 288 opening cases at each checkpoint
+and added 3,516 direct tests. Four of the modifier tests exercised a branch
+the parser never takes. If the update bit is already set and the helper has
+yet to see `+`, it marks the character as used before rejecting it. Clearing
+the bit alone cannot make a second attempt succeed.
 
 ## How checkpoint 65 handles competing claims
 
@@ -33,10 +69,8 @@ two selected a later stream. The release path accounts for the three new
 flagged starts. The [standalone selector](../crt-streams/selector/README.md)
 shows the words used for the comparison and how the retry works.
 
-The opening requests replace the 288 earlier cases. Only the seven selector
-trials increase the case count. After checkpoints 64 and 65, 12 of the
-32 opening candidates are in the inventory. The other 20 include the mode
-parser and [descriptor callers](../crt-streams/descriptor/README.md).
+At this checkpoint the 288 opening requests replaced the earlier set.
+Only the seven selector trials increased the case count.
 
 ## What checkpoint 64 added
 
@@ -74,8 +108,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 65 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 91 groups. Four groups each draw from two origins, so the file contains 95 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 67 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 93 groups. Four groups each draw from two origins, so the file contains 97 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

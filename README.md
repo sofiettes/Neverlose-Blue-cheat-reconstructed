@@ -78,9 +78,10 @@ source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
 The [December 26 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **29,101 distinct instruction locations** across 79,368 bytes. In
-checkpoint 65 I added four routines that reserve and release stream slots.
-Of the 139 new locations, three appeared only when I simulated a competing claim.
+covers **29,812 distinct instruction locations** across 81,165 bytes. In
+checkpoints 66 and 67 I connected the file-opening adapters to the byte
+and wide [mode parsers](Neverlose/research-tools/crt-streams/modes/README.md).
+Together they add 711 locations in 1,797 bytes.
 The [math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
 is included once. These figures cover selected C runtime routines. Whole-program
 coverage and the completion date remain unknown.

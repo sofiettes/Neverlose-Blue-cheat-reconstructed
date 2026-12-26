@@ -26,10 +26,10 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (29101, 79368, 125, 249))
-        self.assertEqual(len(self.history), 67)
+        self.assertEqual(total, (29812, 81165, 125, 249))
+        self.assertEqual(len(self.history), 69)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.history[-1][:5], ["Stream slot selection", "139", "355", "3", "7"])
+        self.assertEqual(self.history[-1][:5], ["File mode parsing", "567", "1449", "0", "0"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -65,6 +65,18 @@ class CrtProgressTests(unittest.TestCase):
         starts, size, flagged, flagged_size = self.additions(65, 65)
         self.assertEqual((starts - flagged, size - flagged_size), (136, 348))
         self.assertEqual(self.additions(51, 65), [3102, 8220, 6, 13])
+
+    def test_adapters_and_mode_helpers_extend_the_opening_inventory_once(self):
+        self.assertEqual(self.checkpoint(65)[5:], ["29101", "79368", "125", "249"])
+        self.assertEqual(self.checkpoint(66)[:5], ["Stream opening adapters", "144", "348", "0", "0"])
+        self.assertEqual(self.checkpoint(66)[5:], ["29245", "79716", "125", "249"])
+        self.assertEqual(self.additions(66, 67), [711, 1797, 0, 0])
+        self.assertEqual(self.additions(64, 67), [1001, 2579, 3, 7])
+        # Linked requests and direct parser tests exercise many of the same instructions.
+        for number in (66, 67):
+            label = self.checkpoint(number)[0]
+            self.assertEqual([row[:3] for row in self.groups if row[0] == label],
+                             [[label, label, "New reconstruction"]])
 
     def test_block_writer_flags_through_checkpoint_64(self):
         self.assertEqual(self.additions(51, 63), [2812, 7438, 3, 6])

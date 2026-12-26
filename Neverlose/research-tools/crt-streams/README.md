@@ -47,4 +47,9 @@ Blank columns in the CSV mean the error field was unchanged. I recorded the CSV 
 
 ## Scope
 
-The [research inventory](../crt-progress/README.md) includes the position callers in checkpoint 63, eight opening routines in checkpoint 64 and four slot routines in checkpoint 65. Mode parsing and checked descriptor handling remain outside the count. The models assume valid storage and a returning argument handler. Tests use the default ASCII comparison path and deterministic changes to flags. They do not measure actual thread scheduling, exception unwinding or host file behavior. The repository includes the example code and its fixtures.
+The [research inventory](../crt-progress/README.md) covers the position callers
+through checkpoint 63. Checkpoints 64 through 67 add eight opening routines,
+four slot routines, six adapters and ten mode routines. The four checked
+descriptor routines remain outside the count.
+
+The models assume valid storage and a returning argument handler. Tests use the default ASCII comparison path and deterministic changes to flags. They do not measure actual thread scheduling, exception unwinding or host file behavior. The repository includes the example code and its fixtures.

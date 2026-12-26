@@ -94,3 +94,5 @@ Buffered position calculation,Buffered position calculation,New reconstruction,5
 Stream position in 32 bits,Stream position in 32 bits,New reconstruction,72,184,0,0
 Stream opening wrappers,Stream opening wrappers,New reconstruction,151,427,0,0
 Stream slot selection,Stream slot selection,New reconstruction,139,355,3,7
+Stream opening adapters,Stream opening adapters,New reconstruction,144,348,0,0
+File mode parsing,File mode parsing,New reconstruction,567,1449,0,0

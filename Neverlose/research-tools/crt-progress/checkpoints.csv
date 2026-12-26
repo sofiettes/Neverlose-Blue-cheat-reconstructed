@@ -66,3 +66,5 @@ Buffered position calculation,527,1434,0,0,28739,78402,122,242
 Stream position in 32 bits,72,184,0,0,28811,78586,122,242
 Stream opening wrappers,151,427,0,0,28962,79013,122,242
 Stream slot selection,139,355,3,7,29101,79368,125,249
+Stream opening adapters,144,348,0,0,29245,79716,125,249
+File mode parsing,567,1449,0,0,29812,81165,125,249
