@@ -93,6 +93,23 @@ struct Options {
     }
 };
 
+struct Encoding {
+    std::string_view name;
+    Word flag;
+};
+
+inline constexpr Encoding encodings[] = {
+    {"UTF-8", 0x40000},
+    {"UTF-16LE", 0x20000},
+    {"UNICODE", 0x10000},
+};
+
+enum class Match { exact, ignore_ascii_case };
+
+constexpr Word ascii_upper(Word unit) {
+    return unit >= 'a' && unit <= 'z' ? unit - ('a' - 'A') : unit;
+}
+
 // Read virtual units up to the first zero. Exhaustion supplies a terminator.
 template <class Unit> class Cursor {
 public:
@@ -105,42 +122,45 @@ public:
             advance();
     }
 
-    bool consume(std::string_view word, bool fold_ascii) {
+    bool encoding(Result& out) {
+        spaces();
+        if (!consume("ccs"))
+            return false;
+        spaces();
+        if (!consume("="))
+            return false;
+        spaces();
+
+        for (const auto& encoding : encodings) {
+            if (!consume(encoding.name, Match::ignore_ascii_case))
+                continue;
+            // Keep the flag even if the trailing characters invalidate the mode.
+            out.open_flags |= encoding.flag;
+            spaces();
+            return peek() == 0;
+        }
+        return false;
+    }
+
+private:
+    // A failed prefix comparison leaves the cursor ready for the next name.
+    bool consume(std::string_view word, Match match = Match::exact) {
         if (word.size() > rest_.size())
             return false;
         for (std::size_t i = 0; i < word.size(); ++i) {
-            Word unit = rest_[i];
-            if (fold_ascii && unit >= 'a' && unit <= 'z')
-                unit -= 'a' - 'A';
-            if (unit != static_cast<unsigned char>(word[i]))
+            Word actual = rest_[i];
+            Word expected = static_cast<unsigned char>(word[i]);
+            if (match == Match::ignore_ascii_case) {
+                actual = ascii_upper(actual);
+                expected = ascii_upper(expected);
+            }
+            if (actual != expected)
                 return false;
         }
         rest_ = rest_.subspan(word.size());
         return true;
     }
 
-    bool encoding(Result& out) {
-        spaces();
-        if (!consume("ccs", false))
-            return false;
-        spaces();
-        if (peek() != '=')
-            return false;
-        advance();
-        spaces();
-        if (consume("UTF-8", true))
-            out.open_flags |= 0x40000;
-        else if (consume("UTF-16LE", true))
-            out.open_flags |= 0x20000;
-        else if (consume("UNICODE", true))
-            out.open_flags |= 0x10000;
-        else
-            return false;
-        spaces();
-        return peek() == 0;
-    }
-
-private:
     std::span<const Unit> rest_;
 };
 

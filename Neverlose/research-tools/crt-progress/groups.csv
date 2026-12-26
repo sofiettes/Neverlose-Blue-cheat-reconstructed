@@ -96,3 +96,11 @@ Stream opening wrappers,Stream opening wrappers,New reconstruction,151,427,0,0
 Stream slot selection,Stream slot selection,New reconstruction,139,355,3,7
 Stream opening adapters,Stream opening adapters,New reconstruction,144,348,0,0
 File mode parsing,File mode parsing,New reconstruction,567,1449,0,0
+Descriptor opening checks,Descriptor opening checks,New reconstruction,146,426,0,0
+File creation options,File creation options,New reconstruction,165,456,0,0
+File handle management,File handle management,New reconstruction,193,499,0,0
+Descriptor reservation,Descriptor reservation,New reconstruction,167,448,0,0
+Wide file opening,Wide file opening,New reconstruction,288,847,0,0
+Narrow path conversion,Narrow path conversion,New reconstruction,42,110,0,0
+Lock initialization and application type,Lock initialization and application type,New reconstruction,28,81,0,0
+Bounded byte comparison,Bounded byte comparison,New reconstruction,44,115,0,0

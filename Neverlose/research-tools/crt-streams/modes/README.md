@@ -52,6 +52,32 @@ The model skips ordinary spaces. A leading r, w or a assigns the base flags and 
 | N | Sets 0x80. Repetition is accepted. |
 | x | Requires the 0x200 bit set by the `w` mode. Repetition is accepted. |
 
-A comma introduces the final encoding clause. This model compares the label ccs exactly and folds ASCII letters in UTF-8, UTF-16LE and UNICODE. It accepts spaces around the equals sign and after the name. Extra characters cause rejection even if the encoding bit has already been set. Validation reports error 22 and one returning invalid-argument event. Success preserves the supplied error.
+## Checking an encoding
+
+The parser reads a comma, the lowercase tag `ccs`, an equals sign and a name.
+Spaces can separate the parts. The tag must match exactly. For names, the
+parser folds ASCII letters to uppercase and keeps other units intact.
+
+| Token | Code units | Open flag |
+| --- | ---: | ---: |
+| `ccs` | 3 | None |
+| `UTF-8` | 5 | `0x40000` |
+| `UTF-16LE` | 8 | `0x20000` |
+| `UNICODE` | 7 | `0x10000` |
+
+For `r,ccs=UTF-8X`, the parser recognizes the five units of `UTF-8`
+and sets `0x40000`. It then rejects the trailing `X` with error 22.
+The [opening tests](../opening/tests.cpp) check that this mode never
+reaches the descriptor service. A zero in place of the `X` ends the mode
+successfully, even when other data follows.
+
+The [encoding tests](encoding_tests.cpp) cover all 168 capitalization
+variants in both widths, every shorter prefix of the names and every possible
+single trailing byte or 16-bit unit after `UNICODE`. Only zero and ordinary
+space are accepted there. A wide `0x0100` still counts as data.
+
+The portable parser checks equality within the supplied span. It does
+not reproduce the instruction-level helper's wider reads or the signed
+difference returned by a wide comparison.
 
 The model covers ordinary returns and the default ASCII comparison behavior. Alternate locale mappings, null pointers, invalid memory, callback side effects and non-returning error handlers are outside its scope.

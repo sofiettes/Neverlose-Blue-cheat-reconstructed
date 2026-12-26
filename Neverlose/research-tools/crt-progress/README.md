@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 26 December 2026 snapshot covers **29,812 distinct instruction starts and 81,165 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 26 December 2026 snapshot covers **30,885 distinct instruction starts and 84,147 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -15,15 +15,59 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoint 65 | 139 | 355 | 3 | 7 |
 | Checkpoint 66 | 144 | 348 | 0 | 0 |
 | Checkpoint 67 | 567 | 1,449 | 0 | 0 |
-| **Total** | **29,812** | **81,165** | **125** | **249** |
+| Checkpoints 68 to 75 | 1,073 | 2,982 | 0 | 0 |
+| **Total** | **30,885** | **84,147** | **125** | **249** |
+
+## How checkpoints 68 through 75 open files
+
+I followed the request from the [stream wrapper](../crt-streams/opening/README.md)
+through path conversion, descriptor reservation and cleanup. The 20 routines
+below added 11,680 returning cases to the separate instruction-level tests.
+The portable examples cover selected steps with simulated services.
+
+| Checkpoint | Responsibility | Routines | Starts | Bytes |
+| ---: | --- | ---: | ---: | ---: |
+| 68 | Validate arguments and release acquired descriptors | 4 | 146 | 426 |
+| 69 | Translate sharing, access and file creation options | 2 | 165 | 456 |
+| 70 | Publish, detach or discard a file handle | 4 | 193 | 499 |
+| 71 | Reserve a descriptor and initialize a page of records | 4 | 167 | 448 |
+| 72 | Open a wide path and forward the request | 2 | 288 | 847 |
+| 73 | Convert a narrow path and release the temporary buffer | 1 | 42 | 110 |
+| 74 | Initialize locks and read the application type | 2 | 28 | 81 |
+| 75 | Compare the three bytes of the `ccs` tag | 1 | 44 | 115 |
+
+**Cleanup order matters.** A failed request can still own a descriptor.
+The [caller](../crt-streams/descriptor/descriptor.hpp) keeps its number
+until release, then resets the output. The temporary path has its own
+ownership flag. In 48 trials a failed buffer release set the thread error
+to 87. The caller still returned its earlier result, success in 40 cases
+and error 22 in eight.
+
+**A mask rules out six instructions.** In checkpoint 69 the
+creation helper applies a mask before choosing a branch. All eight possible
+masked values skip the same six instructions. I excluded those 21 bytes
+from the inventory.
+
+**The parser only needs equality.** The [encoding checks](../crt-streams/modes/README.md#checking-an-encoding)
+cover the exact tag and three names in two character widths. Across 2,328
+calls, 939 wide comparisons produced a difference greater than one in
+magnitude. Returning only the sign had hidden that distinction in the old
+fixture. With all eight comparison sites connected, the 3,196
+parser cases and 320 modifier cases kept their earlier results.
+
+In a separate experiment, 36 opening requests each used twelve encoding
+spellings. Of 432 calls, 168 succeeded, 84 reached a simulated descriptor
+failure and 180 stopped at the parser. The extra comparisons and openings
+add no locations to the ledger.
 
 ## How checkpoints 66 and 67 handle file modes
 
 I connected six [opening adapters](../crt-streams/opening/README.md), two
 [mode parsers](../crt-streams/modes/README.md) and eight modifier helpers.
-These 16 routines add 711 instruction locations in 1,797 bytes. There are
-now 28 of the original 32 opening candidates in the inventory. Four
-[descriptor routines](../crt-streams/descriptor/README.md) remain separate.
+These 16 routines added 711 instruction locations in 1,797 bytes. By
+checkpoint 67 the inventory covered 28 of the 32 opening candidates.
+Checkpoint 68 added the four remaining
+[descriptor routines](../crt-streams/descriptor/README.md).
 
 Of the 288 opening requests, 168 stopped before parsing. The other 120
 split evenly between the byte and wide parsers. The parsers rejected 24
@@ -108,8 +152,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 67 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 93 groups. Four groups each draw from two origins, so the file contains 97 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 75 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 101 groups. Four groups each draw from two origins, so the file contains 105 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

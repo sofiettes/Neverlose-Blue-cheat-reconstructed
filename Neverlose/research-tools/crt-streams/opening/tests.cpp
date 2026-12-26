@@ -136,6 +136,10 @@ struct Mode {
     Word access;
     Word attributes;
     bool valid;
+
+    modes::Result expected_parse(Word initial_error) const {
+        return {access, attributes, valid, !valid, valid ? initial_error : invalid_argument};
+    }
 };
 // Rejection preserves the flag words accumulated before the offending unit.
 constexpr Mode modes_to_try[] = {
@@ -164,8 +168,7 @@ template <class Unit> void run() {
     for (const auto& mode : modes_to_try) {
         const Input<Unit> options(mode.name);
         const bool valid = mode.valid;
-        const modes::Result parsed{mode.access, mode.attributes, valid, !valid, valid ? 7u : 22u};
-        require(modes::parse(options.data, 0, 7) == parsed);
+        require(modes::parse(options.data, 0, 7) == mode.expected_parse(7));
         for (Word share : {0x10u, 0x20u, 0x40u, 0x80000041u}) {
             for (int kind = 0; kind < 5; ++kind) {
                 for (bool fail : {false, true}) {
@@ -233,6 +236,50 @@ template <class Unit> void run() {
     }
     std::cout << "summary " << sizeof(Unit) << " " << issued << " " << success << " " << errors << " "
               << rejected << " " << 5 << '\n';
+}
+
+// Drive the encoding clause through the same stream slot and descriptor
+// fixture. A bad suffix can retain parsed flags but must never request a file.
+template <class Unit> void check_encoding_opens() {
+    constexpr Mode cases[] = {
+        {"r,ccs=UTF-8", 0x40000, 1, true},
+        {"w,ccs=UTF-16LE", 0x20301, 2, true},
+        {"a,ccs=UNICODE", 0x10109, 2, true},
+        {"w+, ccs = uTf-8 ", 0x40302, 4, true},
+        {"r,ccs=utf-16le", 0x20000, 1, true},
+        {"r,ccs=unicode", 0x10000, 1, true},
+        {"r,CCS=UTF-8", 0, 1, false},
+        {"r,ccs=ASCII", 0, 1, false},
+        {"r,c", 0, 1, false},
+        {"r,ccs", 0, 1, false},
+        {"r,ccs=UTF-8X", 0x40000, 1, false},
+        {"r,ccs=UNICODe ", 0x10000, 1, true},
+    };
+    const Input<Unit> path("path");
+    for (const auto& mode : cases) {
+        const Input<Unit> options(mode.name);
+        require(modes::parse(options.data, 0, 7) == mode.expected_parse(7));
+        for (bool fail : {false, true}) {
+            if (fail && !mode.valid)
+                continue; // Rejection stops before the descriptor reply.
+            Fixture api;
+            api.fail = fail;
+            api.expected_flags = mode.access;
+            State state{7, 5, 0};
+            const auto* result = open_stream<Unit>(state, api, api.table, path.span(), options.span());
+            require(!api.held && !api.table_lock);
+            require(api.calls == (mode.valid ? "TLtOU" : "TLtXU"));
+            if (mode.valid && !fail) {
+                require(result == &api.stream && result->descriptor == 70);
+                require(result->flags == (0x80002020u | mode.attributes));
+                require(state.error == 7 && state.opened == 6);
+            } else {
+                require(!result && !api.stream.flags && api.stream.descriptor == no_descriptor);
+                require(api.fields == Buffer{} && state.opened == 5);
+                require(state.error == (mode.valid ? 19u : invalid_argument));
+            }
+        }
+    }
 }
 
 // The wide unit has a zero low byte. Both modes are nonempty, so a full
@@ -398,6 +445,8 @@ template <class Unit> void won_after_retry() {
 int main() {
     run<std::uint8_t>();
     run<std::uint16_t>();
+    check_encoding_opens<std::uint8_t>();
+    check_encoding_opens<std::uint16_t>();
     check_high_unit<std::uint8_t>(0xff);
     check_high_unit<std::uint16_t>(0x0200);
     lost_claims<std::uint8_t>();

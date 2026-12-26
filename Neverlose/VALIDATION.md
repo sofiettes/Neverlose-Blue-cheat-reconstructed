@@ -4,13 +4,36 @@
 
 ### Standalone C++20 stream examples
 
-I built the [stream examples](research-tools/crt-streams/README.md) with Visual
-Studio 2022 and warnings treated as errors. All 12 CTest programs passed on
-Win32 Debug and x64 Release. On both builds the programs produced the same
-959,953 bytes of output as checkpoint 65. I also ran the 3,196 saved byte
-and wide inputs through the [mode CLI](research-tools/crt-streams/modes/README.md).
-Every result matched the expected two flag words, validity, handler event and
-error value.
+All 13 [stream tests](research-tools/crt-streams/README.md) passed on Win32
+Debug and x64 Release with Visual Studio 2022 and warnings treated as errors.
+On each build I compared the 12 existing programs with checkpoint 67. Their
+959,953 output bytes matched. All 3,196 saved inputs to the [mode CLI](research-tools/crt-streams/modes/README.md)
+also matched the expected flags, validity, handler event and error value.
+
+The new [encoding tests](research-tools/crt-streams/modes/encoding_tests.cpp)
+vary the case of each letter in the three encoding names. They check all
+256 trailing bytes and 65,536 trailing wide units after `UNICODE`. The
+[opening tests](research-tools/crt-streams/opening/README.md#which-encoding-flags-reach-the-descriptor)
+also make 38 requests that check descriptor flags, failure cleanup and
+rejection before the descriptor call.
+
+### Instruction-level checks through checkpoint 75
+
+In the [aggregate inventory](research-tools/crt-progress/README.md),
+checkpoints 68 through 75 add 1,073 starts in 2,982 bytes. No new starts
+required modified inputs. In a separate replay of 7,402 requests I counted
+4,218 descriptor releases on success, 1,216 on failure and 1,968 requests
+without an acquired descriptor. Every acquired descriptor was released once.
+
+The byte parser called the comparison routine 463 times and reached 38 of
+its 44 instruction starts. The 508 direct tests reached every start and
+all 52 local transitions.
+A separate sweep covered 65,536 ordered byte pairs and 4,096 terminator
+and alignment cases. The public parser models the equality decision
+using the supplied span. The wider reads belong to the separate
+instruction-level tests.
+
+### Earlier parser and slot checks
 
 I also compared 320 direct calls to the portable modifier helpers. Four
 changed the update guard while preserving the flag words and rejection
@@ -19,7 +42,7 @@ failed against the old header and passed against the revised one.
 The opening tests check the flags retained after rejection and the effect
 of slot availability on the reported error.
 
-I compared the [checkpoint 67 inventory](research-tools/crt-progress/README.md)
+I compared the [checkpoint 67 inventory](research-tools/crt-progress/README.md#how-checkpoints-66-and-67-handle-file-modes)
 against the separate instruction-level model. The six adapters in checkpoint
 66 reached all 144 starts. In checkpoint 67 the direct parser inputs reached
 all 567 new starts and 628 of 629 transitions. Four of the 320 direct

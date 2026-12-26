@@ -26,10 +26,12 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (29812, 81165, 125, 249))
-        self.assertEqual(len(self.history), 69)
+        self.assertEqual(total, (30885, 84147, 125, 249))
+        self.assertEqual(len(self.history), 77)
+        self.assertEqual(len(self.groups), 105)
+        self.assertEqual(len({row[1] for row in self.groups}), 101)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.history[-1][:5], ["File mode parsing", "567", "1449", "0", "0"])
+        self.assertEqual(self.origins[-1], ["New reconstruction", "28038", "76174", "113", "211"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -48,6 +50,8 @@ class CrtProgressTests(unittest.TestCase):
 
         self.assertEqual(self.checkpoint(63)[0], "Stream position in 32 bits")
         self.assertEqual(self.checkpoint(63)[5:], ["28811", "78586", "122", "242"])
+        self.assertEqual(self.checkpoint(67)[:5], ["File mode parsing", "567", "1449", "0", "0"])
+        self.assertEqual(self.checkpoint(67)[5:], ["29812", "81165", "125", "249"])
 
     def test_opening_wrappers_contribute_once(self):
         rows = [row for row in self.groups if row[0] == self.checkpoint(64)[0]]
@@ -78,6 +82,30 @@ class CrtProgressTests(unittest.TestCase):
             self.assertEqual([row[:3] for row in self.groups if row[0] == label],
                              [[label, label, "New reconstruction"]])
 
+    def test_file_operations_and_comparison_add_each_group_once(self):
+        expected = (
+            ("Descriptor opening checks", 146, 426),
+            ("File creation options", 165, 456),
+            ("File handle management", 193, 499),
+            ("Descriptor reservation", 167, 448),
+            ("Wide file opening", 288, 847),
+            ("Narrow path conversion", 42, 110),
+            ("Lock initialization and application type", 28, 81),
+            ("Bounded byte comparison", 44, 115),
+        )
+        for number, (label, starts, size) in enumerate(expected, 68):
+            with self.subTest(checkpoint=number):
+                counts = [str(starts), str(size), "0", "0"]
+                self.assertEqual(self.checkpoint(number)[:5], [label, *counts])
+                self.assertEqual(self.checkpoint(number)[7:], ["125", "249"])
+                rows = [row for row in self.groups if row[0] == label]
+                self.assertEqual(rows, [[label, label, "New reconstruction", *counts]])
+        self.assertEqual(self.additions(68, 75), [1073, 2982, 0, 0])
+
+    def test_masked_creation_paths_are_excluded(self):
+        # Six instructions spanning 21 bytes are unreachable after masking.
+        self.assertEqual(self.additions(69, 69), [171 - 6, 477 - 21, 0, 0])
+
     def test_block_writer_flags_through_checkpoint_64(self):
         self.assertEqual(self.additions(51, 63), [2812, 7438, 3, 6])
         writer = self.checkpoint(56)
@@ -96,6 +124,20 @@ class CrtProgressTests(unittest.TestCase):
     def test_duplicate_group_is_not_an_addition(self):
         self.groups.append(self.groups[0].copy())
         self.reject("repeats or moves a group")
+
+    def test_late_group_cannot_reopen_an_earlier_checkpoint(self):
+        # Move one of the baseline groups, leaving every subtotal unchanged.
+        self.groups.append(self.groups.pop(1))
+        self.reject("reopens checkpoint")
+
+    def test_repeated_comparison_visits_are_not_new_instructions(self):
+        # Count the parser's 38 comparator instructions twice in all three
+        # tables. They still agree with each other, but exceed the inventory.
+        for row, start in ((self.groups[-1], 3), (self.origins[-1], 1),
+                           (self.history[-1], 1), (self.history[-1], 5)):
+            row[start] = str(int(row[start]) + 38)
+            row[start + 1] = str(int(row[start + 1]) + 95)
+        self.reject("final research total")
 
     def test_baseline_cannot_reappear_under_a_new_name(self):
         self.groups.append(["Earlier work", "Additional group", "Public baseline", "1", "1", "0", "0"])
@@ -137,8 +179,8 @@ class CrtProgressTests(unittest.TestCase):
         self.groups[0].pop()
         self.reject("wrong column count")
 
-    def test_reject_paths_and_formula_labels(self):
-        for label in ("../unrelated", "=1+2", "group/extra"):
+    def test_reject_paths_formulas_and_ambiguous_labels(self):
+        for label in ("../unrelated", "=1+2", "group/extra", "Group ", "File  opening"):
             with self.subTest(label=label):
                 self.groups[0][1] = label
                 self.reject("plain group")

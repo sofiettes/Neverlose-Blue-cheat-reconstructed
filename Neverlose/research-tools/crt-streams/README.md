@@ -14,7 +14,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 For the same strict warning checks as CI, add `-DSTREAMS_WARNINGS_AS_ERRORS=ON` to the configure command.
 
-The 12 tests use data from this directory. The large input tables are under `position/fixtures/` and `slots/fixtures/`. To see the position example and its output, run `ctest --test-dir build -C Release -R "^example$" -V`.
+The 13 tests use data from this directory. The large input tables are under `position/fixtures/` and `slots/fixtures/`. To see the position example and its output, run `ctest --test-dir build -C Release -R "^example$" -V`.
 
 ## Start here
 
@@ -27,6 +27,7 @@ The 12 tests use data from this directory. The large input tables are under `pos
 | Can a failed open leave the next stream unusable? | [Slot initialization and discard](slots/README.md) |
 | What if another caller claims a slot first? | [Selection and retry](selector/README.md) |
 | Which combinations of mode letters are accepted? | [Parser and command line examples](modes/README.md) |
+| Why does a rejected mode retain its encoding flag? | [Encoding rules](modes/README.md#checking-an-encoding) and [boundary tests](modes/encoding_tests.cpp) |
 
 ## Two results worth checking
 
@@ -49,7 +50,9 @@ Blank columns in the CSV mean the error field was unchanged. I recorded the CSV 
 
 The [research inventory](../crt-progress/README.md) covers the position callers
 through checkpoint 63. Checkpoints 64 through 67 add eight opening routines,
-four slot routines, six adapters and ten mode routines. The four checked
-descriptor routines remain outside the count.
+four slot routines, six adapters and ten mode routines. Checkpoints 68
+through 75 add 20 routines, including the four descriptor routines.
+The examples here use a scripted lower file operation. The inventory also
+covers the separate work on option translation, handles and path conversion.
 
 The models assume valid storage and a returning argument handler. Tests use the default ASCII comparison path and deterministic changes to flags. They do not measure actual thread scheduling, exception unwinding or host file behavior. The repository includes the example code and its fixtures.

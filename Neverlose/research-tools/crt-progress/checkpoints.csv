@@ -68,3 +68,11 @@ Stream opening wrappers,151,427,0,0,28962,79013,122,242
 Stream slot selection,139,355,3,7,29101,79368,125,249
 Stream opening adapters,144,348,0,0,29245,79716,125,249
 File mode parsing,567,1449,0,0,29812,81165,125,249
+Descriptor opening checks,146,426,0,0,29958,81591,125,249
+File creation options,165,456,0,0,30123,82047,125,249
+File handle management,193,499,0,0,30316,82546,125,249
+Descriptor reservation,167,448,0,0,30483,82994,125,249
+Wide file opening,288,847,0,0,30771,83841,125,249
+Narrow path conversion,42,110,0,0,30813,83951,125,249
+Lock initialization and application type,28,81,0,0,30841,84032,125,249
+Bounded byte comparison,44,115,0,0,30885,84147,125,249

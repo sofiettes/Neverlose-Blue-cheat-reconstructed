@@ -12,12 +12,12 @@ ROOT = Path(__file__).resolve().parents[1] / "research-tools" / "crt-progress"
 BASELINE = "Public baseline"
 ORIGINS = (BASELINE, "Earlier extension", "Integrated draft", "Imported work", "New reconstruction")
 OPENING_ROWS = (BASELINE, "Earlier work")
-CHECKPOINT_COUNT = 67
-GROUP_COUNT = 93
+CHECKPOINT_COUNT = 75
+GROUP_COUNT = 101
 
 # Pin only the normalized public group table. This catches transfers between
 # groups that leave both the checkpoint and origin subtotals unchanged.
-GROUP_SHA256 = "e78cf071a7c2598f71ce811c38f16891227d7a6e142fd9240260dbae95dcf737"
+GROUP_SHA256 = "69142c98aff4433ccf22286bb0650a2cc811fed1cf36be28cde5ebf436c43b2e"
 
 
 class Counts(NamedTuple):
@@ -32,7 +32,7 @@ class Counts(NamedTuple):
 
 ZERO = Counts(0, 0, 0, 0)
 PUBLIC = Counts(2428, 6823, 9, 26)
-TOTAL = Counts(29812, 81165, 125, 249)
+TOTAL = Counts(30885, 84147, 125, 249)
 COLUMNS = list(Counts._fields)
 HEADERS = {
     "groups.csv": ["checkpoint", "group", "origin"] + COLUMNS,
@@ -71,17 +71,22 @@ def aggregate_groups(groups):
     """Count each group once, allowing its evidence to span several origins."""
     by_stage, by_origin, owners = {}, {}, {}
     pairs = set()
+    previous_stage = None
     for i, row in enumerate(groups, 2):
         where = f"groups.csv row {i}"
         if len(row) != 7:
             raise ValueError(f"{where} has the wrong column count")
         stage, group, origin = row[:3]
-        if not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9 -]*", s) for s in (stage, group)):
+        if not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9]*(?:[ -][A-Za-z0-9]+)*", s) for s in (stage, group)):
             raise ValueError(f"{where} requires a plain group and checkpoint name")
         if origin not in ORIGINS or (origin == BASELINE) != (stage == BASELINE):
             raise ValueError(f"{where} has an invalid origin or misplaced baseline")
         if (group, origin) in pairs or owners.setdefault(group, stage) != stage:
             raise ValueError(f"{where} repeats or moves a group")
+        # A late row can silently change a closed checkpoint's subtotal.
+        if stage != previous_stage and stage in by_stage:
+            raise ValueError(f"{where} reopens checkpoint {stage}")
+        previous_stage = stage
         pairs.add((group, origin))
         amount = counts(row[3:], where)
         by_stage[stage] = by_stage.get(stage, ZERO).plus(amount)

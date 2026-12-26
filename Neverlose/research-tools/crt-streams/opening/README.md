@@ -19,6 +19,18 @@ A failed operation supplies descriptor 66 and sets error 19. Cleanup clears the 
 
 [The test](tests.cpp) retries each failed descriptor request and each rejected mode with `r` against the same table. The new open succeeds while retaining the prior error value. The counter starts at its largest 32-bit value to exercise wraparound on success.
 
+## Which encoding flags reach the descriptor?
+
+The [encoding tests](tests.cpp) exercise twelve spellings in both widths.
+For each width, seven valid modes try both success and failure. Five invalid
+modes stop before the descriptor request. These 38 silent checks cover the
+flags passed down, the stream header left behind and the release of the slot.
+
+For example, `w+, ccs = uTf-8` passes `0x40302` to the descriptor service
+and sets the update bit in the stream after success. The [parser](../modes/README.md#checking-an-encoding)
+records the encoding bit for `r,ccs=UTF-8X` before rejecting the extra letter.
+That path discards the slot and reports error 22 without using a descriptor.
+
 ## What if the flags change during selection?
 
 Twelve cases simulate a competing reservation at lock acquisition, during the first comparison or during a retry. The losing caller releases the candidate while it still holds the table lock. It then opens the next stream or reports error 24 if the table is exhausted. The tests check that the competing reservation and descriptor survive both outcomes for both input widths.

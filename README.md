@@ -78,16 +78,16 @@ source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
 The [December 26 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **29,812 distinct instruction locations** across 81,165 bytes. In
-checkpoints 66 and 67 I connected the file-opening adapters to the byte
-and wide [mode parsers](Neverlose/research-tools/crt-streams/modes/README.md).
-Together they add 711 locations in 1,797 bytes.
+covers **30,885 distinct instruction locations** across 84,147 bytes.
+In checkpoints 68 through 75 I traced 20 routines involved in opening files,
+including path conversion, descriptor cleanup and [encoding checks](Neverlose/research-tools/crt-streams/modes/README.md#checking-an-encoding).
+Together they add 1,073 locations in 2,982 bytes.
 The [math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
 is included once. These figures cover selected C runtime routines. Whole-program
 coverage and the completion date remain unknown.
 
 The [standalone C++20 stream examples](Neverlose/research-tools/crt-streams/README.md)
-include 12 tests. The [selector tests](Neverlose/research-tools/crt-streams/selector/README.md)
+include 13 tests. The [selector tests](Neverlose/research-tools/crt-streams/selector/README.md)
 show why a successful comparison can still leave a slot in another caller's hands.
 The [descriptor example](Neverlose/research-tools/crt-streams/descriptor/README.md)
 shows why cleanup needs the original descriptor number even when opening a file fails.
