@@ -76,11 +76,16 @@ Start with the [architecture and terminology](Neverlose/ARCHITECTURE.md) and
 source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
-The [December 24 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **23,028 distinct instruction locations** across 62,928 bytes. The
-[earlier math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
-is included once. These counts cover selected routines. The percentage of the
-whole program and its completion date remain unknown.
+The [December 26 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
+covers **25,999 distinct instruction locations** across 71,148 bytes. The latest
+11 checkpoints add 2,971 locations, from pending stream output to descriptor reads.
+The [math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
+is included once. These figures cover selected C runtime routines. Whole-program
+coverage and the completion date remain unknown.
+
+The [reader results](Neverlose/research-tools/crt-progress/README.md#reading-a-single-byte)
+show why a read can return zero while leaving Ctrl-Z in the buffer. The public
+tests check the recorded outcomes without needing the original binary.
 
 - [Offline CRT model](Neverlose/src/crt_model/README.md) walks through a buffered
   write and maps the source directories.

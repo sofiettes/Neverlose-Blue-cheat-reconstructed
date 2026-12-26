@@ -68,3 +68,14 @@ Wide string scanning,Wide string scanning,New reconstruction,150,360,0,0
 Stream pushback,Stream pushback,New reconstruction,208,524,0,0
 Stream output,Stream output,New reconstruction,270,711,0,0
 Stream buffer exhaustion,Stream buffer exhaustion,New reconstruction,265,651,0,0
+Pending stream output,Pending stream output,New reconstruction,268,692,0,0
+Descriptor locks and output,Descriptor locks and output,New reconstruction,238,685,0,0
+Device writes and file positions,Device writes and file positions,New reconstruction,321,862,0,0
+Console and text output,Console and text output,New reconstruction,648,1824,0,0
+Wide console output,Wide console output,New reconstruction,79,220,0,0
+Standard IO wrappers,Standard IO wrappers,New reconstruction,98,238,0,0
+File length and descriptor mode,File length and descriptor mode,New reconstruction,275,746,0,0
+Text mode and byte order marks,Text mode and byte order marks,New reconstruction,290,802,0,0
+Input translation,Input translation,New reconstruction,336,901,0,0
+UTF-8 input dispatch,UTF-8 input dispatch,New reconstruction,126,343,0,0
+Descriptor reads,Descriptor reads,New reconstruction,292,907,0,0

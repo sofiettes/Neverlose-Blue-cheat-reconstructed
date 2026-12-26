@@ -11,9 +11,13 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parents[1] / "research-tools" / "crt-progress"
 BASELINE = "Public baseline"
 ORIGINS = (BASELINE, "Earlier extension", "Integrated draft", "Imported work", "New reconstruction")
+OPENING_ROWS = (BASELINE, "Earlier work")
+CHECKPOINT_COUNT = 50
+GROUP_COUNT = 76
+
 # Pin only the normalized public group table. This catches transfers between
 # groups that leave both the checkpoint and origin subtotals unchanged.
-GROUP_SHA256 = "6d51047252cec06edabe0bebfe4a1175efac982af5b33041f8edc305cea2edbf"
+GROUP_SHA256 = "2c482facfda987cf93ad728aceb89aea92ed2c0fa022afefd7110ac1707f5737"
 
 
 class Counts(NamedTuple):
@@ -28,7 +32,7 @@ class Counts(NamedTuple):
 
 ZERO = Counts(0, 0, 0, 0)
 PUBLIC = Counts(2428, 6823, 9, 26)
-TOTAL = Counts(23028, 62928, 119, 236)
+TOTAL = Counts(25999, 71148, 119, 236)
 COLUMNS = list(Counts._fields)
 HEADERS = {
     "groups.csv": ["checkpoint", "group", "origin"] + COLUMNS,
@@ -63,10 +67,10 @@ def read_tables(root):
     return tables
 
 
-def validate(tables):
+def aggregate_groups(groups):
+    """Count each group once, allowing its evidence to span several origins."""
     by_stage, by_origin, owners = {}, {}, {}
     pairs = set()
-    groups = tables["groups.csv"]
     for i, row in enumerate(groups, 2):
         where = f"groups.csv row {i}"
         if len(row) != 7:
@@ -83,19 +87,23 @@ def validate(tables):
         by_stage[stage] = by_stage.get(stage, ZERO).plus(amount)
         by_origin[origin] = by_origin.get(origin, ZERO).plus(amount)
 
-    if by_stage.get(BASELINE) != PUBLIC or list(by_stage)[:2] != [BASELINE, "Earlier work"]:
+    if by_stage.get(BASELINE) != PUBLIC or tuple(by_stage)[:len(OPENING_ROWS)] != OPENING_ROWS:
         raise ValueError("The opening baseline must contribute 2,428 starts exactly once")
-    if len(owners) != 65 or len(by_stage) != 41:
-        raise ValueError("Expected 65 groups and 39 checkpoints after the two opening rows")
+    if len(owners) != GROUP_COUNT or len(by_stage) != len(OPENING_ROWS) + CHECKPOINT_COUNT:
+        raise ValueError(f"Expected {GROUP_COUNT} groups and {CHECKPOINT_COUNT} checkpoints")
+    return by_stage, by_origin
 
-    origins = tables["origins.csv"]
+
+def check_origins(origins, by_origin):
     if [row[:1] for row in origins] != [[name] for name in ORIGINS]:
         raise ValueError("Missing, repeated or out-of-order origin")
     for row in origins:
         if len(row) != 5 or counts(row[1:], row[0]) != by_origin.get(row[0]):
             raise ValueError(f"Incorrect origin subtotal for {row[0]}")
 
-    history = tables["checkpoints.csv"]
+
+def check_history(history, by_stage):
+    """Rebuild the cumulative inventory from independent group totals."""
     if [row[:1] for row in history] != [[name] for name in by_stage]:
         raise ValueError("Missing, repeated or out-of-order checkpoint")
     running = ZERO
@@ -108,11 +116,19 @@ def validate(tables):
             raise ValueError(f"Incorrect running total for {name}")
     if running != TOTAL:
         raise ValueError("The final research total differs from the recorded checkpoint")
+    return running
+
+
+def validate(tables):
+    groups = tables["groups.csv"]
+    by_stage, by_origin = aggregate_groups(groups)
+    check_origins(tables["origins.csv"], by_origin)
+    total = check_history(tables["checkpoints.csv"], by_stage)
 
     canonical = "".join(",".join(row) + "\n" for row in [HEADERS["groups.csv"], *groups])
     if sha256(canonical.encode("ascii")).hexdigest() != GROUP_SHA256:
         raise ValueError("Group breakdown differs from the recorded snapshot")
-    return running
+    return total
 
 
 def main():
@@ -121,7 +137,8 @@ def main():
     except (OSError, ValueError, csv.Error) as exc:
         print(f"CRT progress check failed. {exc}", file=sys.stderr)
         return 1
-    print(f"CRT totals agree across 39 checkpoints, 65 groups and 5 origins. "
+    print(f"CRT totals agree across {CHECKPOINT_COUNT} checkpoints, "
+          f"{GROUP_COUNT} groups and {len(ORIGINS)} origins. "
           f"{total.starts:,} starts cover {total.bytes:,} bytes. "
           f"{total.changed_only_starts} starts and {total.changed_only_bytes} bytes carry the input flag.")
     return 0

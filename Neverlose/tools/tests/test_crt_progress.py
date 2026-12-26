@@ -26,10 +26,27 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (23028, 62928, 119, 236))
-        self.assertEqual(len(self.history), 41)
+        self.assertEqual(total, (25999, 71148, 119, 236))
+        self.assertEqual(len(self.history), 52)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.history[-1][1:5], ["265", "651", "0", "0"])
+        self.assertEqual(self.history[-1][:5], ["Descriptor reads", "292", "907", "0", "0"])
+
+    def test_december_24_snapshot_remains_an_unchanged_prefix(self):
+        previous = self.history[40]
+        self.assertEqual(previous[0], "Stream buffer exhaustion")
+        self.assertEqual(previous[5:], ["23028", "62928", "119", "236"])
+        additions = self.history[41:]
+        self.assertEqual(len(additions), 11)
+        totals = [sum(int(row[i]) for row in additions) for i in range(1, 5)]
+        self.assertEqual(totals, [2971, 8220, 0, 0])
+
+    def test_incomplete_update_leaves_a_missing_checkpoint(self):
+        self.history.pop()
+        self.reject("out-of-order checkpoint")
+
+    def test_moving_a_group_between_checkpoints_is_rejected(self):
+        self.groups[-1][1] = self.groups[-2][1]
+        self.reject("repeats or moves a group")
 
     def test_duplicate_group_is_not_an_addition(self):
         self.groups.append(self.groups[0].copy())
@@ -52,7 +69,7 @@ class CrtProgressTests(unittest.TestCase):
         self.reject("origin subtotal")
 
     def test_stale_checkpoint_addition(self):
-        self.history[-1][2] = "650"
+        self.history[-1][2] = "906"
         self.reject("Incorrect addition")
 
     def test_midpoint_drift_with_unchanged_final_total(self):

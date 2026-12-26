@@ -1,6 +1,6 @@
 # Math and context baseline, 2026-12-20
 
-The [December 24 inventory](crt-progress/README.md) includes all 2,428 locations
+The [December 26 inventory](crt-progress/README.md) includes all 2,428 locations
 from this baseline. The paths, hashes and adoption notes here describe the
 December 20 checkpoint. See [current validation](../VALIDATION.md#offline-crt-publication)
 for the reorganized source and repeatable public tests.
