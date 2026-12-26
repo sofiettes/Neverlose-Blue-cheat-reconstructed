@@ -30,4 +30,7 @@ stream_test(slot_tests slots/tests.cpp)
 stream_test(selector_tests selector/tests.cpp)
 stream_test(mode_cli modes/main.cpp --test)
 stream_test(open_tests opening/tests.cpp)
-target_include_directories(open_tests PRIVATE selector modes)
+target_include_directories(open_tests PRIVATE selector modes descriptor)
+
+stream_test(descriptor_example descriptor/example.cpp)
+stream_test(descriptor_tests descriptor/tests.cpp)

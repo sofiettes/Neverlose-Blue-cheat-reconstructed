@@ -6,16 +6,22 @@
 
 I built the [stream examples](research-tools/crt-streams/README.md) with Visual
 Studio 2022 on Win32 Debug and x64 Release, with warnings treated as errors.
-All ten CTest programs passed on both builds. I compared their output with
-the saved examples, translating selector addresses to the corresponding
-branch names. The 2,046 selector traces and 1,738 opening rows matched in
-each build. Eight additional tests exercise competing reservations and check
-the order of releases. These use scripted operations in a single thread.
+All 12 CTest programs passed on both builds. I compared the ten existing
+programs with the checkpoint 63 builds. Their output matched byte for byte,
+including 2,046 selector traces and 1,738 opening rows. Eight additional
+checks simulate competing reservations and verify the release order.
 
-The [checkpoint 63 inventory](research-tools/crt-progress/README.md) counts
-the four 32-bit position routines. The opening preview and the tests add no
-locations. The test data contains ordinary example inputs and expected results.
-The original module and private execution harness are outside the project.
+The [descriptor tests](research-tools/crt-streams/descriptor/README.md) matched
+all 5,184 reference outcomes and ordered events on both builds. I also checked
+32,768 combinations of descriptor number, character width and initial flag
+bit per build. The opening tests now use the checked descriptor model.
+
+The [checkpoint 64 inventory](research-tools/crt-progress/README.md) adds eight
+stream-opening routines. In the separate instruction-level comparison, I ran
+288 simulated opening requests and observed all 151 new instruction locations
+and all 157 local transitions. The descriptor tests add no inventory credit.
+The examples use scripted replies in one thread. The original module and
+private execution harness stay outside this checkout.
 
 ### Earlier model and math reporters
 

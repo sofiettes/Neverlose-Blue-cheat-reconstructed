@@ -26,10 +26,10 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (28811, 78586, 122, 242))
-        self.assertEqual(len(self.history), 65)
+        self.assertEqual(total, (28962, 79013, 122, 242))
+        self.assertEqual(len(self.history), 66)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.history[-1][:5], ["Stream position in 32 bits", "72", "184", "0", "0"])
+        self.assertEqual(self.history[-1][:5], ["Stream opening wrappers", "151", "427", "0", "0"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -46,12 +46,21 @@ class CrtProgressTests(unittest.TestCase):
         self.assertEqual(self.checkpoint(50)[0], "Descriptor reads")
         self.assertEqual(self.checkpoint(50)[5:], ["25999", "71148", "119", "236"])
 
+        self.assertEqual(self.checkpoint(63)[0], "Stream position in 32 bits")
+        self.assertEqual(self.checkpoint(63)[5:], ["28811", "78586", "122", "242"])
+
+    def test_opening_wrappers_contribute_once(self):
+        rows = [row for row in self.groups if row[0] == self.checkpoint(64)[0]]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][2:], ["New reconstruction", "151", "427", "0", "0"])
+        self.assertEqual(self.additions(51, 64), [2963, 7865, 3, 6])
+
     def test_new_flagged_starts_belong_to_the_block_writer(self):
         self.assertEqual(self.additions(51, 63), [2812, 7438, 3, 6])
         writer = self.checkpoint(56)
         self.assertEqual(writer[:5], ["Buffered block output", "227", "528", "3", "6"])
         self.assertEqual(self.additions(51, 55)[2:], [0, 0])
-        self.assertEqual(self.additions(57, 63)[2:], [0, 0])
+        self.assertEqual(self.additions(57, 64)[2:], [0, 0])
 
     def test_incomplete_update_leaves_a_missing_checkpoint(self):
         self.history.pop()
@@ -82,7 +91,7 @@ class CrtProgressTests(unittest.TestCase):
         self.reject("origin subtotal")
 
     def test_stale_checkpoint_addition(self):
-        self.history[-1][2] = "183"
+        self.history[-1][2] = str(int(self.history[-1][2]) - 1)
         self.reject("Incorrect addition")
 
     def test_midpoint_drift_with_unchanged_final_total(self):

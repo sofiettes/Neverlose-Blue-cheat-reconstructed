@@ -64,3 +64,4 @@ Descriptor commit,95,284,0,0,28102,76686,122,242
 Stream position wrappers,110,282,0,0,28212,76968,122,242
 Buffered position calculation,527,1434,0,0,28739,78402,122,242
 Stream position in 32 bits,72,184,0,0,28811,78586,122,242
+Stream opening wrappers,151,427,0,0,28962,79013,122,242

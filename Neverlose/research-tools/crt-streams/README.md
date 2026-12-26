@@ -1,6 +1,6 @@
 # C runtime streams
 
-These C++20 examples cover two stages of file handling. The opening model reserves a slot and parses a mode. The position model starts with a separate simulated stream and calculates its offset. Both use scripted replies. They require no original binary or system locks.
+These C++20 examples cover two stages of file handling. The opening model reserves a slot, parses a mode and checks the descriptor request. The position model starts with a separate simulated stream and calculates its offset. Both use scripted replies. They require no original binary or system locks.
 
 ## Build and test
 
@@ -14,7 +14,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 For the same strict warning checks as CI, add `-DSTREAMS_WARNINGS_AS_ERRORS=ON` to the configure command.
 
-The ten tests use data from this directory. The large input tables are under `position/fixtures/` and `slots/fixtures/`. To see the position example and its output, run `ctest --test-dir build -C Release -R "^example$" -V`.
+The 12 tests use data from this directory. The large input tables are under `position/fixtures/` and `slots/fixtures/`. To see the position example and its output, run `ctest --test-dir build -C Release -R "^example$" -V`.
 
 ## Start here
 
@@ -23,6 +23,7 @@ The ten tests use data from this directory. The large input tables are under `po
 | Why does a position change after a buffered read? | [Example](position/example.cpp) and [position guide](position/README.md) |
 | What does the narrow caller do with an out-of-range value? | [Caller implementation](position/entries.hpp) and [paired inputs](position/tell32.cpp) |
 | What happens between checking the arguments and requesting a descriptor? | [Open sequence](opening/open.hpp) and [test cases](opening/README.md) |
+| When does a failed open release its descriptor? | [Cleanup sequence](descriptor/README.md) and [implementation](descriptor/descriptor.hpp) |
 | Can a failed open leave the next stream unusable? | [Slot initialization and discard](slots/README.md) |
 | What if another caller claims a slot first? | [Selection and retry](selector/README.md) |
 | Which combinations of mode letters are accepted? | [Parser and command line examples](modes/README.md) |
@@ -46,4 +47,4 @@ Blank columns in the CSV mean the error field was unchanged. I recorded the CSV 
 
 ## Scope
 
-The position callers are part of checkpoint 63. See the [research inventory](../crt-progress/README.md) for the totals. The opening, selection and parsing code is a preview. The models assume valid storage and a returning argument handler. Tests use the default ASCII comparison path and deterministic changes to flags. They do not measure actual thread scheduling, exception unwinding or host file behavior. The repository includes the example code and its fixtures.
+Checkpoint 63 includes the position callers. Checkpoint 64 adds eight stream-opening routines. Slot selection, mode parsing and checked descriptor handling remain outside the [research inventory](../crt-progress/README.md). The models assume valid storage and a returning argument handler. Tests use the default ASCII comparison path and deterministic changes to flags. They do not measure actual thread scheduling, exception unwinding or host file behavior. The repository includes the example code and its fixtures.

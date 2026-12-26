@@ -1,6 +1,6 @@
 # Opening a simulated C stream
 
-This C++20 example connects the byte and 16-bit stream wrappers to a slot selector and a mode parser. A scripted descriptor service provides the final reply. All state belongs to the test process. The model performs no host file operations.
+This C++20 example connects the byte and 16-bit stream wrappers to a slot selector and a mode parser. The test fixture passes each valid mode to the [descriptor model](../descriptor/README.md), which checks the request and cleans up after a scripted reply. All state belongs to the test process. The model performs no host file operations.
 
 [Build all examples and run the tests](../README.md#build-and-test) from the parent directory.
 
@@ -9,6 +9,8 @@ This C++20 example connects the byte and 16-bit stream wrappers to a slot select
 Start at [open_stream](open.hpp). An empty filename with a nonempty mode sets error 22 before taking any lock. A malformed but nonempty mode such as `r++` reaches the parser only after the wrapper reserves a slot. If none is available, the call reports error 24 first.
 
 The [selector](../selector/selector.hpp) skips three reserved table entries and tests bit 13. A successful claim keeps the stream locked after table lock 8 is released. The [parser](../modes/modes.hpp) returns separate descriptor and stream flags. The six routines around the two parsers forward the path, flags, share mode, permissions and an extra argument to the descriptor service. Success updates the open counter and header. Failure clears the header and releases the reservation.
+
+In the [test fixture](tests.cpp), a failed operation supplies descriptor 66 and sets error 19. Cleanup clears the low flag bit in the descriptor table and releases 66 before restoring the invalid value. The stream then discards its slot and unlocks it. The descriptor flag and the stream header belong to different tables.
 
 [The test](tests.cpp) retries each failed descriptor request and each rejected mode with `r` against the same table. The new open succeeds while retaining the prior error value. The counter starts at its largest 32-bit value to exercise wraparound on success.
 

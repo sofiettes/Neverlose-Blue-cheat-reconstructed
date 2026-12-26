@@ -78,15 +78,17 @@ source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
 The [December 26 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **28,811 distinct instruction locations** across 78,586 bytes. The latest
-13 checkpoints add 2,812 locations, from stream input to 32-bit position queries.
+covers **28,962 distinct instruction locations** across 79,013 bytes. I added
+eight stream-opening routines in checkpoint 64, covering 151 locations and 427 bytes.
 The [math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
 is included once. These figures cover selected C runtime routines. Whole-program
 coverage and the completion date remain unknown.
 
 The [standalone C++20 stream examples](Neverlose/research-tools/crt-streams/README.md)
-show how the same return value can signal a valid negative offset or an overflow.
-The project includes ten tests and a separate preview of stream opening.
+include 12 tests. The [descriptor example](Neverlose/research-tools/crt-streams/descriptor/README.md)
+shows why cleanup needs the original descriptor number even when opening a file fails.
+The [position example](Neverlose/research-tools/crt-streams/position/README.md)
+shows how the same return value can signal a valid negative offset or an overflow.
 
 The [reader results](Neverlose/research-tools/crt-progress/README.md#reading-a-single-byte)
 show why a read can return zero while leaving Ctrl-Z in the buffer. The public

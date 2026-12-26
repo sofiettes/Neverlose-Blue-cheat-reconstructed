@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 26 December 2026 snapshot covers **28,811 distinct instruction starts and 78,586 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 26 December 2026 snapshot covers **28,962 distinct instruction starts and 79,013 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -11,19 +11,32 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoints 1 to 39 | 19,069 | 51,992 | 107 | 198 |
 | Checkpoints 40 to 50 | 2,971 | 8,220 | 0 | 0 |
 | Checkpoints 51 to 63 | 2,812 | 7,438 | 3 | 6 |
-| **Total** | **28,811** | **78,586** | **122** | **242** |
+| Checkpoint 64 | 151 | 427 | 0 | 0 |
+| **Total** | **28,962** | **79,013** | **122** | **242** |
 
-## What changed since checkpoint 50
+## What checkpoint 64 adds
+
+I checked the byte and wide stream-opening wrappers against 288 simulated
+requests. The eight routines cover default and explicit sharing, argument
+validation, opening and cleanup. All 151 new instruction locations were
+observed with ordinary inputs. None needed a changed-input flag.
+
+The [opening example](../crt-streams/opening/README.md) shows why the order
+matters. On a full table, a nonempty malformed mode can return error 24
+before the parser runs. With a free slot, the same mode reaches the parser
+and returns error 22. In both cases the descriptor service stays idle.
+
+I counted eight of the original 32 opening candidates in this checkpoint.
+The other 24, including the [descriptor callers](../crt-streams/descriptor/README.md),
+remain outside the inventory. The portable tests add no locations.
+
+## Checkpoints 51 through 63
 
 I added stream input, block output, flushing, descriptor commit and position
 queries. The three new flags come from checkpoint 56. A simulated writer
 reported seven bytes for a six-byte request. That reply reached three
 instructions that cap the count. Bounded replies covered the other 224
 instructions in the block writer and its flush helper.
-
-The [standalone C++20 project](../crt-streams/README.md) includes the position
-callers and examples for opening a stream. The opening examples are experimental.
-I mapped 32 routines for this work and kept them outside the totals above.
 
 ## Why a return value of -1 is ambiguous
 
@@ -41,8 +54,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 63 checkpoints in order. The last four position routines added 72 starts and 184 bytes. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 89 groups. Four groups each draw from two origins, so the file contains 93 rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 64 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 90 groups. Four groups each draw from two origins, so the file contains 94 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

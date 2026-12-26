@@ -1,4 +1,5 @@
 #include "open.hpp"
+#include "descriptor.hpp"
 #include <array>
 #include <iostream>
 #include <stdexcept>
@@ -93,12 +94,25 @@ struct Fixture {
         require(flags == expected_flags && sharing == expected_share && permissions == 384 &&
                 secure == 1);
         require((stream.flags & 0x2000) && stream.descriptor == 0xffffffffu);
-        calls += 'O';
-        if (fail) {
-            error = 19;
-            return {1, 66};
-        }
-        return {0, 70};
+        // The stream owns a separate output slot. Only the checked result can
+        // reach its header, even if the operation supplied a number on failure.
+        constexpr auto width = sizeof(Unit) == 1 ? descriptor::Width::byte : descriptor::Width::wide;
+        const descriptor::Request request{width, true, 1, flags, sharing, permissions, secure};
+        const auto result = descriptor::run(request, [&](const descriptor::OpenInput& input) {
+            require(input.request == request && input.initial_descriptor == no_descriptor);
+            require(input.initial_acquired == 0);
+            calls += 'O';
+            if (fail) {
+                error = 19;
+                return descriptor::Reply{66, 2, 1, 0xdb};
+            }
+            return descriptor::Reply{70, 1, 0, 0x81};
+        });
+        require(result.output == (fail ? no_descriptor : 70u));
+        require(result.flags_written.has_value() == fail);
+        if (fail)
+            require(*result.flags_written == 0xda);
+        return {result.status, result.output.value()};
     }
 };
 
