@@ -14,13 +14,15 @@ In the [test fixture](tests.cpp), a failed operation supplies descriptor 66 and 
 
 [The test](tests.cpp) retries each failed descriptor request and each rejected mode with `r` against the same table. The new open succeeds while retaining the prior error value. The counter starts at its largest 32-bit value to exercise wraparound on success.
 
-## What if another caller claims the same stream?
+## What if the flags change during selection?
 
-Eight additional cases simulate a claim while acquiring the lock or during a retry. The losing caller must release the candidate while it still holds the table lock. It then either opens the next stream or reports error 24 if the table is exhausted. Both input widths follow the same rules. The tests preserve the competing reservation and an unrelated flag changed on retry.
+Twelve cases simulate a competing reservation at lock acquisition, during the first comparison or during a retry. The losing caller releases the candidate while it still holds the table lock. It then opens the next stream or reports error 24 if the table is exhausted. The tests check that the competing reservation and descriptor survive both outcomes for both input widths.
+
+Eight more cases change unrelated flags while leaving the slot available. The first change sets bit 6. The optional second change clears bit 5. A successful read open preserves the latest flags, giving `0x80002061` after one retry and `0x80002041` after two. If the descriptor request fails, the caller clears the slot, reports error 19 and leaves the open count unchanged. Both input widths follow the same rules.
 
 ## Reading the test output
 
-The eight contention checks are silent. Each line before a summary uses pipes to separate field values. It lists unit width, mode, original share input, table layout, descriptor failure request, retry marker, service sequence, error, counter, success, flags, descriptor and six buffer fields. Retry rows retain the original input label and use `r` and share value 64.
+The 20 selection checks are silent. Each line before a summary uses pipes to separate field values. It lists unit width, mode, original share input, table layout, descriptor failure request, retry marker, service sequence, error, counter, success, flags, descriptor and six buffer fields. The retry marker means the test issued another open request with `r` and share value 64. These rows retain the original input label.
 
 | Service marker | Meaning |
 | --- | --- |

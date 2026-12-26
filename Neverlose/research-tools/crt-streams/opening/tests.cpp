@@ -229,10 +229,9 @@ template <class Unit> void run() {
               << rejected << " " << 5 << '\n';
 }
 
-// Simulate a competing reservation at two points in the selector. The
-// selector must release the lost slot while still holding the table lock.
+// The selector must release a lost slot while it still holds the table lock.
 // Only the eventual winner is released after the table lock is dropped.
-enum class Claim { on_acquire, on_retry };
+enum class Claim { on_acquire, on_first_compare, on_retry };
 
 struct ContendedFixture : Fixture {
     Stream candidate{0x100u, 91};
@@ -257,6 +256,8 @@ struct ContendedFixture : Fixture {
         require(table_lock && held == &slot && observed == slot.flags);
         require(replacement == (observed | stream_table::reserved));
         ++attempts;
+        if (claim == Claim::on_first_compare && attempts == 1)
+            slot.flags |= stream_table::reserved;
         if (claim == Claim::on_retry) {
             // An unrelated flag forces the first retry. A competing claim
             // wins during that retry. The third comparison sees both bits.
@@ -282,16 +283,24 @@ struct ContendedFixture : Fixture {
 
 template <class Unit> void lost_claims() {
     const Input<Unit> path("path"), read("r");
-    for (auto claim : {Claim::on_acquire, Claim::on_retry}) {
+    struct Loss {
+        Claim when;
+        unsigned attempts;
+        Word flags;
+    };
+    constexpr Loss losses[] = {
+        {Claim::on_acquire, 1, 0x2100u},
+        {Claim::on_first_compare, 2, 0x2100u},
+        {Claim::on_retry, 3, 0x2140u},
+    };
+    for (const auto& loss : losses) {
         for (bool fallback : {false, true}) {
-            ContendedFixture api(claim);
+            ContendedFixture api(loss.when);
             State state{7, 5, 0};
             const std::span<Stream*> table(api.table.data(), fallback ? 5 : 4);
             auto* result = open_stream<Unit>(state, api, table, path.span(), read.span());
 
-            const bool retried = claim == Claim::on_retry;
-            require(api.attempts == (retried ? 3u : 1u));
-            require(api.candidate.flags == (retried ? 0x2140u : 0x2100u));
+            require(api.attempts == loss.attempts && api.candidate.flags == loss.flags);
             require(api.candidate.descriptor == 91 && api.table[3] == &api.candidate);
             require(!api.held && !api.table_lock && api.table[4] == &api.stream);
             if (fallback) {
@@ -309,9 +318,57 @@ template <class Unit> void lost_claims() {
     }
 }
 
+// Neither supplied word reserves the stream. The first sets bit 6 and the
+// second clears bit 5, so a stale merge would preserve the wrong flags.
+struct RetryFixture : Fixture {
+    static constexpr std::array<Word, 2> replies{0x80000060u, 0x80000040u};
+    std::size_t changes;
+    std::size_t attempts = 0;
+
+    explicit RetryFixture(std::size_t count) : changes(count) {}
+
+    Word compare_exchange(Stream& slot, Word observed, Word replacement) {
+        require(table_lock && held == &slot && &slot == &stream);
+        require(observed == slot.flags && replacement == (observed | stream_table::reserved));
+        if (attempts < changes) {
+            slot.flags = replies.at(attempts++);
+            return slot.flags;
+        }
+        ++attempts;
+        return Fixture::compare_exchange(slot, observed, replacement);
+    }
+};
+
+template <class Unit> void won_after_retry() {
+    const Input<Unit> path("path"), read("r");
+    for (std::size_t changes = 1; changes <= RetryFixture::replies.size(); ++changes) {
+        for (bool fail : {false, true}) {
+            RetryFixture api(changes);
+            api.fail = fail;
+            State state{7, 5, 0};
+            auto* result = open_stream<Unit>(state, api, api.table, path.span(), read.span());
+
+            require(api.attempts == changes + 1 && api.calls == "TLtOU");
+            require(!api.held && !api.table_lock && api.table[4] == &api.stream);
+            require(api.reserved.flags == 0x2000u && api.reserved.descriptor == 11);
+            if (fail) {
+                require(!result && state.error == 19 && state.opened == 5);
+                require(!api.stream.flags && api.stream.descriptor == no_descriptor);
+                require(api.fields == Buffer{});
+            } else {
+                require(result == &api.stream && state.error == 7 && state.opened == 6);
+                require(api.stream.flags == (changes == 1 ? 0x80002061u : 0x80002041u));
+                require(api.stream.descriptor == 70 && api.fields == Buffer{0, 0, 0, 4, 5, 0});
+            }
+        }
+    }
+}
+
 int main() {
     run<std::uint8_t>();
     run<std::uint16_t>();
     lost_claims<std::uint8_t>();
     lost_claims<std::uint16_t>();
+    won_after_retry<std::uint8_t>();
+    won_after_retry<std::uint16_t>();
 }

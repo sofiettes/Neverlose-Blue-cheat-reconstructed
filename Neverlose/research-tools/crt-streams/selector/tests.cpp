@@ -8,11 +8,19 @@
 
 using namespace stream_table;
 using Actions = std::vector<std::string>;
+constexpr Word initial_flags = 0xa5790101u;
 
 static void check(bool valid) {
     if (!valid)
         throw std::logic_error("Stream table invariant failed");
 }
+
+struct Comparison {
+    Word expected;
+    Word observed;
+    Word desired;
+    bool operator==(const Comparison&) const = default;
+};
 
 struct Script {
     struct Plan {
@@ -26,11 +34,16 @@ struct Script {
     Stream* fresh = nullptr;
     Stream** hole = nullptr;
     std::vector<std::string_view> blocks;
+    std::vector<Comparison> comparisons;
     std::string calls;
     bool installed = false;
     bool initialized = false;
 
-    void block(std::string_view name) { blocks.push_back(name); }
+    void block(std::string_view name) {
+        if (name == "advance")
+            check(!held);
+        blocks.push_back(name);
+    }
 
     Plan& plan(Stream& s) {
         const auto n = &s - storage.data();
@@ -74,6 +87,7 @@ struct Script {
     }
     Word compare_exchange(Stream& s, Word expected, Word desired) {
         check(held == &s && &s != fresh && expected == s.flags && desired == (expected | reserved));
+        check(!blocks.empty() && blocks.back() == "compare");
         calls += 'C';
         auto& p = plan(s);
         if (p.attempts++ < p.failures) {
@@ -84,18 +98,20 @@ struct Script {
                 s.flags |= reserved;
         }
         const Word old = s.flags;
+        comparisons.push_back({expected, old, desired});
         if (old == expected)
             s.flags = desired;
         return old;
     }
     void release(Stream& s) {
         check(held == &s && plan(s).late_owner && (s.flags & reserved));
+        check(!blocks.empty() && blocks.back() == "release");
         calls += 'U';
         held = nullptr;
     }
 };
 
-static void trial(const Actions& actions) {
+static void trial(const Actions& actions, const std::vector<Comparison>& expected = {}) {
     Script api;
     std::vector<Stream*> table;
     std::string calls;
@@ -123,7 +139,7 @@ static void trial(const Actions& actions) {
             break;
         }
         s.descriptor = 73;
-        s.flags = flags[i] = 0xa5790101u;
+        s.flags = flags[i] = initial_flags;
         table.push_back(&s);
         if (action == "busy") {
             flags[i] = s.flags |= reserved;
@@ -151,8 +167,18 @@ static void trial(const Actions& actions) {
         const bool hole = api.hole == &table[i];
         check(table[i] == (hole ? api.fresh : before[i]));
         check(s.flags == flags[i]);
-        const Word descriptor = i < 3 ? 41u : &s == api.fresh ? 0xffffffffu : flags[i] ? 73u : 0u;
+        Word descriptor = 0;
+        if (i < first_candidate)
+            descriptor = 41;
+        else if (&s == api.fresh)
+            descriptor = 0xffffffffu;
+        else if (flags[i])
+            descriptor = 73;
         check(s.descriptor == descriptor);
+    }
+    if (!expected.empty()) {
+        check(api.comparisons == expected);
+        return;
     }
     for (const auto& a : actions)
         std::cout << a << ' ';
@@ -160,6 +186,28 @@ static void trial(const Actions& actions) {
     for (auto step : api.blocks)
         std::cout << ' ' << step;
     std::cout << '\n';
+}
+
+// Check the words seen on each attempt separately from the printed matrix.
+// The final successful comparison can still reveal someone else's reservation.
+static void check_retries() {
+    constexpr Word start = initial_flags;
+    constexpr Word first = start | 0x02u;
+    constexpr Word second = first | 0x04u;
+    constexpr Comparison win{start, start, start | reserved};
+    constexpr Comparison lost_on_lock{start | reserved, start | reserved, start | reserved};
+    constexpr Comparison changed{start, first, start | reserved};
+    constexpr Comparison changed_again{first, second, first | reserved};
+    constexpr Comparison claimed{start, first | reserved, start | reserved};
+    constexpr Comparison lost_on_retry{first | reserved, first | reserved, first | reserved};
+
+    trial({"won:0"}, {win});
+    trial({"lost:0"}, {lost_on_lock});
+    trial({"lost:0", "won:0"}, {lost_on_lock, win});
+    trial({"won:1"}, {changed, {first, first, first | reserved}});
+    trial({"won:2"}, {changed, changed_again, {second, second, second | reserved}});
+    trial({"lost:1"}, {claimed, lost_on_retry});
+    trial({"lost:1", "won:0"}, {claimed, lost_on_retry, win});
 }
 
 static void visit(Actions prefix) {
@@ -178,6 +226,7 @@ static void visit(Actions prefix) {
 }
 
 int main() {
+    check_retries();
     visit({});
     Script api;
     std::array<Stream*, 3> table{};

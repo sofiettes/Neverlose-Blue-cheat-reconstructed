@@ -5,23 +5,32 @@
 ### Standalone C++20 stream examples
 
 I built the [stream examples](research-tools/crt-streams/README.md) with Visual
-Studio 2022 on Win32 Debug and x64 Release, with warnings treated as errors.
-All 12 CTest programs passed on both builds. I compared the ten existing
-programs with the checkpoint 63 builds. Their output matched byte for byte,
-including 2,046 selector traces and 1,738 opening rows. Eight additional
-checks simulate competing reservations and verify the release order.
+Studio 2022 and warnings treated as errors. All 12 CTest programs passed on
+Win32 Debug and x64 Release. Their printed output matched the checkpoint 64
+builds byte for byte, including 2,046 selector traces and 1,738 opening rows.
+
+The [selector tests](research-tools/crt-streams/selector/README.md) also check
+the expected, observed and proposed flag words on each attempt in seven cases.
+The [opening tests](research-tools/crt-streams/opening/README.md) check 12
+lost claims and eight wins after a retry across both input widths. These
+additional assertions leave the printed output unchanged.
+
+I compared the [checkpoint 65 inventory](research-tools/crt-progress/README.md)
+against a separate instruction-level model. The same 288 opening requests
+reached 136 of the 139 new locations. Simulating a claim by another caller
+reached the three remaining locations. Together the fixtures covered all
+142 transitions in the four slot routines.
+
+The portable examples use scripted replies in one thread and add no locations
+to the ledger. The original module and private execution harness stay outside
+this checkout.
+
+### Descriptor checks from checkpoint 64
 
 The [descriptor tests](research-tools/crt-streams/descriptor/README.md) matched
 all 5,184 reference outcomes and ordered events on both builds. I also checked
 32,768 combinations of descriptor number, character width and initial flag
 bit per build. The opening tests now use the checked descriptor model.
-
-The [checkpoint 64 inventory](research-tools/crt-progress/README.md) adds eight
-stream-opening routines. In the separate instruction-level comparison, I ran
-288 simulated opening requests and observed all 151 new instruction locations
-and all 157 local transitions. The descriptor tests add no inventory credit.
-The examples use scripted replies in one thread. The original module and
-private execution harness stay outside this checkout.
 
 ### Earlier model and math reporters
 

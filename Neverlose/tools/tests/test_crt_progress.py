@@ -26,10 +26,10 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (28962, 79013, 122, 242))
-        self.assertEqual(len(self.history), 66)
+        self.assertEqual(total, (29101, 79368, 125, 249))
+        self.assertEqual(len(self.history), 67)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.history[-1][:5], ["Stream opening wrappers", "151", "427", "0", "0"])
+        self.assertEqual(self.history[-1][:5], ["Stream slot selection", "139", "355", "3", "7"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -54,8 +54,19 @@ class CrtProgressTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0][2:], ["New reconstruction", "151", "427", "0", "0"])
         self.assertEqual(self.additions(51, 64), [2963, 7865, 3, 6])
+        self.assertEqual(self.checkpoint(64)[5:], ["28962", "79013", "122", "242"])
 
-    def test_new_flagged_starts_belong_to_the_block_writer(self):
+    def test_slot_selection_preserves_the_flagged_subset(self):
+        slots = self.checkpoint(65)
+        rows = [row for row in self.groups if row[0] == slots[0]]
+        self.assertEqual(rows, [[slots[0], slots[0], "New reconstruction", "139", "355", "3", "7"]])
+        # Ordinary openings reach 136 starts in 348 bytes. Only the scripted
+        # lost-claim path adds the remaining three starts and seven bytes.
+        starts, size, flagged, flagged_size = self.additions(65, 65)
+        self.assertEqual((starts - flagged, size - flagged_size), (136, 348))
+        self.assertEqual(self.additions(51, 65), [3102, 8220, 6, 13])
+
+    def test_block_writer_flags_through_checkpoint_64(self):
         self.assertEqual(self.additions(51, 63), [2812, 7438, 3, 6])
         writer = self.checkpoint(56)
         self.assertEqual(writer[:5], ["Buffered block output", "227", "528", "3", "6"])

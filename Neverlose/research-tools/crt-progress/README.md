@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 26 December 2026 snapshot covers **28,962 distinct instruction starts and 79,013 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 26 December 2026 snapshot covers **29,101 distinct instruction starts and 79,368 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -12,9 +12,33 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoints 40 to 50 | 2,971 | 8,220 | 0 | 0 |
 | Checkpoints 51 to 63 | 2,812 | 7,438 | 3 | 6 |
 | Checkpoint 64 | 151 | 427 | 0 | 0 |
-| **Total** | **28,962** | **79,013** | **122** | **242** |
+| Checkpoint 65 | 139 | 355 | 3 | 7 |
+| **Total** | **29,101** | **79,368** | **125** | **249** |
 
-## What checkpoint 64 adds
+## How checkpoint 65 handles competing claims
+
+I connected four routines for allocating, selecting, releasing and discarding
+stream slots. A caller can see a free slot, acquire its lock and find that
+another caller has already reserved it. Even if the comparison succeeds,
+the selector must check the previous reservation bit before keeping the slot.
+
+| Instruction-level inputs | Cases | Distinct starts | Bytes | Local transitions |
+| --- | ---: | ---: | ---: | ---: |
+| Opening requests | 288 | 136 | 348 | 137 |
+| Selector control and six changed inputs | 7 | 53 | 123 | 55 |
+| Combined, counting overlaps once | 295 | 139 | 355 | 142 |
+
+Four selector trials released a lost candidate. Two ran out of entries and
+two selected a later stream. The release path accounts for the three new
+flagged starts. The [standalone selector](../crt-streams/selector/README.md)
+shows the words used for the comparison and how the retry works.
+
+The opening requests replace the 288 earlier cases. Only the seven selector
+trials increase the case count. After checkpoints 64 and 65, 12 of the
+32 opening candidates are in the inventory. The other 20 include the mode
+parser and [descriptor callers](../crt-streams/descriptor/README.md).
+
+## What checkpoint 64 added
 
 I checked the byte and wide stream-opening wrappers against 288 simulated
 requests. The eight routines cover default and explicit sharing, argument
@@ -25,10 +49,6 @@ The [opening example](../crt-streams/opening/README.md) shows why the order
 matters. On a full table, a nonempty malformed mode can return error 24
 before the parser runs. With a free slot, the same mode reaches the parser
 and returns error 22. In both cases the descriptor service stays idle.
-
-I counted eight of the original 32 opening candidates in this checkpoint.
-The other 24, including the [descriptor callers](../crt-streams/descriptor/README.md),
-remain outside the inventory. The portable tests add no locations.
 
 ## Checkpoints 51 through 63
 
@@ -54,8 +74,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 64 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 90 groups. Four groups each draw from two origins, so the file contains 94 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 65 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 91 groups. Four groups each draw from two origins, so the file contains 95 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

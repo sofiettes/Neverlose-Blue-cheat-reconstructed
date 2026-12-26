@@ -47,4 +47,4 @@ Blank columns in the CSV mean the error field was unchanged. I recorded the CSV 
 
 ## Scope
 
-Checkpoint 63 includes the position callers. Checkpoint 64 adds eight stream-opening routines. Slot selection, mode parsing and checked descriptor handling remain outside the [research inventory](../crt-progress/README.md). The models assume valid storage and a returning argument handler. Tests use the default ASCII comparison path and deterministic changes to flags. They do not measure actual thread scheduling, exception unwinding or host file behavior. The repository includes the example code and its fixtures.
+The [research inventory](../crt-progress/README.md) includes the position callers in checkpoint 63, eight opening routines in checkpoint 64 and four slot routines in checkpoint 65. Mode parsing and checked descriptor handling remain outside the count. The models assume valid storage and a returning argument handler. Tests use the default ASCII comparison path and deterministic changes to flags. They do not measure actual thread scheduling, exception unwinding or host file behavior. The repository includes the example code and its fixtures.

@@ -78,14 +78,17 @@ source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
 The [December 26 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **28,962 distinct instruction locations** across 79,013 bytes. I added
-eight stream-opening routines in checkpoint 64, covering 151 locations and 427 bytes.
+covers **29,101 distinct instruction locations** across 79,368 bytes. In
+checkpoint 65 I added four routines that reserve and release stream slots.
+Of the 139 new locations, three appeared only when I simulated a competing claim.
 The [math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
 is included once. These figures cover selected C runtime routines. Whole-program
 coverage and the completion date remain unknown.
 
 The [standalone C++20 stream examples](Neverlose/research-tools/crt-streams/README.md)
-include 12 tests. The [descriptor example](Neverlose/research-tools/crt-streams/descriptor/README.md)
+include 12 tests. The [selector tests](Neverlose/research-tools/crt-streams/selector/README.md)
+show why a successful comparison can still leave a slot in another caller's hands.
+The [descriptor example](Neverlose/research-tools/crt-streams/descriptor/README.md)
 shows why cleanup needs the original descriptor number even when opening a file fails.
 The [position example](Neverlose/research-tools/crt-streams/position/README.md)
 shows how the same return value can signal a valid negative offset or an overflow.

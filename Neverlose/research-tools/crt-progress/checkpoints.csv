@@ -65,3 +65,4 @@ Stream position wrappers,110,282,0,0,28212,76968,122,242
 Buffered position calculation,527,1434,0,0,28739,78402,122,242
 Stream position in 32 bits,72,184,0,0,28811,78586,122,242
 Stream opening wrappers,151,427,0,0,28962,79013,122,242
+Stream slot selection,139,355,3,7,29101,79368,125,249
