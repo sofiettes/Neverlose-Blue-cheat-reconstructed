@@ -62,11 +62,24 @@ private:
     }
 };
 
+// Keep the virtual stream layout independent of the model's address calculations.
+constexpr Word cursor = stream;
+constexpr Word remaining_bytes = stream + 8;
+constexpr Word stream_flags = stream + 12;
+constexpr Word descriptor = stream + 16;
+constexpr Word error_number = errors + 24;
+constexpr Word error_dirty = errors + 28;
+
+constexpr Word output_mode = 0x02;
+constexpr Word unwritable_mode = 0x20;
+constexpr Word string_output_mode = 0x1000 | output_mode;
+constexpr Word error_flag = 0x10;
+
 struct Example {
     const char* name;
     Word width;
-    Word before;
-    Word after;
+    Word count_before;
+    Word count_after;
     Word mode;
     Word error;
 };
@@ -75,17 +88,36 @@ struct Example {
 // the wrapped difference. Explicit expected counts keep this test independent
 // of the implementation's arithmetic and flag helpers.
 constexpr Example cases[] = {
-    {"byte exact fit",       1, 1, 0, 2, 0},
-    {"wide exact fit",       2, 2, 0, 2, 0},
-    {"byte spare capacity",  1, 5, 4, 2, 0},
-    {"wide spare capacity",  2, 5, 3, 2, 0},
-    {"byte count wrap",      1, 0x80000000u, 0x7fffffffu, 2, 0},
-    {"wide count wrap",      2, 0x80000000u, 0x7ffffffeu, 2, 0},
-    {"byte unwritable",      1, 0, 0xffffffffu, 0x20, 9},
-    {"wide unwritable",      2, 0, 0xfffffffeu, 0x20, 9},
-    {"byte string full",     1, 0, 0xffffffffu, 0x1002, 34},
-    {"wide string one left", 2, 1, 0xffffffffu, 0x1002, 34},
+    {"byte exact fit",       1, 1, 0, output_mode, 0},
+    {"wide exact fit",       2, 2, 0, output_mode, 0},
+    {"byte spare capacity",  1, 5, 4, output_mode, 0},
+    {"wide spare capacity",  2, 5, 3, output_mode, 0},
+    {"byte count wrap",      1, 0x80000000u, 0x7fffffffu, output_mode, 0},
+    {"wide count wrap",      2, 0x80000000u, 0x7ffffffeu, output_mode, 0},
+    {"byte unwritable",      1, 0, 0xffffffffu, unwritable_mode, 9},
+    {"wide unwritable",      2, 0, 0xfffffffeu, unwritable_mode, 9},
+    {"byte string full",     1, 0, 0xffffffffu, string_output_mode, 34},
+    {"wide string one left", 2, 1, 0xffffffffu, string_output_mode, 34},
 };
+
+// Start with the caller's data and change only the bytes the example should write.
+Word expected_output(Memory& expected, const Example& example) {
+    const bool wide = example.width == 2;
+    put_word(expected, remaining_bytes, example.count_after);
+    if (example.error) {
+        put_word(expected, stream_flags, example.mode | error_flag);
+        put_word(expected, error_number, example.error);
+        expected[error_dirty - base] = 1;
+        return wide ? 0xffffu : 0xffffffffu;
+    }
+
+    put_word(expected, cursor, buffer + example.width);
+    expected[buffer - base] = 0xf1;
+    if (wide)
+        expected[buffer - base + 1] = 0x27;
+    // The wide write replaces only the low half of the result.
+    return wide ? 0x572127f1u : 0xf1u;
+}
 
 void check_output(const Example& example, std::uint64_t id) {
     constexpr Word argument = 0xb53127f1;
@@ -94,27 +126,14 @@ void check_output(const Example& example, std::uint64_t id) {
     constexpr Word wide_entry = 0x42042f76;
     Sandbox sandbox;
     sandbox.bytes.fill(0xa6);
-    put_word(sandbox.bytes, stream, buffer);
-    put_word(sandbox.bytes, stream + 8, example.before);
-    put_word(sandbox.bytes, stream + 12, example.mode);
-    put_word(sandbox.bytes, stream + 16, 3);
+    put_word(sandbox.bytes, cursor, buffer);
+    put_word(sandbox.bytes, remaining_bytes, example.count_before);
+    put_word(sandbox.bytes, stream_flags, example.mode);
+    put_word(sandbox.bytes, descriptor, 3);
 
-    const bool wide = example.width == 2;
     Memory expected = sandbox.bytes;
-    put_word(expected, stream + 8, example.after);
-    Word result;
-    if (example.error) {
-        put_word(expected, stream + 12, example.mode | 0x10);
-        put_word(expected, errors + 24, example.error);
-        expected[errors + 28 - base] = 1;
-        result = wide ? 0xffffu : 0xffffffffu;
-    } else {
-        put_word(expected, stream, buffer + example.width);
-        expected[buffer - base] = 0xf1;
-        if (wide) expected[buffer - base + 1] = 0x27;
-        // The successful wide write replaces only the low half of the result.
-        result = wide ? 0x572127f1u : 0xf1u;
-    }
+    const Word result = expected_output(expected, example);
+    const bool wide = example.width == 2;
 
     fc::CandidateNativeAbiState cpu(sandbox, {stack, top, "synthetic output stack"}, sandbox, id);
     fc::CandidateNativeFpState fp(sandbox, id);

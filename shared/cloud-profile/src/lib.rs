@@ -239,13 +239,27 @@ async fn create_unique(
     ))
 }
 
-async fn write_synced(file: &mut tokio::fs::File, path: &Path, bytes: &[u8]) -> Result<()> {
-    file.write_all(bytes)
-        .await
-        .map_err(|error| io_error("write", path, error))?;
-    file.sync_all()
-        .await
-        .map_err(|error| io_error("sync", path, error))
+/// Close the file before a caller renames it or we clean up a failed write.
+async fn create_synced(
+    directory: &Path,
+    prefix: &str,
+    suffix: &str,
+    bytes: &[u8],
+) -> Result<PathBuf> {
+    let (path, mut file) = create_unique(directory, prefix, suffix).await?;
+    let result = match file.write_all(bytes).await {
+        Ok(()) => file
+            .sync_all()
+            .await
+            .map_err(|error| io_error("sync", &path, error)),
+        Err(error) => Err(io_error("write", &path, error)),
+    };
+    drop(file);
+    if let Err(error) = result {
+        let _ = tokio::fs::remove_file(&path).await;
+        return Err(error);
+    }
+    Ok(path)
 }
 
 #[cfg(windows)]
@@ -295,19 +309,12 @@ async fn persist(root: &Path, profile: &Profile) -> Result<()> {
         .await
         .map_err(|error| io_error("create", root, error))?;
     let path = root.join(PROFILE_FILE);
-    let (temporary, mut file) = create_unique(root, ".launcher-profile-", ".tmp").await?;
-    let result = write_synced(&mut file, &temporary, &bytes).await;
-    drop(file);
-    let result = match result {
-        Ok(()) => replace(&temporary, &path)
-            .await
-            .map_err(|error| io_error("replace", &path, error)),
-        Err(error) => Err(error),
-    };
-    if result.is_err() {
+    let temporary = create_synced(root, ".launcher-profile-", ".tmp", &bytes).await?;
+    if let Err(error) = replace(&temporary, &path).await {
         let _ = tokio::fs::remove_file(&temporary).await;
+        return Err(io_error("replace", &path, error));
     }
-    result
+    Ok(())
 }
 
 /// Replace a complete profile. Avatar references must already name valid owned PNGs.
@@ -318,8 +325,8 @@ pub async fn save(root: &Path, profile: &Profile) -> Result<()> {
     persist(root, &profile).await
 }
 
-/// A username edit retains the current avatar. A new PNG is published through
-/// one atomic profile-reference commit; failed commits leave the old image intact.
+/// A username edit retains the current avatar. A new PNG becomes visible
+/// when the profile replacement succeeds. Earlier readers keep their image.
 pub async fn save_with_avatar(
     root: &Path,
     username: &str,
@@ -333,29 +340,24 @@ pub async fn save_with_avatar(
     let _guard = SAVE_LOCK.lock().await;
     let mut profile = load(root).await?.unwrap_or_else(|| Profile::new(&username));
     profile.username = username;
-    if avatar.is_none() {
-        let _ = read_avatar(root, &profile).await?;
-    }
-    let mut new_asset = None;
-    if let Some(bytes) = avatar.as_deref() {
+    let new_asset = if let Some(bytes) = avatar.as_deref() {
         let directory = root.join(AVATAR_DIR);
         tokio::fs::create_dir_all(&directory)
             .await
             .map_err(|error| io_error("create", &directory, error))?;
-        let (path, mut file) = create_unique(&directory, "avatar-", ".png").await?;
-        let result = write_synced(&mut file, &path, bytes).await;
-        drop(file);
-        if let Err(error) = result {
-            let _ = tokio::fs::remove_file(&path).await;
-            return Err(error);
-        }
+        let path = create_synced(&directory, "avatar-", ".png", bytes).await?;
         let name = path
             .file_name()
             .and_then(|name| name.to_str())
             .expect("generated ASCII asset name");
         profile.avatar = Some(format!("{AVATAR_DIR}/{name}"));
-        new_asset = Some(path);
-    }
+        Some(path)
+    } else {
+        // Check the retained asset before publishing a username-only edit.
+        let _ = read_avatar(root, &profile).await?;
+        None
+    };
+
     if let Err(error) = persist(root, &profile).await {
         if let Some(path) = new_asset {
             let _ = tokio::fs::remove_file(path).await;

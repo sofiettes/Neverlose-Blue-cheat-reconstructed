@@ -125,6 +125,32 @@ async fn avatar_reference_commit_and_username_only_edit_retain_old_assets() {
 }
 
 #[tokio::test]
+async fn username_edit_checks_the_retained_avatar_but_a_new_upload_can_replace_it() {
+    let root = TestRoot::new();
+    let first = save_with_avatar(root.path(), "First", Some(&png_bytes(40)))
+        .await
+        .unwrap();
+    let path = root.path().join(first.avatar.as_ref().unwrap());
+    tokio::fs::write(&path, b"incomplete image").await.unwrap();
+
+    let rename = save_with_avatar(root.path(), "Renamed", None).await;
+    assert!(matches!(rename, Err(ProfileError::Validation(_))));
+    assert_eq!(load(root.path()).await.unwrap().as_ref(), Some(&first));
+
+    let replacement = png_bytes(90);
+    let updated = save_with_avatar(root.path(), "Renamed", Some(&replacement))
+        .await
+        .unwrap();
+    assert_eq!(updated.username, "Renamed");
+    assert_ne!(updated.avatar, first.avatar);
+    assert_eq!(
+        read_avatar(root.path(), &updated).await.unwrap(),
+        Some(replacement)
+    );
+    assert_eq!(tokio::fs::read(path).await.unwrap(), b"incomplete image");
+}
+
+#[tokio::test]
 async fn invalid_new_uploads_preserve_the_entire_previous_profile_and_image() {
     let root = TestRoot::new();
     let image = png_bytes(70);

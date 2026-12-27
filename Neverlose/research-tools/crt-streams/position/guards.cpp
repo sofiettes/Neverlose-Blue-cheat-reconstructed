@@ -121,6 +121,33 @@ Word buffer_bounds() {
     return cases;
 }
 
+// Keep the same wide buffer and vary the two extra-unit flags independently.
+// At the end, the unread LF expands the four buffered bytes to six.
+void buffer_adjustments() {
+    for (bool end_extra : {false, true}) {
+        for (bool restore_extra : {false, true}) {
+            const Word flags = 0x41u | (end_extra ? 0x20u : 0u);
+            const Word mode = 0x81u | (restore_extra ? 0x04u : 0u);
+            const Stream stream{2, flags, 2, mode, 0, 640, {'x', 0}, {10, 0}};
+
+            Device at_end;
+            at_end.end_reply = location;
+            const Offset end_span = end_extra ? 8u : 6u;
+            check(read_position(stream, at_end, location, 2) == location + 2 - end_span,
+                  "End span depends on the stream flag");
+            check(at_end.seeks.size() == 1, "End span needs no restoration");
+
+            Device restored;
+            restored.end_reply = location + 10;
+            restored.restore_reply = location;
+            const Offset restored_span = restore_extra ? 514u : 512u;
+            check(read_position(stream, restored, location, 2) == location + 2 - restored_span,
+                  "Restored span depends on the descriptor mode");
+            check(restored.seeks.size() == 2, "Capacity span needs restoration");
+        }
+    }
+}
+
 Word position_bounds() {
     Word cases = 0;
     for (Word low : {0u, 1u, 0x7fffffffu, 0x80000000u, 0x80000001u, 0xfffffffeu, 0xffffffffu}) {
@@ -189,6 +216,7 @@ void arithmetic_guards() {
 int main() {
     try {
         restoration();
+        buffer_adjustments();
         check(text_bounds() == 100 && buffer_bounds() == 80 && position_bounds() == 35,
               "Boundary totals");
         std::cout << "Checked 100 translated, 80 buffered and 35 worker boundary cases.\n";

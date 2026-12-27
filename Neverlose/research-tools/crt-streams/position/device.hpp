@@ -38,6 +38,9 @@ struct Stream {
     bool uses_default_capacity() const { return (flags & 0x40) && !(flags & 0x100); }
     bool translated() const { return (mode & 0x80) != 0; }
     bool wide() const { return encoding == 1 || encoding == 2; }
+    Word unit_bytes() const { return wide() ? 2u : 1u; }
+    Word extra_bytes_at_end() const { return (flags & 0x20) ? unit_bytes() : 0u; }
+    Word extra_bytes_after_restore() const { return (mode & 0x04) ? unit_bytes() : 0u; }
 };
 
 struct Seek {

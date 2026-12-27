@@ -28,6 +28,30 @@ inline Offset scale(Offset value, Word encoding) {
     return static_cast<Offset>(std::bit_cast<std::int64_t>(value) / 2);
 }
 
+namespace detail {
+
+// At the end of the device, count newlines in the entire buffer, including
+// the bytes that the caller has yet to consume.
+inline Offset span_at_end(const Stream& stream, Offset buffered) {
+    if (stream.remainder.size() != stream.count)
+        throw std::invalid_argument("Incomplete buffered read");
+    Bytes full = stream.prefix;
+    full.insert(full.end(), stream.remainder.begin(), stream.remainder.end());
+    return buffered + newline_bytes(full, stream.wide()) + stream.extra_bytes_at_end();
+}
+
+// After a successful restore, use the capacity and the descriptor mode.
+// The stored capacity is a signed 32-bit value extended to the offset width.
+inline Offset span_after_restore(const Stream& stream, Offset buffered) {
+    constexpr Offset default_capacity = 512;
+    const Offset capacity = buffered <= default_capacity && stream.uses_default_capacity()
+                                ? default_capacity
+                                : static_cast<Offset>(std::bit_cast<std::int32_t>(stream.capacity));
+    return capacity + stream.extra_bytes_after_restore();
+}
+
+} // namespace detail
+
 inline Offset read_position(const Stream& stream, Device& device, Offset position, Offset offset) {
     auto& trace = device.helper;
     trace.add("read_descriptor");
@@ -35,39 +59,25 @@ inline Offset read_position(const Stream& stream, Device& device, Offset positio
         return position;
 
     Offset span = stream.prefix.size() + Offset{stream.count};
-    const Word unit = stream.wide() ? 2u : 1u;
     if (!stream.translated()) {
         trace.add("binary_span");
     } else {
         trace.add("seek_end");
         if (device.end() == position) {
             trace.add("buffer_newlines");
-            if (stream.remainder.size() != stream.count)
-                throw std::invalid_argument("Incomplete buffered read");
-            Bytes full = stream.prefix;
-            full.insert(full.end(), stream.remainder.begin(), stream.remainder.end());
-            span += newline_bytes(full, stream.wide());
-            if (stream.flags & 0x20)
-                span += unit;
+            span = detail::span_at_end(stream, span);
         } else {
             trace.add("restore_read");
             if (device.restore(position) == error_position)
                 return error_position;
-
-            constexpr Offset default_capacity = 512;
-            if (span <= default_capacity && stream.uses_default_capacity())
-                span = default_capacity;
-            else
-                span = static_cast<Offset>(std::bit_cast<std::int32_t>(stream.capacity));
-            if (stream.mode & 4)
-                span += unit;
+            span = detail::span_after_restore(stream, span);
         }
         trace.add("text_span");
     }
 
-    const Offset buffered = scale(span, stream.encoding);
+    const Offset scaled_span = scale(span, stream.encoding);
     trace.add("scale_offset");
-    return position + scale(offset, stream.encoding) - buffered;
+    return position + scale(offset, stream.encoding) - scaled_span;
 }
 
 // Count translated units in the supplied device bytes. CR treats an

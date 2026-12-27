@@ -147,9 +147,12 @@ struct Integer {
         return (flags.read(cf | zf) & (cf | zf)) == 0;
     }
 
-    static U value_flags(U value, U sign) {
-        return (value ? 0u : zf) | ((value & sign) ? sf : 0u) |
-               (std::popcount(value & 255u) % 2 ? 0u : pf);
+    static U value_flags(U value, U sign_mask) {
+        // Zero and sign use the operand width. Parity always uses the low byte.
+        const bool even_parity = std::popcount(value & 0xffu) % 2 == 0;
+        const U zero_flag = value == 0 ? zf : 0u;
+        const U sign_flag = (value & sign_mask) ? sf : 0u;
+        return zero_flag | sign_flag | (even_parity ? pf : 0u);
     }
 
     void logical(U value, U width = 32) const {
@@ -165,14 +168,27 @@ struct Integer {
         logical(reg(r));
     }
 
-    void arithmetic(U a, U b, U result, bool plus, bool preserve_cf = false,
-                    U sign = 0x80000000u) const {
-        U bits = value_flags(result, sign) | ((a ^ b ^ result) & af);
-        if (!preserve_cf && (plus ? result < a : a < b))
+    // The caller supplies the result truncated to the instruction's operand width.
+    void arithmetic(U left, U right, U result, bool adding, bool preserve_cf = false,
+                    U sign_mask = 0x80000000u) const {
+        const U auxiliary_carry = (left ^ right ^ result) & af;
+        U bits = value_flags(result, sign_mask) | auxiliary_carry;
+
+        // CF records an unsigned carry for addition and a borrow for subtraction.
+        const bool carry_or_borrow = adding ? result < left : left < right;
+        if (!preserve_cf && carry_or_borrow)
             bits |= cf;
-        if ((plus ? ~(a ^ b) : (a ^ b)) & (a ^ result) & sign)
+
+        // Signed overflow requires equal input signs for ADD and opposite signs
+        // for SUB. In either case the result must change the left operand's sign.
+        const U different_bits = left ^ right;
+        const U overflow_mask = adding ? ~different_bits : different_bits;
+        if (overflow_mask & (left ^ result) & sign_mask)
             bits |= of;
-        flags.apply({preserve_cf ? all & ~cf : all, bits, 0});
+
+        // INC and DEC leave the previous carry flag untouched.
+        const U written_flags = preserve_cf ? all & ~cf : all;
+        flags.apply({written_flags, bits, 0});
     }
 
     void compare(U a, U b) const {

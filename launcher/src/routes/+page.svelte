@@ -7,10 +7,16 @@
   import { listen } from '@tauri-apps/api/event';
   import { roundedAvatarPng } from '$lib/profile-image';
   import { errorMessage } from '$lib/errors';
+  import { formatGitDate, parseChangelog } from '$lib/release-notes';
   import type {
-    Game, View, InstalledGames, ConfigEntry, LauncherVersion, LauncherAsset,
+    Game, View, InstalledGames, ConfigEntry, LauncherVersion,
     LauncherTheme, LauncherSettings, LauncherGitMetadata
   } from '$lib/launcher-types';
+
+  const GAME_LABELS: Record<Game, string> = {
+    'cs2-csgo_legacy': 'CS:GO (cs2-csgo_legacy)',
+    csgo: 'CS:GO Standalone'
+  };
 
   const GITHUB_URL = 'https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed?tab=GPL-3.0-1-ov-file';
   // Public addresses copied from the labeled buttons on e-z.bio/sofiette.
@@ -37,6 +43,7 @@
   let supportOpen = $state(false);
   let supportTrigger = $state<HTMLButtonElement | null>(null);
   let supportCopyStatus = $state<SupportCopyStatus | null>(null);
+  // Ignore late clipboard results after another click or a closed dialog.
   let supportCopyRequest = 0;
   let profileSaving = $state(false);
   let profileError = $state('');
@@ -267,7 +274,8 @@
     await invoke('close_main_window');
   }
 
-  function openDetails() {
+  function openDetails(selectedGame: Game) {
+    game = selectedGame;
     view = 'details';
     configOpen = false;
     launchPending = false;
@@ -521,55 +529,6 @@
     profileOpen = false;
   }
 
-  function formatGitDate(value: string | undefined) {
-    if (!value) {
-      return 'Unknown';
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-
-    const day = date.getDate().toString().padStart(2, '0');
-    const month = (date.getMonth() + 1).toString().padStart(2, '0');
-    const year = date.getFullYear();
-    const hour = date.getHours().toString().padStart(2, '0');
-    const minute = date.getMinutes().toString().padStart(2, '0');
-
-    return `${day}.${month}.${year} ${hour}:${minute}`;
-  }
-
-  function parseChangelog(value: string | undefined) {
-    const trimmed = value?.trim();
-
-    if (!trimmed) {
-      return ['No changelog provided.'];
-    }
-
-    return trimmed
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => line.replace(/^[-*]\s*/, '- '));
-  }
-
-  function renderMarkdownLine(value: string) {
-    return escapeHtml(value).replace(
-      /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
-      '$1'
-    );
-  }
-
-  function escapeHtml(value: string) {
-    return value
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;')
-      .replaceAll("'", '&#39;');
-  }
-
   function dragWindow(event: MouseEvent) {
     if (event.buttons !== 1) {
       return;
@@ -646,6 +605,26 @@
   </svg>
 {/snippet}
 
+{#snippet subscriptionCard(id: Game, installed: boolean)}
+  <button
+    class="subscription-card"
+    class:active={installed}
+    class:disabled={!installed}
+    disabled={!installed}
+    onclick={() => openDetails(id)}
+  >
+    <span>
+      <strong>{GAME_LABELS[id]}</strong>
+      {#if installed}
+        <em>Expires Never</em>
+      {:else}
+        <em class="not-installed-label">⚠️ Not Installed</em>
+      {/if}
+    </span>
+    <img class="game-icon" src="/nl.svg" alt="" draggable="false" />
+  </button>
+{/snippet}
+
 <svelte:head>
   <title>Neverlose Launcher</title>
 </svelte:head>
@@ -696,18 +675,23 @@
           <p class="support-intro">Thank you for supporting my work.</p>
           <div class="support-wallets">
             {#each SUPPORT_ADDRESSES as wallet (wallet.currency)}
+              {@const status = supportCopyStatus?.currency === wallet.currency ? supportCopyStatus.status : null}
               <article class="support-wallet">
                 <div class="support-wallet-heading">
                   <h3>{wallet.currency}</h3>
                   <button
                     class="support-copy"
                     aria-label={`Copy ${wallet.currency} address`}
-                    disabled={supportCopyStatus?.currency === wallet.currency && supportCopyStatus.status === 'copying'}
+                    disabled={status === 'copying'}
                     onclick={() => copySupportAddress(wallet)}
                   >
-                    {supportCopyStatus?.currency === wallet.currency && supportCopyStatus.status === 'copied'
-                      ? 'Copied' : supportCopyStatus?.currency === wallet.currency && supportCopyStatus.status === 'copying'
-                        ? 'Copying…' : 'Copy'}
+                    {#if status === 'copied'}
+                      Copied
+                    {:else if status === 'copying'}
+                      Copying…
+                    {:else}
+                      Copy
+                    {/if}
                   </button>
                 </div>
                 <code class="support-address">{wallet.address}</code>
@@ -802,42 +786,8 @@
         <h1 data-tauri-drag-region>Subscription</h1>
         <p data-tauri-drag-region>Available subscriptions</p>
 
-        <button
-          class="subscription-card"
-          class:active={installedStatus.cs2_legacy_branch}
-          class:disabled={!installedStatus.cs2_legacy_branch}
-          disabled={!installedStatus.cs2_legacy_branch}
-          onclick={() => (game = 'cs2-csgo_legacy') && openDetails()}
-        >
-          <span>
-            <strong>CS:GO (cs2-csgo_legacy)</strong>
-            {#if installedStatus.cs2_legacy_branch}
-              <em>Expires Never</em>
-            {:else}
-              <em class="not-installed-label">⚠️ Not Installed</em>
-            {/if}
-          </span>
-          <img class="game-icon" src="/nl.svg" alt="" draggable="false" />
-        </button>
-
-        <button
-          class="subscription-card"
-          class:active={installedStatus.csgo_standalone}
-          class:disabled={!installedStatus.csgo_standalone}
-          disabled={!installedStatus.csgo_standalone}
-          onclick={() => (game = 'csgo') && openDetails()}
-        >
-          <span>
-            <strong>CS:GO Standalone</strong>
-            {#if installedStatus.csgo_standalone}
-              <em>Expires Never</em>
-            {:else}
-              <em class="not-installed-label">⚠️ Not Installed</em>
-            {/if}
-          </span>
-          <img class="game-icon" src="/nl.svg" alt="" draggable="false" />
-        </button>
-
+        {@render subscriptionCard('cs2-csgo_legacy', installedStatus.cs2_legacy_branch)}
+        {@render subscriptionCard('csgo', installedStatus.csgo_standalone)}
       </section>
 
       {#if view === 'details' || view === 'closingDetails' || view === 'launching'}
@@ -854,15 +804,11 @@
           <div class="detail-content">
             <header>
               <img class="game-icon large" src="/nl.svg" alt="" draggable="false" />
-              {#if game === 'cs2-csgo_legacy'}
-                <h2>CS:GO (cs2-csgo_legacy)</h2>
-              {:else}
-                <h2>CS:GO Standalone</h2>
-              {/if}
+              <h2>{GAME_LABELS[game]}</h2>
               <button aria-label="Close details" class="detail-close" onclick={closeDetails}>{@render IconClose()}</button>
             </header>
 
-             <div class="detail-body">
+            <div class="detail-body">
               {#if launchError}
                 <div class="launch-error" role="alert" transition:fade={{ duration: 150 }}>
                   <button aria-label="Dismiss error" class="launch-error-close" onclick={() => launchError = ''}>
@@ -911,7 +857,7 @@
                   </p>
                   <p>
                     {#each changelogEntries as entry}
-                      {@html renderMarkdownLine(entry)}<br />
+                      {entry}<br />
                     {/each}
                   </p>
                 </div>
