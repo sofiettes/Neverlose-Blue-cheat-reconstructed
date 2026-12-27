@@ -1,5 +1,10 @@
 # Optional research utilities
 
+The [offline comparison tables](offline-results/README.md) include
+resolver output digests, prediction and scoring counts, anti-aim
+observations and paired matrix results. Use the linked fixtures to
+follow each example from its inputs to the expected output.
+
 To run the [standalone C++20 stream examples](crt-streams/README.md), use the
 included fixtures and CMake project. The [CRT progress tables](crt-progress/README.md)
 show which routines contribute to the research totals. Both are separate

@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 27 December 2026 snapshot covers **32,479 distinct instruction starts and 88,479 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 27 December 2026 snapshot covers **32,809 distinct instruction starts and 89,259 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -25,7 +25,37 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoint 83 | 228 | 617 | 0 | 0 |
 | Checkpoint 84 | 112 | 239 | 0 | 0 |
 | Checkpoint 85 | 50 | 129 | 0 | 0 |
-| **Total** | **32,479** | **88,479** | **137** | **289** |
+| Checkpoint 86 | 330 | 780 | 0 | 0 |
+| **Total** | **32,809** | **89,259** | **137** | **289** |
+
+## Floating-point status and error reporting
+
+At checkpoint 86 I traced how eight routines combine a request with the
+existing floating-point status. The runtime keeps the x87 and SSE flags
+separate. A request for overflow or underflow also sets the inexact flag.
+
+**The error code depends on which exceptions were requested together.**
+An invalid operation takes priority and writes 33 to the error slot.
+Otherwise, division by zero, overflow or underflow writes 34. A request
+for a denormal operand alone leaves the slot unchanged. On the paths
+that write an error, the reporter returns the address of the slot.
+
+| Operation | Starts | Bytes | Direct cases per build |
+| --- | ---: | ---: | ---: |
+| Report an exception request | 14 | 33 | 2,312 |
+| Read masked flags | 24 | 49 | 2,304 |
+| Merge requested and saved flags | 46 | 120 | 2,304 |
+| Expand a mask into three fields | 12 | 26 | 2,304 |
+| Apply the mask and check active flags | 45 | 98 | 10,816 |
+| Pack x87 and SSE status | 71 | 170 | 2,304 |
+| Restore the saved fields | 103 | 252 | 2,304 |
+| Read selected low bits | 15 | 32 | 2,304 |
+| **Total** | **330** | **780** | **26,952** |
+
+Both error paths call the same [error slot getter](../../src/runtime_math_error_slot_native.cpp).
+Its seven instructions already count toward the public baseline. The
+[validation notes](../../VALIDATION.md#floating-point-status-at-checkpoint-86)
+describe the offline traces and the limits of the hardware comparisons.
 
 ## Scaling, classification and conversion
 
@@ -281,8 +311,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 85 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 111 groups. Four groups each draw from two origins, so the file contains 115 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 86 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 112 groups. Four groups each draw from two origins, so the file contains 116 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

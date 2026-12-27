@@ -1,0 +1,126 @@
+{
+  "core_cases": {
+    "owner": 2314,
+    "prepare": 416,
+    "cadence": 613,
+    "weapon": 760,
+    "target": 101,
+    "feedback": 276,
+    "late": 1220,
+    "body": 690,
+    "gates": 555
+  },
+  "authored_vectors": 6945,
+  "owner_runs": 9256,
+  "coverage": {
+    "context_events": 156457,
+    "context_sites": 232,
+    "audited_sites": 232,
+    "global_references": 43
+  },
+  "settings": {
+    "controls": 27,
+    "sites": 64,
+    "cases": {
+      "switch": 408,
+      "indexed": 336,
+      "both_words": 24
+    },
+    "rotation": 64,
+    "desync": 195,
+    "target": 10,
+    "vectors": 1037
+  },
+  "local_game_arithmetic": {
+    "client": {
+      "observations": 1860,
+      "cases": {
+        "selection": 156,
+        "lookup": 936,
+        "view_branch": 768
+      },
+      "distinct_instructions": 48
+    },
+    "engine": {
+      "observations": 1217,
+      "cases": {
+        "clock": 4,
+        "predicate_result": 64,
+        "state_and_stamp": 252,
+        "count_selection": 84,
+        "decision": 768,
+        "return_fragments": 45
+      },
+      "distinct_instructions": 77
+    }
+  },
+  "target_rays": {
+    "cases": {
+      "opposing": 108,
+      "nonpositive": 8
+    },
+    "different_endpoints": 108,
+    "vertical_axis": 36,
+    "calls": 216,
+    "client_routes": {
+      "ordinary": 216
+    }
+  },
+  "capsule": {
+    "vectors": 1556,
+    "compared_bytes": 51348,
+    "cases": {
+      "grid": 1134,
+      "radius": 16,
+      "axis": 16,
+      "short": 90,
+      "contact": 40,
+      "sphere": 28,
+      "parallel": 40,
+      "oblique": 192
+    },
+    "routes": {
+      "ordinary": 1452,
+      "tiny_radius": 10,
+      "sphere": 52,
+      "short": 42
+    },
+    "rows_by_written_bytes": {
+      "4": 722,
+      "28": 782,
+      "0": 10,
+      "5": 16,
+      "29": 26
+    },
+    "reviewed_instructions": 762,
+    "unique_instructions": 762
+  },
+  "hull": {
+    "vectors": 190,
+    "outputs_per_case": 10,
+    "instructions": 495,
+    "groups": {
+      "vertical": 40,
+      "history": 12,
+      "faces": 24,
+      "escape": 24,
+      "tangent": 24,
+      "miss": 28,
+      "inside": 4,
+      "tie": 8,
+      "ordered": 20,
+      "slope": 6
+    },
+    "brushes": {
+      "planes": 108,
+      "packed": 102
+    },
+    "outcomes": {
+      "contained": 14,
+      "immediate": 8,
+      "partial": 104,
+      "unobstructed": 32,
+      "start solid": 32
+    }
+  }
+}

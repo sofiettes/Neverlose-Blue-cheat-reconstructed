@@ -114,3 +114,4 @@ Binary64 floor,Binary64 floor,New reconstruction,138,443,9,26
 Binary32 scaling and normalization,Binary32 scaling and normalization,New reconstruction,228,617,0,0
 Floating-point classification and sign,Floating-point classification and sign,New reconstruction,112,239,0,0
 Binary80 to signed integer conversion,Binary80 to signed integer conversion,New reconstruction,50,129,0,0
+Floating-point status and error reporting,Floating-point status and error reporting,New reconstruction,330,780,0,0

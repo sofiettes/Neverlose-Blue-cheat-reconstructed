@@ -12,12 +12,12 @@ ROOT = Path(__file__).resolve().parents[1] / "research-tools" / "crt-progress"
 BASELINE = "Public baseline"
 ORIGINS = (BASELINE, "Earlier extension", "Integrated draft", "Imported work", "New reconstruction")
 OPENING_ROWS = (BASELINE, "Earlier work")
-CHECKPOINT_COUNT = 85
-GROUP_COUNT = 111
+CHECKPOINT_COUNT = 86
+GROUP_COUNT = 112
 
 # Pin only the normalized public group table. This catches transfers between
 # groups that leave both the checkpoint and origin subtotals unchanged.
-GROUP_SHA256 = "20cb5a9426dd0e582b6aa617fa81d2e43c763915c6fc481f546e50c0ef1a8ab1"
+GROUP_SHA256 = "091953fac41b6b123e31db959966ef994abef1e5c19f975f0e5a7d5d897f9d41"
 
 
 class Counts(NamedTuple):
@@ -32,13 +32,13 @@ class Counts(NamedTuple):
 
 ZERO = Counts(0, 0, 0, 0)
 PUBLIC = Counts(2428, 6823, 9, 26)
-TOTAL = Counts(32479, 88479, 137, 289)
+TOTAL = Counts(32809, 89259, 137, 289)
 COLUMNS = list(Counts._fields)
 HEADERS = {
     "groups.csv": ["checkpoint", "group", "origin"] + COLUMNS,
     "origins.csv": ["origin"] + COLUMNS,
-    "checkpoints.csv": ["checkpoint"] + [prefix + key for prefix in ("added_", "total_")
-                                        for key in COLUMNS],
+    "checkpoints.csv": ["checkpoint"]
+    + [prefix + key for prefix in ("added_", "total_") for key in COLUMNS],
 }
 
 
@@ -77,7 +77,9 @@ def aggregate_groups(groups):
         if len(row) != 7:
             raise ValueError(f"{where} has the wrong column count")
         stage, group, origin = row[:3]
-        if not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9]*(?:[ -][A-Za-z0-9]+)*", s) for s in (stage, group)):
+        if not all(
+            re.fullmatch(r"[A-Za-z][A-Za-z0-9]*(?:[ -][A-Za-z0-9]+)*", s) for s in (stage, group)
+        ):
             raise ValueError(f"{where} requires a plain group and checkpoint name")
         if origin not in ORIGINS or (origin == BASELINE) != (stage == BASELINE):
             raise ValueError(f"{where} has an invalid origin or misplaced baseline")
@@ -92,7 +94,7 @@ def aggregate_groups(groups):
         by_stage[stage] = by_stage.get(stage, ZERO).plus(amount)
         by_origin[origin] = by_origin.get(origin, ZERO).plus(amount)
 
-    if by_stage.get(BASELINE) != PUBLIC or tuple(by_stage)[:len(OPENING_ROWS)] != OPENING_ROWS:
+    if by_stage.get(BASELINE) != PUBLIC or tuple(by_stage)[: len(OPENING_ROWS)] != OPENING_ROWS:
         raise ValueError("The opening baseline must contribute 2,428 starts exactly once")
     if len(owners) != GROUP_COUNT or len(by_stage) != len(OPENING_ROWS) + CHECKPOINT_COUNT:
         raise ValueError(f"Expected {GROUP_COUNT} groups and {CHECKPOINT_COUNT} checkpoints")
@@ -142,10 +144,12 @@ def main():
     except (OSError, ValueError, csv.Error) as exc:
         print(f"CRT progress check failed. {exc}", file=sys.stderr)
         return 1
-    print(f"CRT totals agree across {CHECKPOINT_COUNT} checkpoints, "
-          f"{GROUP_COUNT} groups and {len(ORIGINS)} origins. "
-          f"{total.starts:,} starts cover {total.bytes:,} bytes. "
-          f"{total.changed_only_starts} starts and {total.changed_only_bytes} bytes carry the input flag.")
+    print(
+        f"CRT totals agree across {CHECKPOINT_COUNT} checkpoints, "
+        f"{GROUP_COUNT} groups and {len(ORIGINS)} origins. "
+        f"{total.starts:,} starts cover {total.bytes:,} bytes. "
+        f"{total.changed_only_starts} starts and {total.changed_only_bytes} bytes carry the input flag."
+    )
     return 0
 
 

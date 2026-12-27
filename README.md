@@ -8,6 +8,16 @@ source is **not a complete replacement core**: its full DLL is blocked by an
 excluded data table and unfinished runtime integration. Independent source-only
 components have their own supported build and test paths.
 
+## Current source and results
+
+I added [offline comparison data](Neverlose/research-tools/offline-results/README.md)
+for the resolver, prediction, scoring, anti-aim and matrix calculations.
+The [source map](Neverlose/ARCHITECTURE.md#offline-models-and-tests) pairs
+the interfaces with their implementations and tests. The
+[offline build](Neverlose/BUILDING.md#offline-component-tests) runs 48
+checks with synthetic inputs. These source updates leave the 2.0.1 download
+unchanged.
+
 ## Download
 
 Download `Neverlose-2.0.1-Windows.zip` from
@@ -70,8 +80,8 @@ and wrapper prerequisites. Full-runtime packaging requires separately supplied
 inputs; it is not part of the source-only smoke job.
 
 [Source-only CI](.github/workflows/source-smoke.yml) checks Python contracts,
-source identities, standalone stream tests, the Win32 smoke target, shared
-profiles, the server library and launcher lifecycle contracts. The original
+source identities, standalone stream tests, the Win32 smoke and offline
+targets, shared profiles, the server library and launcher lifecycle contracts. The original
 core and gameplay remain outside these tests.
 
 ## Reading and contributing
@@ -82,12 +92,12 @@ source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
 The [December 27 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **32,479 distinct instruction locations** across 88,479 bytes.
-In checkpoints 83 through 85 I traced how the runtime
-[scales, classifies and converts floating-point values](Neverlose/research-tools/crt-progress/README.md#scaling-classification-and-conversion).
-These ten entries add 390 locations in 985 bytes. The
-[validation notes](Neverlose/VALIDATION.md#floating-point-checks-at-checkpoints-83-through-85)
-explain how I tested the results and which cases still need work.
+covers **32,809 distinct instruction locations** across 89,259 bytes.
+At checkpoint 86 I traced how eight routines
+[combine floating-point status flags and report errors](Neverlose/research-tools/crt-progress/README.md#floating-point-status-and-error-reporting).
+They add 330 locations in 780 bytes. The
+[validation notes](Neverlose/VALIDATION.md#floating-point-status-at-checkpoint-86)
+cover the 26,952 direct cases per build and the remaining limits.
 
 Checkpoints 68 through 81 cover 56 routines for opening files, managing
 descriptors, closing streams, replacing buffers and

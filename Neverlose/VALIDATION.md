@@ -1,6 +1,37 @@
 # Validation
 
+## Offline comparison data
+
+I collected the [comparison tables and worked examples](research-tools/offline-results/README.md)
+for 13 resolver suites, 28 prediction and scoring runs, nine anti-aim groups
+and 17 matrix pairs. The tables separate repeated inputs, differences from
+the emulator and differences between the two calculations. The
+[table tests](tools/tests/test_offline_results.py) check those relationships
+using only the published files.
+
+I built the [offline components](BUILDING.md#offline-component-tests) in
+Win32 Release with MSVC 19.44. The 48 component tests passed. My separate
+run of the five smoke tests and nine accessor tests also passed. These
+checks use synthetic inputs. I left the reference images, live engine
+callbacks and scheduling outside this run.
+
 ## Offline CRT publication
+
+### Floating-point status at checkpoint 86
+
+I compared two Win32 Debug builds and one Release build. Each produced
+identical traces for 6,152 earlier cases and 20,800 mixed requests. Each
+build visited 6,643,003 instructions, read memory 1,250,249 times and
+wrote memory 1,242,735 times. I observed 84 paths, 332 local transitions
+and nine returns. The [eight routines](research-tools/crt-progress/README.md#floating-point-status-and-error-reporting)
+contribute 330 new locations. The error slot getter already counted in the
+baseline.
+
+The fixture supplied 4,326 error slot replies per build. I counted 2,306
+writes of 33 and 2,020 writes of 34. Separate checks covered 524,288 flag
+combinations and 8,192 round trips with exceptions masked in hardware.
+The model leaves unmasked traps and real thread storage open. The public
+inventory tests reconcile the totals without replaying these traces.
 
 ### Floating-point checks at checkpoints 83 through 85
 
@@ -30,9 +61,10 @@ instruction locations also appeared with canonical inputs.
 
 I separately repeated 164,592 arithmetic comparisons and 185,304 cases
 from the exponential caller after linking the new converter. Both outputs
-matched the earlier trials. I used masked floating-point exceptions. The
-status routines and the caller still need full instruction traces before
-I count them in the [inventory](research-tools/crt-progress/README.md#scaling-classification-and-conversion).
+matched the earlier trials. I used masked floating-point exceptions.
+[Checkpoint 86](#floating-point-status-at-checkpoint-86) covers the status
+routines. The exponential caller still needs full instruction traces
+before I count it in the inventory.
 
 The repository tests verify the published counts. I ran the numerical
 checks in separate fixtures and did not execute the archived module.
@@ -1561,8 +1593,9 @@ aliases, partial stores and real primitive failure prefixes. UCOMISD consumes
 exactly eight bytes through a fixture-local one-instruction adapter; production
 contains no fixture symbols or host numerical implementation.
 
-This is a separate standalone checkpoint. Its 2,479-row movement parent and
-Generator adoption remain open. It does not rerun or enlarge the preceding
+This is a separate standalone checkpoint. I later connected its movement
+parent to the generator in the [prediction fixture](tests/prediction_join_tests.cpp).
+I kept this earlier result separate from the preceding
 21-suite record below. Original core/game instructions were not executed.
 The exact staged source configures, builds and passes its standalone CTest.
 Bounded source/input checks pass for 934 files, all 33 recovered and 225

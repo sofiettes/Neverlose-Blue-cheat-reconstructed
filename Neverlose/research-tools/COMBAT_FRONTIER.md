@@ -1,5 +1,10 @@
 # October 22 combat reconstruction frontier
 
+Start with the [comparison results](offline-results/README.md) for the
+latest measured cases and the [source map](../ARCHITECTURE.md#offline-models-and-tests)
+for the components I can test independently. Earlier counts below describe
+individual checkpoints and can overlap.
+
 The complete [candidate relation941](NATIVE_CANDIDATE_RELATION.md) now passes
 5,383 checks and is required at both actual Loss CALL sites, with source-owned
 RET4. The connected Scalar/Update/reader/cache/Feedback route carries that
@@ -7,10 +12,10 @@ bundle. Its standalone coverage and parent anchors have separate scopes.
 The affected checkpoint passes 16 suites / 28,736 checks, including the
 1,062-check joined Loss/Relation fixture.
 
-The standalone [movement trace132](NATIVE_MOVEMENT_TRACE.md) source passes
-4,833 checks with exact selected graph/source/coverage agreement. The complete
-2,479-row movement parent and Generator adoption remain under reconstruction.
-This separate standalone checkpoint does not enlarge the connected run below.
+The standalone [movement trace](NATIVE_MOVEMENT_TRACE.md) passed 4,833 checks.
+The [prediction test](../tests/prediction_join_tests.cpp) now connects the
+history lookup, generator, one-tick movement and trace. The fixture supplies
+the engine response. Its counts stay separate from the earlier run below.
 
 The preceding growth/exit checkpoint passed 21 affected suites / 52,228 checks. It connects
 required Lookup/Generator to Growth106 and Scalar/Loss to Exit532 with real

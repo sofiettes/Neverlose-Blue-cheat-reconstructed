@@ -26,12 +26,12 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (32479, 88479, 137, 289))
-        self.assertEqual(len(self.history), 87)
-        self.assertEqual(len(self.groups), 115)
-        self.assertEqual(len({row[1] for row in self.groups}), 111)
+        self.assertEqual(total, (32809, 89259, 137, 289))
+        self.assertEqual(len(self.history), 88)
+        self.assertEqual(len(self.groups), 116)
+        self.assertEqual(len({row[1] for row in self.groups}), 112)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.origins[-1], ["New reconstruction", "29632", "80506", "125", "251"])
+        self.assertEqual(self.origins[-1], ["New reconstruction", "29962", "81286", "125", "251"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -72,15 +72,19 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_adapters_and_mode_helpers_extend_the_opening_inventory_once(self):
         self.assertEqual(self.checkpoint(65)[5:], ["29101", "79368", "125", "249"])
-        self.assertEqual(self.checkpoint(66)[:5], ["Stream opening adapters", "144", "348", "0", "0"])
+        self.assertEqual(
+            self.checkpoint(66)[:5], ["Stream opening adapters", "144", "348", "0", "0"]
+        )
         self.assertEqual(self.checkpoint(66)[5:], ["29245", "79716", "125", "249"])
         self.assertEqual(self.additions(66, 67), [711, 1797, 0, 0])
         self.assertEqual(self.additions(64, 67), [1001, 2579, 3, 7])
         # Linked requests and direct parser tests exercise many of the same instructions.
         for number in (66, 67):
             label = self.checkpoint(number)[0]
-            self.assertEqual([row[:3] for row in self.groups if row[0] == label],
-                             [[label, label, "New reconstruction"]])
+            self.assertEqual(
+                [row[:3] for row in self.groups if row[0] == label],
+                [[label, label, "New reconstruction"]],
+            )
 
     def test_file_operations_and_comparison_add_each_group_once(self):
         expected = (
@@ -153,10 +157,26 @@ class CrtProgressTests(unittest.TestCase):
                 added = [str(starts), str(size), "0", "0"]
                 rows = [row for row in self.groups if row[0] == name]
                 self.assertEqual(rows, [[name, name, "New reconstruction", *added]])
-                self.assertEqual(self.checkpoint(number), [
-                    name, *added, str(total), str(byte_count), "137", "289",
-                ])
+                self.assertEqual(
+                    self.checkpoint(number),
+                    [
+                        name,
+                        *added,
+                        str(total),
+                        str(byte_count),
+                        "137",
+                        "289",
+                    ],
+                )
         self.assertEqual(self.additions(83, 85), [390, 985, 0, 0])
+
+    def test_status_reporting_preserves_the_flagged_subset(self):
+        name = "Floating-point status and error reporting"
+        added = ["330", "780", "0", "0"]
+        rows = [row for row in self.groups if row[0] == name]
+        self.assertEqual(rows, [[name, name, "New reconstruction", *added]])
+        self.assertEqual(self.checkpoint(86), [name, *added, "32809", "89259", "137", "289"])
+        self.assertEqual(self.additions(83, 86), [720, 1765, 0, 0])
 
     def test_masked_creation_paths_are_excluded(self):
         # Six instructions spanning 21 bytes are unreachable after masking.
@@ -189,16 +209,21 @@ class CrtProgressTests(unittest.TestCase):
     def inflate_checkpoint(self, number, starts, size):
         # Keep all three tables consistent to exercise the independent total.
         checkpoint = self.checkpoint(number)
-        group, = (row for row in self.groups if row[0] == checkpoint[0])
+        (group,) = (row for row in self.groups if row[0] == checkpoint[0])
         origin = next(row for row in self.origins if row[0] == group[2])
         changes = [(group, 3), (origin, 1), (checkpoint, 1)]
-        changes.extend((row, 5) for row in self.history[self.history.index(checkpoint):])
+        changes.extend((row, 5) for row in self.history[self.history.index(checkpoint) :])
         for row, column in changes:
             row[column] = str(int(row[column]) + starts)
             row[column + 1] = str(int(row[column + 1]) + size)
 
     def test_repeated_comparison_visits_are_not_new_instructions(self):
         self.inflate_checkpoint(75, 38, 95)
+        self.reject("final research total")
+
+    def test_status_reporting_cannot_recount_the_error_slot_getter(self):
+        # Both call sites use the same seven instructions in the public context baseline.
+        self.inflate_checkpoint(86, 7, 19)
         self.reject("final research total")
 
     def test_startup_cannot_double_count_shutdown(self):
@@ -214,7 +239,9 @@ class CrtProgressTests(unittest.TestCase):
         self.reject("final research total")
 
     def test_baseline_cannot_reappear_under_a_new_name(self):
-        self.groups.append(["Earlier work", "Additional group", "Public baseline", "1", "1", "0", "0"])
+        self.groups.append(
+            ["Earlier work", "Additional group", "Public baseline", "1", "1", "0", "0"]
+        )
         self.reject("misplaced baseline")
 
     def test_checkpoint_order_is_significant(self):

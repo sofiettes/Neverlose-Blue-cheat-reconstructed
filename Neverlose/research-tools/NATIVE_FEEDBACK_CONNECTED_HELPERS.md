@@ -231,9 +231,10 @@ checks, including the new connections and relevant ordinary parent suites.
 
 ## Remaining boundaries
 
-The standalone [movement trace132](NATIVE_MOVEMENT_TRACE.md) entry now has
-independent source and strict test validation. Its complete 2,479-row movement
-parent and Generator's movement connection remain open.
+The [movement trace](NATIVE_MOVEMENT_TRACE.md) and its parent connect to
+the generator through an optional shared-state component. The
+[prediction test](../tests/prediction_join_tests.cpp) follows this route
+from the history lookup. The caller still supplies engine trace results.
 
 History's time, state-constructor and matrix-processing children still use
 exact named boundaries. Its required entry-test route now enters source.

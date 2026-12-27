@@ -35,9 +35,8 @@ frames and lazy state, target/PUSH/CALL aliases, missing/short inputs, partial
 stores, numeric/native failures and cookie/RET rejection. Independent review
 and a separate strict rebuild found no actionable mismatch.
 
-The parent movement body `4146B2E0` has 2,479 selected instructions and remains
-under reconstruction. This standalone entry does not yet replace Generator's
-whole-movement boundary. Remaining engine algorithms, live bindings, native
-fault/unwind continuation and gameplay are unfinished. Original core/game code
-was neither executed nor used as a component build/test input. Analysis and
-reference binaries remain outside the checkout.
+I later connected the [movement parent](../src/candidate_movement_shared_native.cpp)
+to the generator through an optional shared-state component. The
+[prediction test](../tests/prediction_join_tests.cpp) exercises that path
+with supplied engine responses. Live bindings, fault handling and unwind
+continuation remain open. The component tests use authored fixtures.

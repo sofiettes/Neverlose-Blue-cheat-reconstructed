@@ -1,0 +1,210 @@
+"""Check the published offline results using only the standard library."""
+
+import csv
+import json
+import math
+import struct
+import unittest
+from collections import Counter
+from pathlib import Path
+
+
+DATA = Path(__file__).resolve().parents[2] / "research-tools" / "offline-results"
+UNCHANGED = "00000000 00000000 41A00000"
+
+
+def read_rows(name):
+    with (DATA / name).open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def read_report(name):
+    return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+def binary32(word):
+    """Decode the displayed bit pattern independently of host byte order."""
+    return struct.unpack(">f", bytes.fromhex(word))[0]
+
+
+class ResolverResults(unittest.TestCase):
+    def test_default_and_extended_outputs(self):
+        rows = read_rows("resolver.csv")
+        suites = {row["suite"] for row in rows}
+        self.assertEqual(len(suites), len(rows))
+        self.assertEqual(
+            suites,
+            {
+                "poses",
+                "cycle",
+                "samples",
+                "ranking",
+                "ring",
+                "entry",
+                "apply",
+                "engine",
+                "motion",
+                "activity",
+                "studio",
+                "trace",
+                "fp",
+            },
+        )
+        longer = {"cycle", "ring", "engine", "motion", "activity", "studio", "trace", "fp"}
+        digests = []
+        for row in rows:
+            name = row["suite"]
+            with self.subTest(suite=name):
+                self.assertEqual(int(row["default_cases"]), 4096)
+                digests.append(row["default_output_sha256"])
+                if name in longer:
+                    expected = 16384 if name == "motion" else 32768
+                    self.assertEqual(int(row["extended_cases"]), expected)
+                    digests.append(row["extended_output_sha256"])
+                else:
+                    self.assertEqual(row["extended_cases"], "")
+                    self.assertEqual(row["extended_output_sha256"], "")
+        for digest in digests:
+            self.assertRegex(digest, r"^[a-f0-9]{64}$")
+        self.assertEqual(len(set(digests)), len(digests))
+
+
+class PredictionAndScoringResults(unittest.TestCase):
+    def setUp(self):
+        self.report = read_report("prediction-scoring.json")
+        self.shared = self.report["shared_runs"]
+        self.additional = self.report["additional_runs"]
+
+    def test_report_overlap(self):
+        for suite, passed in (("prediction_tests", 123), ("scoring_tests", 210)):
+            self.assertEqual(self.report[suite], {"passed": passed, "skipped": 0, "failed": 0})
+        self.assertEqual(len(self.shared), 15)
+        self.assertEqual(len(self.additional), 13)
+        self.assertTrue(self.shared.keys().isdisjoint(self.additional))
+        for name, run in (self.shared | self.additional).items():
+            with self.subTest(run=name):
+                for value in run.values():
+                    self.assertIs(type(value), int)
+                    self.assertGreaterEqual(value, 0)
+                if name == "seed":
+                    self.assertNotIn("differences", run)
+                    self.assertEqual(run["comparisons"], 5120)
+                else:
+                    self.assertEqual(run["differences"], 0)
+
+    def test_each_estimate_variant_has_its_own_denominator(self):
+        for suffix in ("", "_cpu_estimate"):
+            with self.subTest(variant=suffix):
+                joined = self.shared["joined" + suffix]
+                routes = ("direct", "second", "retry", "fallback")
+                self.assertEqual(sum(joined[key] for key in routes), joined["owner_passes"])
+                self.assertEqual(joined["owner_passes"], 96)
+                scorer = self.additional["scorer" + suffix]
+                self.assertEqual(
+                    (scorer["passes"], scorer["attempts"], scorer["hits"]), (384, 19013, 11318)
+                )
+                scenes = self.additional["scenes" + suffix]
+                self.assertEqual(scenes["passes"], 12)
+                self.assertEqual(
+                    [scenes[key] for key in ("accepted", "rankings", "pending")], [10, 11, 9]
+                )
+
+    def test_motion_fields(self):
+        run = self.shared["motion_emulated"]
+        self.assertEqual(run["cases"], 4096)
+        self.assertEqual(run["fields"], 12 * run["cases"])
+        self.assertEqual(run["sweep_requests"], 19049)
+
+
+class AntiAimResults(unittest.TestCase):
+    def setUp(self):
+        self.report = read_report("anti-aim.json")
+
+    def test_cases_and_executions(self):
+        groups = self.report["core_cases"]
+        self.assertEqual(len(groups), 9)
+        self.assertEqual(sum(groups.values()), self.report["authored_vectors"])
+        self.assertEqual(sum(groups.values()), 6945)
+        self.assertEqual(4 * groups["owner"], self.report["owner_runs"])
+        coverage = self.report["coverage"]
+        self.assertEqual(coverage["context_sites"], coverage["audited_sites"])
+
+    def test_settings_and_arithmetic(self):
+        settings = self.report["settings"]
+        extra = sum(settings[key] for key in ("rotation", "desync", "target"))
+        self.assertEqual(sum(settings["cases"].values()) + extra, settings["vectors"])
+        self.assertEqual(settings["vectors"], 1037)
+        arithmetic = self.report["local_game_arithmetic"]
+        for name, expected in (("client", 1860), ("engine", 1217)):
+            group = arithmetic[name]
+            self.assertEqual(sum(group["cases"].values()), group["observations"])
+            self.assertEqual(group["observations"], expected)
+
+    def test_partition_totals(self):
+        capsule = self.report["capsule"]
+        self.assertEqual(capsule["vectors"], 1556)
+        for group in ("cases", "routes", "rows_by_written_bytes"):
+            self.assertEqual(sum(capsule[group].values()), capsule["vectors"])
+        self.assertEqual(capsule["compared_bytes"], 33 * capsule["vectors"])
+        hull = self.report["hull"]
+        self.assertEqual(hull["vectors"], 190)
+        for group in ("groups", "outcomes"):
+            self.assertEqual(sum(hull[group].values()), hull["vectors"])
+        rays = self.report["target_rays"]
+        self.assertEqual(rays["calls"], 2 * rays["cases"]["opposing"])
+
+
+class MatrixResults(unittest.TestCase):
+    def setUp(self):
+        self.rows = read_rows("matrix.csv")
+
+    def test_rejection_order_and_retained_words(self):
+        self.assertEqual([int(row["case_id"]) for row in self.rows], list(range(1, 18)))
+        for row in self.rows:
+            for side in ("core", "client"):
+                with self.subTest(case=row["case_id"], side=side):
+                    outcome = row[side + "_outcome"]
+                    xyz = row[side + "_row"]
+                    self.assertRegex(xyz, r"^[0-9A-F]{8}( [0-9A-F]{8}){2}$")
+                    self.assertIn(row[side + "_clipped"], {"0", "1"})
+                    self.assertTrue(math.isfinite(binary32(row[side + "_projection"])))
+                    squared = row[side + "_squared"]
+                    if outcome == "small":
+                        self.assertEqual(squared, "")
+                    else:
+                        distance = binary32(squared)
+                        self.assertTrue(math.isfinite(distance))
+                        self.assertGreaterEqual(distance, 0)
+                        self.assertEqual(outcome, "large" if distance >= 900 else "stored")
+                    self.assertEqual(xyz == UNCHANGED, outcome != "stored")
+
+    def test_distinct_decisions_and_output_words(self):
+        outcomes = Counter((row["core_outcome"], row["client_outcome"]) for row in self.rows)
+        self.assertEqual(
+            outcomes,
+            {
+                ("small", "small"): 4,
+                ("large", "large"): 2,
+                ("stored", "stored"): 8,
+                ("small", "stored"): 1,
+                ("large", "stored"): 1,
+                ("stored", "large"): 1,
+            },
+        )
+        cutoff_changes = write_changes = row_changes = word_changes = 0
+        for row in self.rows:
+            left = abs(binary32(row["core_projection"])) > 3
+            right = abs(binary32(row["client_projection"])) > 3
+            cutoff_changes += left != right
+            write_changes += (row["core_outcome"] == "stored") != (
+                row["client_outcome"] == "stored"
+            )
+            row_changes += row["core_row"] != row["client_row"]
+            words = zip(row["core_row"].split(), row["client_row"].split(), strict=True)
+            word_changes += sum(a != b for a, b in words)
+        self.assertEqual((cutoff_changes, write_changes), (6, 3))
+        self.assertEqual((row_changes, word_changes), (11, 17))
+
+
+if __name__ == "__main__":
+    unittest.main()
