@@ -6,9 +6,9 @@
 
 namespace fc {
 
-// Stable copies of the tables used by 4133CB50. Core globals use the mapped
-// addresses in RESOLVER_ANIMATION.md. Regions also cover the indirect player,
-// record and queue tokens. No address is converted to a native pointer.
+// Stable copies of the tables used by 4133CB50. The regions map globals,
+// indirect players, records and queue tokens into the supplied snapshots.
+// Each address stays in the virtual address space of the fixture.
 struct ResolverAdmissionWorld {
     std::span<const ResolverReplayRegion> regions;
     std::span<const ResolverAnimationEntity> entities; // resolved entity list by index

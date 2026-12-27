@@ -8,7 +8,8 @@ from unittest.mock import patch
 import zipfile
 
 spec = importlib.util.spec_from_file_location(
-    "extract_release_core", Path(__file__).resolve().parents[1] / "tools/extract_release_core.py")
+    "extract_release_core", Path(__file__).resolve().parents[1] / "tools/extract_release_core.py"
+)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
@@ -25,23 +26,28 @@ def synthetic_pe(payload=b"authored resource"):
     section = 0x98 + 224
     struct.pack_into("<IIII", image, section + 8, 0x400, 0x1000, 0x400, 0x200)
     # Three authored resource directories: BINARY -> 101 -> language 1033.
-    for relative, name, target in [(0, 0x80000080, 0x80000020),
-                                    (0x20, 101, 0x80000040), (0x40, 1033, 0x60)]:
+    for relative, name, target in [
+        (0, 0x80000080, 0x80000020),
+        (0x20, 101, 0x80000040),
+        (0x40, 1033, 0x60),
+    ]:
         struct.pack_into("<HHII", image, 0x200 + relative + 12, 0, 1, name, target)
     encoded = "BINARY".encode("utf-16-le")
     struct.pack_into("<H", image, 0x280, 6)
-    image[0x282:0x282 + len(encoded)] = encoded
+    image[0x282 : 0x282 + len(encoded)] = encoded
     struct.pack_into("<IIII", image, 0x260, 0x1100, len(payload), 0, 0)
-    image[0x300:0x300 + len(payload)] = payload
+    image[0x300 : 0x300 + len(payload)] = payload
     return image
 
 
 class ExtractReleaseCoreTests(unittest.TestCase):
     def test_exact_historical_member_metadata(self):
-        self.assertEqual(module.LEGACY_WRAPPER_MEMBER_UTF8_HEX,
-                         "46656d626f7963756d2f66656d626f7963756d2e646c6c")
-        self.assertEqual(module.WRAPPER_MEMBER.encode("utf-8").hex(),
-                         module.LEGACY_WRAPPER_MEMBER_UTF8_HEX)
+        self.assertEqual(
+            module.LEGACY_WRAPPER_MEMBER_UTF8_HEX, "46656d626f7963756d2f66656d626f7963756d2e646c6c"
+        )
+        self.assertEqual(
+            module.WRAPPER_MEMBER.encode("utf-8").hex(), module.LEGACY_WRAPPER_MEMBER_UTF8_HEX
+        )
 
     def test_original_member_extracts_and_identical_output_is_preserved(self):
         payload = b"authored Neverlose core fixture"
@@ -50,11 +56,17 @@ class ExtractReleaseCoreTests(unittest.TestCase):
             root = Path(directory)
             archive = root / "fixture.zip"
             with zipfile.ZipFile(archive, "w") as package:
-                package.writestr(bytes.fromhex(
-                    "46656d626f7963756d2f66656d626f7963756d2e646c6c").decode("utf-8"), image)
-            with patch.object(module, "RELEASE_SHA256", hashlib.sha256(archive.read_bytes()).hexdigest()), \
-                    patch.object(module, "CORE_SHA256", hashlib.sha256(payload).hexdigest()), \
-                    patch.object(module, "WRAPPER_BYTES", len(image)):
+                package.writestr(
+                    bytes.fromhex("46656d626f7963756d2f66656d626f7963756d2e646c6c").decode("utf-8"),
+                    image,
+                )
+            with (
+                patch.object(
+                    module, "RELEASE_SHA256", hashlib.sha256(archive.read_bytes()).hexdigest()
+                ),
+                patch.object(module, "CORE_SHA256", hashlib.sha256(payload).hexdigest()),
+                patch.object(module, "WRAPPER_BYTES", len(image)),
+            ):
                 result = module.recover(archive, root / "out")
                 target = Path(result["output"])
                 self.assertEqual(target.read_bytes(), payload)
@@ -75,9 +87,11 @@ class ExtractReleaseCoreTests(unittest.TestCase):
             with zipfile.ZipFile(archive, "w") as package:
                 package.writestr("Neverlose/neverlose.dll", image)
                 package.writestr("Neverlose/SOURCE.txt", "Authored source reference")
-            with patch.object(module, "NEVERLOSE_WRAPPER_BYTES", len(image)), \
-                    patch.object(module, "NEVERLOSE_WRAPPER_SHA256", hashlib.sha256(image).hexdigest()), \
-                    patch.object(module, "CORE_SHA256", hashlib.sha256(payload).hexdigest()):
+            with (
+                patch.object(module, "NEVERLOSE_WRAPPER_BYTES", len(image)),
+                patch.object(module, "NEVERLOSE_WRAPPER_SHA256", hashlib.sha256(image).hexdigest()),
+                patch.object(module, "CORE_SHA256", hashlib.sha256(payload).hexdigest()),
+            ):
                 result = module.recover(archive, root / "out")
             self.assertEqual(Path(result["output"]).read_bytes(), payload)
             self.assertEqual(result["wrapper_member"], "Neverlose/neverlose.dll")
@@ -92,8 +106,10 @@ class ExtractReleaseCoreTests(unittest.TestCase):
             with zipfile.ZipFile(archive, "w") as package:
                 package.writestr("Neverlose/neverlose.dll", image)
             (root / "nl.bin").write_bytes(b"preserve")
-            with patch.object(module, "NEVERLOSE_WRAPPER_BYTES", len(image)), \
-                    patch.object(module, "binary_resource") as parse:
+            with (
+                patch.object(module, "NEVERLOSE_WRAPPER_BYTES", len(image)),
+                patch.object(module, "binary_resource") as parse,
+            ):
                 with self.assertRaisesRegex(ValueError, "wrapper differs"):
                     module.recover(archive, root)
                 parse.assert_not_called()
@@ -101,6 +117,7 @@ class ExtractReleaseCoreTests(unittest.TestCase):
 
     def test_ambiguous_wrapper_members_rejected(self):
         import warnings
+
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for second in ("Neverlose/neverlose.dll", module.WRAPPER_MEMBER):
@@ -131,8 +148,10 @@ class ExtractReleaseCoreTests(unittest.TestCase):
             with zipfile.ZipFile(archive, "w") as package:
                 package.writestr("Neverlose/neverlose.dll", image)
             (root / "nl.bin").write_bytes(b"preserve")
-            with patch.object(module, "NEVERLOSE_WRAPPER_BYTES", len(image)), \
-                    patch.object(module, "NEVERLOSE_WRAPPER_SHA256", hashlib.sha256(image).hexdigest()):
+            with (
+                patch.object(module, "NEVERLOSE_WRAPPER_BYTES", len(image)),
+                patch.object(module, "NEVERLOSE_WRAPPER_SHA256", hashlib.sha256(image).hexdigest()),
+            ):
                 with self.assertRaisesRegex(ValueError, "core differs"):
                     module.recover(archive, root)
             self.assertEqual((root / "nl.bin").read_bytes(), b"preserve")

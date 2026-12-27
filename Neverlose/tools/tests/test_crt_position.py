@@ -6,14 +6,36 @@ from pathlib import Path
 import unittest
 
 
-TABLE = Path(__file__).resolve().parents[2] / "research-tools" / "crt-streams" / "position" / "end-query.csv"
+TABLE = (
+    Path(__file__).resolve().parents[2]
+    / "research-tools"
+    / "crt-streams"
+    / "position"
+    / "end-query.csv"
+)
 FIELDS = [
-    "position", "end_reply", "caller", "wide_result", "result",
-    "pending_primary", "pending_system", "published_primary", "published_system",
+    "position",
+    "end_reply",
+    "caller",
+    "wide_result",
+    "result",
+    "pending_primary",
+    "pending_system",
+    "published_primary",
+    "published_system",
 ]
 POSITIONS = [
-    500, 508, 509, 510, 2147484155, 2147484156, 2147484157,
-    4294967295, 4294967301, 4294967804, 4294967805,
+    500,
+    508,
+    509,
+    510,
+    2147484155,
+    2147484156,
+    2147484157,
+    4294967295,
+    4294967301,
+    4294967804,
+    4294967805,
 ]
 CALLERS = ("position-forward", "narrow-owned", "narrow-borrowed")
 

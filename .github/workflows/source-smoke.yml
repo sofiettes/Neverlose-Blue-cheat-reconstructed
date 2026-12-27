@@ -45,6 +45,14 @@ jobs:
       - name: MSVC Win32 authored-source smoke
         shell: pwsh
         run: ./Neverlose/build.ps1 -Generator 'Visual Studio 17 2022' -BuildDirectory Neverlose/build/ci-smoke
+      - name: Offline component tests
+        shell: pwsh
+        run: |
+          $build = "Neverlose/build/ci-smoke"
+          cmake --build $build --config Release --target fc_offline_checks --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir $build -C Release -L '^offline$' --no-tests=error --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   rust-libraries:
     runs-on: windows-2022

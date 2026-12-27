@@ -13,15 +13,27 @@ def validate_research_transformations(research_root, metadata):
     errors = []
     checked = normalized = 0
     if not isinstance(metadata, dict):
-        return {"errors": ["research transformations metadata must be an object"],
-                "checked": 0, "normalized": 0, "source_records": 0}
+        return {
+            "errors": ["research transformations metadata must be an object"],
+            "checked": 0,
+            "normalized": 0,
+            "source_records": 0,
+        }
     files = metadata.get("files")
     if not isinstance(files, list) or not all(isinstance(item, dict) for item in files):
-        return {"errors": ["research transformations files must be an object list"],
-                "checked": 0, "normalized": 0, "source_records": 0}
+        return {
+            "errors": ["research transformations files must be an object list"],
+            "checked": 0,
+            "normalized": 0,
+            "source_records": 0,
+        }
     if not all(isinstance(item.get("disposition"), str) for item in files):
-        return {"errors": ["research transformations dispositions must be strings"],
-                "checked": 0, "normalized": 0, "source_records": len(files)}
+        return {
+            "errors": ["research transformations dispositions must be strings"],
+            "checked": 0,
+            "normalized": 0,
+            "source_records": len(files),
+        }
     if metadata.get("source_count") != len(files):
         errors.append("research transformations source_count does not match its records")
     counts = dict(Counter(item.get("disposition") for item in files))
@@ -64,5 +76,9 @@ def validate_research_transformations(research_root, metadata):
         if hashlib.sha256(canonical).hexdigest() != expected:
             errors.append(f"changed staged research source: {name}")
         checked += 1
-    return {"errors": errors, "checked": checked, "normalized": normalized,
-            "source_records": len(files)}
+    return {
+        "errors": errors,
+        "checked": checked,
+        "normalized": normalized,
+        "source_records": len(files),
+    }

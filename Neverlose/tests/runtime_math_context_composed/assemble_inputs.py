@@ -25,7 +25,7 @@ def assemble():
     # Reuse the baseline error mapping in its original block position.
     # Both block order and object key order are significant for the frozen hash.
     blocks = retained[0]["initial"]["memory_blocks"]
-    table, = (block for block in blocks if block["address"] == ERROR_TABLE_ADDRESS)
+    (table,) = (block for block in blocks if block["address"] == ERROR_TABLE_ADDRESS)
     for case in extension["cases"]:
         memory = case["initial"]["memory_blocks"]
         memory[memory.index("baseline_error_table")] = table

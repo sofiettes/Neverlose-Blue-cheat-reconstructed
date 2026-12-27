@@ -9,7 +9,7 @@ namespace fc {
 // Ordinary x86 projections. Images are disjoint, little endian, and stable
 // across each operation. Missing reached storage raises std::out_of_range.
 // SSE2 nearest/even, masked exceptions, gradual underflow and strict FP.
-// See research-tools/RESOLVER.md for addresses, phase order and boundaries.
+// The comparison suites and their limits are in research-tools/offline-results.
 
 struct ResolverRecordRef {
     std::uint32_t owner, current;

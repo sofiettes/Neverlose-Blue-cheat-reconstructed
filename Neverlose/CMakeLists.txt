@@ -3101,6 +3101,7 @@ if(NOT FC_BUILD_EXTENDED_RESEARCH)
  fc_exclude_extended_defaults("${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 if(BUILD_TESTING)
+ include(cmake/OfflineChecks.cmake)
  add_test(NAME research.source_boundary
   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_source_boundary.py")
  set_tests_properties(research.source_boundary research.bit_writer

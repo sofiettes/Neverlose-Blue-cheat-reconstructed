@@ -1,4 +1,5 @@
 """Check this source tree without reading any original reference artifact."""
+
 import argparse
 import hashlib
 import json
@@ -8,7 +9,9 @@ from research_manifest import validate_research_transformations
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-parser.add_argument("--build", type=Path, help="Optional MSVC build directory for read-tlog inspection")
+parser.add_argument(
+    "--build", type=Path, help="Optional MSVC build directory for read-tlog inspection"
+)
 args = parser.parse_args()
 root = args.root.resolve()
 errors = []
@@ -44,18 +47,26 @@ def check_candidate(path, record, hash_field, extent_field, label):
     prior = record.get("pre_branding_candidate_sha256", "")
     if not re.fullmatch(r"[0-9a-f]{64}", prior):
         errors.append(f"invalid pre-branding candidate pin: {path}")
-    if "branding_byte_identical" in record and record["branding_byte_identical"] is not (prior == digest):
+    if "branding_byte_identical" in record and record["branding_byte_identical"] is not (
+        prior == digest
+    ):
         errors.append(f"inconsistent canonical branding identity: {path}")
     candidate_hashes_checked += 1
 
 
 def check_candidate_summary(metadata):
     records = [record for record in metadata["files"] if "candidate_git_blob_oid" in record]
-    identical = sum(record.get("pre_branding_candidate_sha256") == record.get("candidate_sha256", record.get("sha256"))
-                    for record in records)
+    identical = sum(
+        record.get("pre_branding_candidate_sha256")
+        == record.get("candidate_sha256", record.get("sha256"))
+        for record in records
+    )
     summary = metadata.get("canonical_candidate_summary", {})
-    expected = {"pinned_files": len(records), "branding_derived_files": len(records) - identical,
-                "unchanged_pre_branding_git_files": identical}
+    expected = {
+        "pinned_files": len(records),
+        "branding_derived_files": len(records) - identical,
+        "unchanged_pre_branding_git_files": identical,
+    }
     if any(summary.get(key) != value for key, value in expected.items()):
         errors.append("inconsistent canonical candidate summary")
 
@@ -74,7 +85,9 @@ for path in root.rglob("*"):
     if path.suffix.lower() in {".bin", ".lib", ".obj", ".dll", ".exe", ".pdb", ".zip"}:
         errors.append(f"binary input: {relative}")
     if path.suffix.lower() in {".cpp", ".hpp", ".h"}:
-        if re.search(r'^\s*#\s*include\s*["<](?:[a-zA-Z]:|[/\\])', path.read_text(encoding="utf-8"), re.M):
+        if re.search(
+            r'^\s*#\s*include\s*["<](?:[a-zA-Z]:|[/\\])', path.read_text(encoding="utf-8"), re.M
+        ):
             errors.append(f"absolute include: {relative}")
 manifest = json.loads((root / "recovered/PROVENANCE.json").read_text(encoding="utf-8"))
 check_candidate_summary(manifest)
@@ -94,8 +107,13 @@ for record in manifest["files"]:
                 errors.append(f"unrecorded recovered derivation: {record['path']}")
 static_tools_checked = 0
 for metadata, base, field in (
-        (root / "tools/static-analysis/SOURCE_PROVENANCE.json", root / "tools/static-analysis", "file"),
-        (root / "tools/static-analysis/legacy-static/SOURCE_DECISIONS.json", root / "tools/static-analysis/legacy-static", "file")):
+    (root / "tools/static-analysis/SOURCE_PROVENANCE.json", root / "tools/static-analysis", "file"),
+    (
+        root / "tools/static-analysis/legacy-static/SOURCE_DECISIONS.json",
+        root / "tools/static-analysis/legacy-static",
+        "file",
+    ),
+):
     tool_manifest = json.loads(metadata.read_text(encoding="utf-8"))
     check_candidate_summary(tool_manifest)
     for record in tool_manifest["files"]:
@@ -117,10 +135,14 @@ if runtime_manifest.is_file():
         if not path.is_relative_to(runtime_root):
             errors.append(f"runtime import path escaped its root: {record['path']}")
             continue
-        check_candidate(path, record, "candidate_sha256", "candidate_bytes", "imported runtime source")
+        check_candidate(
+            path, record, "candidate_sha256", "candidate_bytes", "imported runtime source"
+        )
         if not re.fullmatch(r"[0-9a-f]{64}", record.get("source_sha256", "")):
             errors.append(f"invalid original runtime source pin: {record['path']}")
-        if record.get("candidate_matches_original_raw_sha256") is not (record.get("source_sha256") == record["candidate_sha256"]):
+        if record.get("candidate_matches_original_raw_sha256") is not (
+            record.get("source_sha256") == record["candidate_sha256"]
+        ):
             errors.append(f"inconsistent original/candidate runtime identity: {record['path']}")
         runtime_imports_checked += 1
 research_root = root / "research-tools"
@@ -145,30 +167,47 @@ tlogs = []
 if args.build:
     for path in args.build.rglob("*.read.*.tlog"):
         data = path.read_bytes()
-        encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ("utf-16-le" if b"\0" in data[:64] else "utf-8")
+        encoding = (
+            "utf-16"
+            if data.startswith((b"\xff\xfe", b"\xfe\xff"))
+            else ("utf-16-le" if b"\0" in data[:64] else "utf-8")
+        )
         text = data.decode(encoding, errors="replace").lower().replace("/", "\\")
         # Compiler/SDK headers are allowed. Prior project/research inputs are not.
-        forbidden = ["\\neverlose\\th\\", "\\endless-loader-research\\", "\\neverlose\\bins\\", ".bin\n"]
+        forbidden = [
+            "\\neverlose\\th\\",
+            "\\endless-loader-research\\",
+            "\\neverlose\\bins\\",
+            ".bin\n",
+        ]
         # Exact historical checkout roots remain forbidden after the rename.
-        forbidden.extend(bytes.fromhex(value).decode("utf-8") for value in (
-            "5c66656d626f7963756d5c74685c", "5c66656d626f7963756d5c62696e735c"))
+        forbidden.extend(
+            bytes.fromhex(value).decode("utf-8")
+            for value in ("5c66656d626f7963756d5c74685c", "5c66656d626f7963756d5c62696e735c")
+        )
         if any(value in text for value in forbidden):
             errors.append(f"reference input in build read log: {path}")
         tlogs.append(str(path.relative_to(args.build)))
     if not tlogs:
         errors.append("no compiler/link read logs found")
-result = {"passed": not errors, "source_files_checked": checked,
-          "recovered_hashes_checked": len(manifest["files"]),
-          "recovered_original_hashes_retained": sum("original_sha256" in record for record in manifest["files"]),
-          "recovered_branding_derivations_checked": derived_checked,
-          "static_tool_hashes_checked": static_tools_checked,
-          "runtime_import_hashes_checked": runtime_imports_checked,
-          "research_transformation_hashes_checked": research_validation["checked"],
-          "research_transformation_source_records": research_validation["source_records"],
-          "canonical_candidate_hashes_checked": candidate_hashes_checked,
-          "working_copy_eol_normalizations": candidate_eol_normalizations,
-          "third_party_source_hashes_checked": third_party_checked,
-          "build_read_logs_checked": len(tlogs), "errors": errors,
-          "scope": "Bounded source/input check; not a compatibility or license attestation"}
+result = {
+    "passed": not errors,
+    "source_files_checked": checked,
+    "recovered_hashes_checked": len(manifest["files"]),
+    "recovered_original_hashes_retained": sum(
+        "original_sha256" in record for record in manifest["files"]
+    ),
+    "recovered_branding_derivations_checked": derived_checked,
+    "static_tool_hashes_checked": static_tools_checked,
+    "runtime_import_hashes_checked": runtime_imports_checked,
+    "research_transformation_hashes_checked": research_validation["checked"],
+    "research_transformation_source_records": research_validation["source_records"],
+    "canonical_candidate_hashes_checked": candidate_hashes_checked,
+    "working_copy_eol_normalizations": candidate_eol_normalizations,
+    "third_party_source_hashes_checked": third_party_checked,
+    "build_read_logs_checked": len(tlogs),
+    "errors": errors,
+    "scope": "Bounded source/input check; not a compatibility or license attestation",
+}
 print(json.dumps(result, indent=2))
 raise SystemExit(bool(errors))

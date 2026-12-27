@@ -9,7 +9,9 @@ from unittest.mock import patch
 import zipfile
 
 spec = importlib.util.spec_from_file_location(
-    "prepare_runtime_inputs", Path(__file__).resolve().parents[1] / "tools/prepare_runtime_inputs.py")
+    "prepare_runtime_inputs",
+    Path(__file__).resolve().parents[1] / "tools/prepare_runtime_inputs.py",
+)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
@@ -29,14 +31,18 @@ def fixture(directory, bad_manifest=False):
     content = source.getvalue()
     package = directory / "fixture.zip"
     with zipfile.ZipFile(package, "w") as archive:
-        archive.writestr(bytes.fromhex(module.LEGACY_SOURCE_MEMBER_UTF8_HEX).decode("utf-8"), content)
+        archive.writestr(
+            bytes.fromhex(module.LEGACY_SOURCE_MEMBER_UTF8_HEX).decode("utf-8"), content
+        )
     return package, hashlib.sha256(content).hexdigest()
 
 
 class PrepareInputsTests(unittest.TestCase):
     def test_historical_keys_are_separate_from_canonical_outputs(self):
-        self.assertEqual(module.LEGACY_SOURCE_MEMBER_UTF8_HEX,
-                         "46656d626f7963756d2f736f757263652f46656d626f7963756d2d736f757263652d323032362d31302d32322e7a6970")
+        self.assertEqual(
+            module.LEGACY_SOURCE_MEMBER_UTF8_HEX,
+            "46656d626f7963756d2f736f757263652f46656d626f7963756d2d736f757263652d323032362d31302d32322e7a6970",
+        )
         self.assertEqual(len(module.INPUTS), len(module.LEGACY_INPUT_MEMBERS_UTF8_HEX))
         self.assertEqual(module.INPUTS[1], "neverlose/bins/cpuid_emu.bin")
         for encoded in module.LEGACY_INPUT_MEMBERS_UTF8_HEX:

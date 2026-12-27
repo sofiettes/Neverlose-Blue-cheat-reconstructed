@@ -8,7 +8,8 @@ import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location(
-    "research_manifest", Path(__file__).resolve().parents[1] / "research_manifest.py")
+    "research_manifest", Path(__file__).resolve().parents[1] / "research_manifest.py"
+)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
@@ -22,14 +23,18 @@ class ResearchManifestTests(unittest.TestCase):
         self.path.parent.mkdir()
         self.data = b"print('authored fixture')\n"
         self.path.write_bytes(self.data)
-        self.record = {"disposition": "staged_source_only",
-                       "source_sha256": "a" * 64,
-                       "staged_path": "source/authored.py",
-                       "staged_sha256": hashlib.sha256(self.data).hexdigest()}
-        self.metadata = {"source_count": 1,
-                         "counts": {"staged_source_only": 1},
-                         "staged_normalization": "git-text-lf",
-                         "files": [self.record]}
+        self.record = {
+            "disposition": "staged_source_only",
+            "source_sha256": "a" * 64,
+            "staged_path": "source/authored.py",
+            "staged_sha256": hashlib.sha256(self.data).hexdigest(),
+        }
+        self.metadata = {
+            "source_count": 1,
+            "counts": {"staged_source_only": 1},
+            "staged_normalization": "git-text-lf",
+            "files": [self.record],
+        }
 
     def validate(self):
         return module.validate_research_transformations(self.root, self.metadata)
@@ -49,11 +54,15 @@ class ResearchManifestTests(unittest.TestCase):
 
     def test_changed_content_fails(self):
         self.path.write_bytes(b"print('changed')\n")
-        self.assertIn("changed staged research source: source/authored.py", self.validate()["errors"])
+        self.assertIn(
+            "changed staged research source: source/authored.py", self.validate()["errors"]
+        )
 
     def test_missing_source_fails(self):
         self.path.unlink()
-        self.assertIn("missing staged research source: source/authored.py", self.validate()["errors"])
+        self.assertIn(
+            "missing staged research source: source/authored.py", self.validate()["errors"]
+        )
 
     def test_parent_path_is_rejected_before_reading(self):
         self.record["staged_path"] = "source/../../outside.py"

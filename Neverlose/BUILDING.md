@@ -44,6 +44,28 @@ The recipes below retain detailed component and historical validation scopes.
 They do not claim a complete reconstructed or gameplay-integrated core. For
 the source layers and terms, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Offline component tests
+
+I grouped 48 Win32 Release tests under `fc_offline_checks`. From the
+repository root, use a separate build directory for this configuration.
+
+```powershell
+$build = "Neverlose/build/offline-x86"
+cmake -S Neverlose -B $build -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build $build --config Release --target fc_offline_checks --parallel 4
+ctest --test-dir $build -C Release -L '^offline$' --no-tests=error --output-on-failure
+```
+
+The [target list](cmake/OfflineChecks.cmake) pairs each dependency with
+its CTest label. It covers the resolver and anti-aim models, projection,
+prediction, point calculations, random samples and the straight throw
+fixture. The ordinary random stream test uses the mock core with exponent
+calls excluded. The default smoke build stays small.
+
+For individual experiments, see the [source map](ARCHITECTURE.md#offline-models-and-tests).
+The [published comparison tables](research-tools/offline-results/README.md)
+also have Python tests that run without Visual Studio.
+
 ## Prerequisites
 
 - Windows with MSVC x86 C++ desktop tools and a Windows SDK.

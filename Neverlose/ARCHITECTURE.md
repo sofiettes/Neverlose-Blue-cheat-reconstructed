@@ -13,6 +13,26 @@ different build products.
 | Native instruction source | `*_native.cpp`, `*_shared_native.cpp` | Register, stack, flag and call-order fidelity for selected original paths |
 | Validation and provenance | `Neverlose/tests`, `Neverlose/research-tools`, `Neverlose/recovered` | Authored fixtures, source identity and bounded evidence |
 
+## Offline models and tests
+
+For a first read, open a test and find the inputs it supplies. Follow
+the public interface into the implementation when you need the exact
+order of operations. The [comparison tables](research-tools/offline-results/README.md)
+give the measured outcomes and the limits of each run.
+
+| Question | Interface | Implementation | Example |
+| --- | --- | --- | --- |
+| How do I read a record? | [Resolver](include/fc/resolver.hpp) | [Record access](src/resolver.cpp) | [Resolver tests](tests/resolver_tests.cpp) |
+| Which snapshot does a replay use? | [Replay input](include/fc/resolver_replay.hpp) | [Replay](src/resolver_replay.cpp) | [Synthetic snapshots](tests/resolver_replay_tests.cpp) |
+| What changes a matrix row? | [Preparation](include/fc/resolver_preparation.hpp) | [Preparation steps](src/resolver_preparation.cpp) | [Paired cases](tests/projection_output_cases.hpp) |
+| Where do the prediction steps meet? | [Movement inputs](include/fc/candidate_movement_shared_native.hpp) | [History generator](src/candidate_history_generator_shared_native.cpp) | [Combined test](tests/prediction_join_tests.cpp) |
+| Which cases share point parameters? | [Point inputs](include/fc/point_parameter.hpp) | [Parameter calculation](src/point_parameter.cpp) | [Parameter tests](tests/point_parameter_tests.cpp) |
+| Which state changes in a pass? | [Owner inputs](include/fc/antiaim_owner.hpp) | [Owner](src/antiaim_owner.cpp) | [Owner tests](tests/antiaim_owner_tests.cpp) |
+
+Use the [offline target](BUILDING.md#offline-component-tests) to run
+these tests. I keep supplied snapshots, callbacks and virtual addresses
+explicit so a reader can see which inputs come from the fixture.
+
 ## Reading a reconstructed component
 
 Read its header and linked research note before its native instruction source.
