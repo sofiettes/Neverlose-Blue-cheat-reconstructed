@@ -33,8 +33,10 @@ void handler_phases() {
                  "checker throw poisons current whole-chain GP state");
         rejected([&] { (void)c.fp.read_field(cw, 0, 2); },
                  "checker throw poisons current whole-chain FP state");
-        rejected([&] { (void)c.flags.read(1); }, "checker throw poisons current whole-chain conditions");
-        check(c.inputs.gp_queries == before, "poisoned checker path cannot acquire replacement GP data");
+        rejected([&] { (void)c.flags.read(1); },
+                 "checker throw poisons current whole-chain conditions");
+        check(c.inputs.gp_queries == before,
+              "poisoned checker path cannot acquire replacement GP data");
         if (observed)
             check(std::find(c.visited.begin(), c.visited.end(), 0x42051527u) == c.visited.end() &&
                       std::find(c.visited.begin(), c.visited.end(), 0x42051532u) == c.visited.end(),

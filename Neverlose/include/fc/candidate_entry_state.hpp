@@ -23,43 +23,55 @@ class CandidateEntryStateEffects : public WrapperInstructionOperands {
 public:
     // Explicit actual primitive routes for the complete native State entry.
     // New entry-aware calls never forward to legacy typed/context-only routes.
-    virtual std::uint32_t actor_index_virtual28_from_target_with_native_entry(
-        const CandidateNativePrimitiveEntry&, std::uint32_t, std::uint32_t) {
+    virtual std::uint32_t
+    actor_index_virtual28_from_target_with_native_entry(const CandidateNativePrimitiveEntry&,
+                                                        std::uint32_t, std::uint32_t) {
         throw std::runtime_error("missing native-entry actor-index call");
     }
+
     virtual void format_41bc0660_with_native_entry(const CandidateNativePrimitiveEntry&) {
         throw std::runtime_error("missing native-entry State formatter call");
     }
-    virtual std::uint32_t sin_420338d0_binary32_with_native_entry(const CandidateNativePrimitiveEntry&) {
+
+    virtual std::uint32_t
+    sin_420338d0_binary32_with_native_entry(const CandidateNativePrimitiveEntry&) {
         throw std::runtime_error("missing native-entry sine call");
     }
-    virtual std::uint32_t cos_42030390_binary32_with_native_entry(const CandidateNativePrimitiveEntry&) {
+
+    virtual std::uint32_t
+    cos_42030390_binary32_with_native_entry(const CandidateNativePrimitiveEntry&) {
         throw std::runtime_error("missing native-entry cosine call");
     }
+
     virtual void index_error_41da8d0d_with_native_entry(const CandidateNativePrimitiveEntry&) {
         throw std::runtime_error("missing native-entry index error call");
     }
+
     // Actual target/table loaded by the caller. The processor loads its index
     // target before its following frame store; a backend must invoke that same
     // target rather than re-derive it from an actor that a store may change.
-    virtual std::uint32_t actor_index_virtual28_from_target(
-        std::uint32_t receiver, std::uint32_t vtable, std::uint32_t target) = 0;
-    virtual std::uint32_t convar_integer_virtual34_from_target(
-        std::uint32_t receiver, std::uint32_t vtable, std::uint32_t target) = 0;
-    virtual std::uint8_t engine_virtual174_al_from_target(
-        std::uint32_t receiver, std::uint32_t vtable, std::uint32_t target) = 0;
+    virtual std::uint32_t actor_index_virtual28_from_target(std::uint32_t receiver,
+                                                            std::uint32_t vtable,
+                                                            std::uint32_t target) = 0;
+    virtual std::uint32_t convar_integer_virtual34_from_target(std::uint32_t receiver,
+                                                               std::uint32_t vtable,
+                                                               std::uint32_t target) = 0;
+    virtual std::uint8_t engine_virtual174_al_from_target(std::uint32_t receiver, std::uint32_t vtable,
+                                                          std::uint32_t target) = 0;
     // Exact historical ST0->FSTP32 result bits for the widened binary32 angle.
     virtual std::uint32_t sin_420338d0_binary32(double angle) = 0;
     virtual std::uint32_t cos_42030390_binary32(double angle) = 0;
+
     // Explicit actual CRT routes for joined ABI source. Backends use the
     // context's checked aliases; the legacy methods are not a fallback.
     // Returned DWORDs represent historical ST0->FSTP32 bits, not native EAX.
     virtual std::uint32_t sin_420338d0_binary32_with_abi(double,
-        const CandidateNativePrimitiveCallContext&) {
+                                                         const CandidateNativePrimitiveCallContext&) {
         throw std::runtime_error("missing actual ABI-aware sine call");
     }
+
     virtual std::uint32_t cos_42030390_binary32_with_abi(double,
-        const CandidateNativePrimitiveCallContext&) {
+                                                         const CandidateNativePrimitiveCallContext&) {
         throw std::runtime_error("missing actual ABI-aware cosine call");
     }
 };
@@ -83,8 +95,8 @@ struct CandidateEntryClientFrame {
 // extras.instruction_operand_word at that exact point for VEngineClient014;
 // captured raw5325D3E8 is not a runtime fallback. Original wrapper NOPs remove
 // the later interface fold. Cold TLS/opaque pointers fail explicitly at use.
-std::uint32_t construct_candidate_entry_state_ordinary(std::uint32_t output,
-    std::uint32_t actor, std::uint32_t time_bits, std::uint32_t raw_option,
+std::uint32_t construct_candidate_entry_state_ordinary(
+    std::uint32_t output, std::uint32_t actor, std::uint32_t time_bits, std::uint32_t raw_option,
     CandidateCollectionCallFrame frame, CandidateStorageEffects& storage,
     CandidateEntryCollectionEffects& common, CandidateEntryStateEffects& extras);
 
@@ -96,17 +108,17 @@ std::uint32_t construct_candidate_entry_state_ordinary(std::uint32_t output,
 // Signed metadata count<257 includes nonpositive ordinary returns; the native
 // index128 terminal exists only at its actual selected flagged-bank access.
 std::uint32_t process_candidate_entry_matrices_return_bits_ordinary(
-    std::uint32_t actor, std::uint32_t matrices, std::uint32_t mask,
-    std::uint32_t state, CandidateCollectionCallFrame frame,
-    CandidateStorageEffects& storage, CandidateEntryCollectionEffects& common,
-    CandidateEntryStateEffects& extras);
+    std::uint32_t actor, std::uint32_t matrices, std::uint32_t mask, std::uint32_t state,
+    CandidateCollectionCallFrame frame, CandidateStorageEffects& storage,
+    CandidateEntryCollectionEffects& common, CandidateEntryStateEffects& extras);
 
 // Complete105-row41574070. Arguments and angle pointees remain live at native
 // joins; output pointer tokens are captured before the six actual CRT calls.
-void candidate_entry_angle_vectors_ordinary(std::uint32_t angles,
-    std::uint32_t output0, std::uint32_t output1, std::uint32_t output2,
-    CandidateCollectionCallFrame frame, CandidateStorageEffects& storage,
-    CandidateEntryStateEffects& extras);
+void candidate_entry_angle_vectors_ordinary(std::uint32_t angles, std::uint32_t output0,
+                                            std::uint32_t output1, std::uint32_t output2,
+                                            CandidateCollectionCallFrame frame,
+                                            CandidateStorageEffects& storage,
+                                            CandidateEntryStateEffects& extras);
 
 // Complete joined105-row41574070 entry from an issued source CALL. The caller
 // owns its four actual argument stores and begin_call; this entry owns its
@@ -114,10 +126,11 @@ void candidate_entry_angle_vectors_ordinary(std::uint32_t angles,
 // Pure frame acquisition occurs after the known prologue writes. Incoming EBP
 // is saved from ABI state; no formal EBP frame or typed argument overlay is
 // invented. Current ESP stays independent of the later EBP angle pointer.
-void candidate_entry_angle_vectors_with_abi_ordinary(
-    const CandidateNativeCallBoundary& call, std::uint32_t parent_stack_origin,
-    CandidateNativeAbiState& abi, CandidateEntryCollectionEffects& common,
-    CandidateEntryStateEffects& extras);
+void candidate_entry_angle_vectors_with_abi_ordinary(const CandidateNativeCallBoundary& call,
+                                                     std::uint32_t parent_stack_origin,
+                                                     CandidateNativeAbiState& abi,
+                                                     CandidateEntryCollectionEffects& common,
+                                                     CandidateEntryStateEffects& extras);
 
 // Complete source-bound client graph:107E7560(147),107E7780(487),
 //107E73A0(107),101A72B0(7),101A4210(7), all literal arithmetic. Preferred VAs
@@ -127,9 +140,8 @@ void candidate_entry_angle_vectors_with_abi_ordinary(
 // Core caller derives argument_base=parentStack-14; nested solver uses-1C.
 // Matrix basis/translation updates and failure prefixes retain literal order.
 std::uint32_t adjust_candidate_entry_chain_return_bits_ordinary(
-    std::uint32_t index0, std::uint32_t index1, std::uint32_t index2,
-    std::uint32_t target_xyz, std::uint32_t matrices,
-    CandidateEntryClientFrame frame, CandidateStorageEffects& storage,
+    std::uint32_t index0, std::uint32_t index1, std::uint32_t index2, std::uint32_t target_xyz,
+    std::uint32_t matrices, CandidateEntryClientFrame frame, CandidateStorageEffects& storage,
     CandidateEntryCollectionEffects& common);
 
 // Valid initialized consumed cells, exact live aliases/frame lifetimes, warm
@@ -152,15 +164,15 @@ public:
 // The caller owns only actual argument stores and its issued CALL. This entry
 // owns all source saves/alignment/FS0 data, nested calls, POPs and RET0C.
 void process_candidate_entry_matrices_with_abi_ordinary(
-    const CandidateNativeCallBoundary&, std::uint32_t parent_stack_origin,
-    CandidateNativeAbiState&, CandidateEntryCollectionEffects&,
-    CandidateEntryStateEffects&, CandidateNativeLeafEffects&,
+    const CandidateNativeCallBoundary&, std::uint32_t parent_stack_origin, CandidateNativeAbiState&,
+    CandidateEntryCollectionEffects&, CandidateEntryStateEffects&, CandidateNativeLeafEffects&,
     CandidateEntryStateNativeData&);
 
 // Complete105-row native angle route using only the explicit entry-aware CRT
 // methods above. The established context-only ABI route remains separate.
-void candidate_entry_angle_vectors_with_native_entry_ordinary(
-    const CandidateNativeCallBoundary&, std::uint32_t parent_stack_origin,
-    CandidateNativeAbiState&, CandidateEntryCollectionEffects&,
-    CandidateEntryStateEffects&);
+void candidate_entry_angle_vectors_with_native_entry_ordinary(const CandidateNativeCallBoundary&,
+                                                              std::uint32_t parent_stack_origin,
+                                                              CandidateNativeAbiState&,
+                                                              CandidateEntryCollectionEffects&,
+                                                              CandidateEntryStateEffects&);
 } // namespace fc

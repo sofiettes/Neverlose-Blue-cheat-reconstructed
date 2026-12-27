@@ -10,7 +10,7 @@ namespace fc {
 struct AntiAimVetoState {
     static constexpr std::uint32_t no_pending_stamp = 0xFFFFFFFFu;
     std::uint32_t pending_stamp{no_pending_stamp}; // Native context +0x2B0.
-    std::uint8_t stale_marker{};                  // Native context +0x2B4.
+    std::uint8_t stale_marker{};                   // Native context +0x2B4.
 };
 
 // Analyst labels for the conditions on the published-byte write. Their wider

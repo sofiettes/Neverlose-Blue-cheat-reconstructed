@@ -19,12 +19,18 @@ extern "C" {
 
 namespace {
 unsigned checks{};
+
 void check(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
     ++checks;
 }
 
-struct Chunk { const char* bytes; std::size_t size; };
+struct Chunk {
+    const char* bytes;
+    std::size_t size;
+};
+
 int run_chunk(lua_State* state) noexcept {
     const auto* chunk = static_cast<Chunk*>(lua_touserdata(state, 1));
     if (luaL_loadbuffer(state, chunk->bytes, chunk->size, "=voice_candidate_test") != 0)
@@ -32,18 +38,20 @@ int run_chunk(lua_State* state) noexcept {
     lua_call(state, 0, 0);
     return 0;
 }
+
 void run(lua_State* state, const char* source) {
     const int top = lua_gettop(state);
     Chunk chunk{source, std::strlen(source)};
     const int status = lua_cpcall(state, &run_chunk, &chunk);
     if (status != 0) {
-        const std::string detail = lua_type(state, -1) == LUA_TSTRING ?
-            lua_tostring(state, -1) : "non-string Lua error";
+        const std::string detail =
+            lua_type(state, -1) == LUA_TSTRING ? lua_tostring(state, -1) : "non-string Lua error";
         lua_settop(state, top);
         throw std::runtime_error(detail);
     }
     lua_settop(state, top);
 }
+
 int initialize(lua_State* state) noexcept {
     auto* backend = static_cast<fc::LuaVoiceCallBackend*>(lua_touserdata(state, 1));
     luaL_openlibs(state);
@@ -53,11 +61,14 @@ int initialize(lua_State* state) noexcept {
     fc::install_event_candidate(state, backend);
     return 0;
 }
+
 class State final {
 public:
     lua_State* value{};
+
     explicit State(fc::LuaVoiceCallBackend* backend = nullptr) : value(luaL_newstate()) {
-        if (!value) throw std::bad_alloc();
+        if (!value)
+            throw std::bad_alloc();
         if (lua_cpcall(value, &initialize, backend) != 0) {
             lua_close(value);
             value = nullptr;
@@ -65,12 +76,23 @@ public:
         }
         lua_settop(value, 0);
     }
-    ~State() { if (value) lua_close(value); }
+
+    ~State() {
+        if (value)
+            lua_close(value);
+    }
+
     State(const State&) = delete;
     State& operator=(const State&) = delete;
 };
 
-struct Probe { bool first{}; bool second{}; bool writer_active{}; bool handler_alive{}; };
+struct Probe {
+    bool first{};
+    bool second{};
+    bool writer_active{};
+    bool handler_alive{};
+};
+
 int probe_returns(lua_State* state) noexcept {
     auto* probe = static_cast<Probe*>(lua_touserdata(state, 1));
     lua_gc(state, LUA_GCCOLLECT, 0);
@@ -98,18 +120,21 @@ int probe_returns(lua_State* state) noexcept {
         lua_pushvalue(state, -2);
         const int status = lua_pcall(state, 1, 0, 0);
         probe->writer_active = status == 0;
-        if (status != 0) lua_pop(state, 1);
+        if (status != 0)
+            lua_pop(state, 1);
     }
     lua_pop(state, 1);
     return 0;
 }
 
 enum class Failure { None, Factory, Engine, Ready, Channel, Log };
+
 int channel_hook(lua_State* state) noexcept {
     lua_getglobal(state, "voice_channel_hook");
     lua_call(state, 0, 0);
     return 0;
 }
+
 struct Observation {
     unsigned engine_queries{};
     unsigned ready_queries{};
@@ -131,6 +156,7 @@ struct Observation {
     int log_probe_status{};
 };
 class Factory;
+
 class Session final : public fc::VoiceCallTransport {
     Factory& factory_;
     Observation& observation_;
@@ -141,6 +167,7 @@ class Session final : public fc::VoiceCallTransport {
     bool probe_writer_;
     Failure failure_;
     void probe(unsigned index) noexcept;
+
 public:
     Session(Factory&, Observation&);
     ~Session() override;
@@ -152,6 +179,7 @@ public:
     void send_message(bool, bool) noexcept override;
     void destroy_message() noexcept override;
 };
+
 class Factory final : public fc::LuaVoiceCallBackend {
 public:
     lua_State* state{};
@@ -164,6 +192,7 @@ public:
     Failure failure{Failure::None};
     unsigned live_sessions{};
     std::deque<Observation> observations;
+
     std::unique_ptr<fc::VoiceCallTransport> create_session() override {
         if (failure == Failure::Factory)
             throw std::runtime_error("authored session factory failure");
@@ -171,71 +200,90 @@ public:
         return std::make_unique<Session>(*this, observations.back());
     }
 };
+
 Session::Session(Factory& factory, Observation& observation)
-    : factory_(factory), observation_(observation), engine_(factory.engine),
-      ready_(factory.ready), channel_(factory.channel), probe_(factory.observe_returns),
-      probe_writer_(factory.observe_writer),
-      failure_(factory.failure) { ++factory_.live_sessions; }
+    : factory_(factory), observation_(observation), engine_(factory.engine), ready_(factory.ready),
+      channel_(factory.channel), probe_(factory.observe_returns), probe_writer_(factory.observe_writer),
+      failure_(factory.failure) {
+    ++factory_.live_sessions;
+}
+
 Session::~Session() {
-    if (observation_.message_live) observation_.bad_lifetime = true;
+    if (observation_.message_live)
+        observation_.bad_lifetime = true;
     ++observation_.session_destroyed;
     --factory_.live_sessions;
 }
+
 bool Session::engine_present() {
     ++observation_.engine_queries;
-    if (failure_ == Failure::Engine) throw std::runtime_error("authored engine query failure");
+    if (failure_ == Failure::Engine)
+        throw std::runtime_error("authored engine query failure");
     return engine_;
 }
+
 bool Session::engine_ready() {
     ++observation_.ready_queries;
-    if (failure_ == Failure::Ready) throw std::runtime_error("authored ready query failure");
+    if (failure_ == Failure::Ready)
+        throw std::runtime_error("authored ready query failure");
     return ready_;
 }
+
 bool Session::acquire_channel() {
     ++observation_.channel_queries;
-    if (failure_ == Failure::Channel) throw std::runtime_error("authored channel query failure");
+    if (failure_ == Failure::Channel)
+        throw std::runtime_error("authored channel query failure");
     if (factory_.run_channel_hook && lua_cpcall(factory_.state, &channel_hook, nullptr) != 0)
         throw std::runtime_error("authored channel hook failed");
     return channel_;
 }
+
 void Session::log_callback_error(std::uint32_t status) {
     ++observation_.logs;
     observation_.status = status;
-    if (failure_ == Failure::Log) throw std::runtime_error("authored log failure");
+    if (failure_ == Failure::Log)
+        throw std::runtime_error("authored log failure");
     if (probe_writer_)
-        observation_.log_probe_status = lua_cpcall(
-            factory_.state, &probe_returns, &observation_.log_probe);
+        observation_.log_probe_status =
+            lua_cpcall(factory_.state, &probe_returns, &observation_.log_probe);
 }
+
 void Session::probe(unsigned index) noexcept {
     if (probe_ || probe_writer_)
-        observation_.probe_status[index] = lua_cpcall(
-            factory_.state, &probe_returns, &observation_.probes[index]);
+        observation_.probe_status[index] =
+            lua_cpcall(factory_.state, &probe_returns, &observation_.probes[index]);
 }
+
 void Session::construct_message(const fc::ResearchVoiceMessage20& message) noexcept {
-    if (observation_.message_live) observation_.bad_lifetime = true;
+    if (observation_.message_live)
+        observation_.bad_lifetime = true;
     ++observation_.constructed;
     observation_.message_live = true;
     observation_.message = message;
     probe(0);
 }
+
 void Session::send_message(bool reliable, bool voice) noexcept {
-    if (!observation_.message_live) observation_.bad_lifetime = true;
+    if (!observation_.message_live)
+        observation_.bad_lifetime = true;
     ++observation_.sends;
     observation_.reliable = reliable;
     observation_.voice = voice;
     probe(1);
 }
+
 void Session::destroy_message() noexcept {
-    if (!observation_.message_live) observation_.bad_lifetime = true;
+    if (!observation_.message_live)
+        observation_.bad_lifetime = true;
     probe(2);
     ++observation_.destroyed;
     observation_.message_live = false;
 }
+
 void normal_session(const Factory& factory, const Observation& observation) {
     check(factory.live_sessions == 0 && observation.session_destroyed == 1,
           "session owner survived a completed Lua call");
-    check(!observation.bad_lifetime && !observation.message_live,
-          "message lifetime order differs");
+    check(!observation.bad_lifetime && !observation.message_live, "message lifetime order differs");
 }
 
 struct AllocationControl {
@@ -244,32 +292,40 @@ struct AllocationControl {
     std::size_t budget{};
     unsigned failures{};
 };
+
 void* bounded_allocator(void* userdata, void* pointer, std::size_t old_size,
                         std::size_t new_size) noexcept {
     auto* control = static_cast<AllocationControl*>(userdata);
     if (new_size && (!pointer || new_size > old_size)) {
-        if (control->budget == 0) { ++control->failures; return nullptr; }
+        if (control->budget == 0) {
+            ++control->failures;
+            return nullptr;
+        }
         --control->budget;
     }
     return control->original(control->userdata, pointer, old_size, new_size);
 }
+
 struct BorrowContext {
     fc::ResearchBitWriter20* writer{};
     AllocationControl allocator{};
     bool first{};
     bool second{};
 };
+
 int prepare_direct(lua_State* state) noexcept {
     fc::prepare_borrowed_bit_writer_candidate(state);
     lua_setglobal(state, "direct_writer");
     return 0;
 }
+
 int push_direct(lua_State* state) noexcept {
     auto* context = static_cast<BorrowContext*>(lua_touserdata(state, 1));
     fc::push_borrowed_bit_writer_candidate(state, *context->writer);
     lua_setglobal(state, "direct_writer");
     return 0;
 }
+
 int activate_direct(lua_State* state) noexcept {
     auto* context = static_cast<BorrowContext*>(lua_touserdata(state, 1));
     lua_getglobal(state, "direct_writer");
@@ -278,6 +334,7 @@ int activate_direct(lua_State* state) noexcept {
     context->second = fc::activate_borrowed_bit_writer_candidate(state, -1, *context->writer);
     return 0;
 }
+
 int retire_direct(lua_State* state) noexcept {
     auto* context = static_cast<BorrowContext*>(lua_touserdata(state, 1));
     lua_getglobal(state, "direct_writer");
@@ -287,6 +344,7 @@ int retire_direct(lua_State* state) noexcept {
     context->first = fc::activate_borrowed_bit_writer_candidate(state, -1, *context->writer);
     return 0;
 }
+
 void nonallocating_operation(lua_State* state, BorrowContext& context, lua_CFunction operation) {
     context.allocator.original = lua_getallocf(state, &context.allocator.userdata);
     context.allocator.budget = 0;
@@ -297,6 +355,7 @@ void nonallocating_operation(lua_State* state, BorrowContext& context, lua_CFunc
     check(status == 0 && context.allocator.failures == 0,
           "activate/retire attempted Lua allocation or raised an error");
 }
+
 void borrowed_api() {
     State lua;
     fc::ResearchBitWriter20 writer;
@@ -341,7 +400,7 @@ void borrowed_api() {
     )lua");
     nonallocating_operation(lua.value, context, &retire_direct);
     check(!context.first, "manually finalized borrow reactivated");
-    writer.write_bits(1,1);
+    writer.write_bits(1, 1);
     check(writer.snapshot().bit_cursor == 4 && writer.snapshot().data[0] == 13,
           "borrowed __gc destroyed the caller-owned writer");
 }
@@ -366,10 +425,12 @@ void normal_and_error_calls() {
     )lua");
     check(factory.observations.size() == 1, "normal voice call did not create one session");
     const auto& first = factory.observations[0];
-    check(first.message == fc::ResearchVoiceMessage20{
-        0xDDEEFF0099AABBCCull,-128,0x11223344u,0x55667788u}, "Lua writer payload projection differs");
-    check(first.sends == 1 && first.destroyed == 1 && first.logs == 0 &&
-          !first.reliable && !first.voice, "normal send flags/counts differ");
+    check(first.message ==
+              fc::ResearchVoiceMessage20{0xDDEEFF0099AABBCCull, -128, 0x11223344u, 0x55667788u},
+          "Lua writer payload projection differs");
+    check(first.sends == 1 && first.destroyed == 1 && first.logs == 0 && !first.reliable &&
+              !first.voice,
+          "normal send flags/counts differ");
     check(first.probe_status[1] == 0 && first.probes[1].writer_active,
           "borrowed writer expired before the normal send effect");
     normal_session(factory, first);
@@ -388,18 +449,19 @@ void normal_and_error_calls() {
     )lua");
     const auto& partial = factory.observations[1];
     check(partial.logs == 1 && partial.status >= 2 && partial.sends == 1 &&
-          partial.message == fc::ResearchVoiceMessage20{0,0,5,0},
+              partial.message == fc::ResearchVoiceMessage20{0, 0, 5, 0},
           "Lua callback error did not log and submit partial bytes");
     check(partial.log_probe_status == 0 && partial.log_probe.writer_active &&
-          partial.probe_status[1] == 0 && partial.probes[1].writer_active,
+              partial.probe_status[1] == 0 && partial.probes[1].writer_active,
           "borrowed writer expired before error logging or partial-data send");
     const auto& nonfunction = factory.observations[2];
     check(nonfunction.logs == 1 && nonfunction.status >= 2 && nonfunction.sends == 1 &&
-          nonfunction.message == fc::ResearchVoiceMessage20{},
+              nonfunction.message == fc::ResearchVoiceMessage20{},
           "nonfunction callback was not protected and submitted as zero bytes");
     check(factory.observations[3].logs == 0 && factory.observations[3].message.section_number == 6,
           "Lua-callable value was rejected by a function-only type check");
-    for (const auto& observation : factory.observations) normal_session(factory, observation);
+    for (const auto& observation : factory.observations)
+        normal_session(factory, observation);
 
     run(lua.value, R"lua(
         for _,fail in ipairs({false,true}) do
@@ -432,7 +494,9 @@ void guards_and_nesting() {
     State lua(&factory);
     factory.state = lua.value;
     for (unsigned gate = 0; gate < 3; ++gate) {
-        factory.engine = gate != 0; factory.ready = gate != 1; factory.channel = gate != 2;
+        factory.engine = gate != 0;
+        factory.ready = gate != 1;
+        factory.channel = gate != 2;
         run(lua.value, R"lua(
             guarded_callback_ran = false
             events.voice_message:call(function() guarded_callback_ran = true end)
@@ -440,7 +504,7 @@ void guards_and_nesting() {
         )lua");
         const auto& observation = factory.observations.back();
         check(observation.engine_queries == 1 && observation.ready_queries == (gate > 0 ? 1u : 0u) &&
-              observation.channel_queries == (gate > 1 ? 1u : 0u) && observation.sends == 0,
+                  observation.channel_queries == (gate > 1 ? 1u : 0u) && observation.sends == 0,
               "native guard order or early callback suppression differs");
         normal_session(factory, observation);
     }
@@ -454,7 +518,7 @@ void guards_and_nesting() {
         end)
     )lua");
     check(factory.observations.size() == 5 && factory.observations[3].message.section_number == 3 &&
-          factory.observations[4].message.section_number == 6,
+              factory.observations[4].message.section_number == 6,
           "nested voice calls did not keep independent writer/session state");
     normal_session(factory, factory.observations[3]);
     normal_session(factory, factory.observations[4]);
@@ -493,7 +557,7 @@ void returned_values_lifetime() {
     const auto& observation = factory.observations.front();
     for (std::size_t index = 0; index < observation.probes.size(); ++index) {
         check(observation.probe_status[index] == 0 && observation.probes[index].first &&
-              observation.probes[index].second && observation.probes[index].writer_active,
+                  observation.probes[index].second && observation.probes[index].writer_active,
               "MULTRET values or borrowed writer were retired before message effects completed");
     }
     normal_session(factory, observation);
@@ -525,7 +589,7 @@ void default_error_handler() {
     )lua");
     const auto& handled = factory.observations.back();
     check(handled.status == LUA_ERRRUN && handled.logs == 1 && handled.sends == 1 &&
-          handled.message.section_number == 13,
+              handled.message.section_number == 13,
           "captured default handler, writer lifetime or extra-argument handling differs");
     normal_session(factory, handled);
 
@@ -546,8 +610,8 @@ void default_error_handler() {
     )lua");
     for (std::size_t index = 1; index < 6; ++index) {
         const auto& observation = factory.observations[index];
-        check(observation.status == LUA_ERRERR && observation.logs == 1 &&
-              observation.sends == 1 && observation.message.section_number == 9,
+        check(observation.status == LUA_ERRERR && observation.logs == 1 && observation.sends == 1 &&
+                  observation.message.section_number == 9,
               "handler failure did not preserve status 5 and partial send");
         normal_session(factory, observation);
     }
@@ -586,7 +650,7 @@ void default_error_handler() {
     const auto& outer = factory.observations[7];
     const auto& inner = factory.observations[8];
     check(outer.status == LUA_ERRRUN && inner.status == LUA_ERRRUN &&
-          outer.message.section_number == 1 && inner.message.section_number == 2,
+              outer.message.section_number == 1 && inner.message.section_number == 2,
           "nested calls did not preserve separate handler snapshots");
     normal_session(factory, outer);
     normal_session(factory, inner);
@@ -609,7 +673,9 @@ void handler_lookup_gates_and_failure() {
         end })
     )lua");
     for (unsigned gate = 0; gate < 3; ++gate) {
-        factory.engine = gate != 0; factory.ready = gate != 1; factory.channel = gate != 2;
+        factory.engine = gate != 0;
+        factory.ready = gate != 1;
+        factory.channel = gate != 2;
         run(lua.value, R"lua(
             events.voice_message:call(function() error("early gate callback") end)
             assert(voice_handler_lookups == 0)
@@ -632,7 +698,8 @@ void handler_lookup_gates_and_failure() {
     )lua");
     const auto& failed = factory.observations.back();
     check(failed.channel_queries == 1 && failed.logs == 0 && failed.constructed == 0 &&
-          failed.sends == 0, "handler lookup failure was treated as a completed callback");
+              failed.sends == 0,
+          "handler lookup failure was treated as a completed callback");
     normal_session(factory, failed);
     run(lua.value, "events.voice_message:call(function(w) w:write_bits(7,3) end)");
     check(factory.observations.back().message.section_number == 7,
@@ -669,14 +736,16 @@ void handled_error_lifetime() {
     )lua");
     const auto& observation = factory.observations.back();
     for (unsigned index = 0; index < 3; ++index)
-        check(observation.probe_status[index] == 0 && observation.probes[index].first &&
-              observation.probes[index].writer_active && !observation.probes[index].handler_alive,
-              "error result/writer or temporary handler lifetime differs during native message effects");
+        check(
+            observation.probe_status[index] == 0 && observation.probes[index].first &&
+                observation.probes[index].writer_active && !observation.probes[index].handler_alive,
+            "error result/writer or temporary handler lifetime differs during native message effects");
     normal_session(factory, observation);
 }
 
 void backend_exceptions() {
-    for (const auto failure : {Failure::Factory,Failure::Engine,Failure::Ready,Failure::Channel,Failure::Log}) {
+    for (const auto failure :
+         {Failure::Factory, Failure::Engine, Failure::Ready, Failure::Channel, Failure::Log}) {
         Factory factory;
         State lua(&factory);
         factory.state = lua.value;
@@ -707,7 +776,11 @@ int invoke_fault_chunk(lua_State* state) noexcept {
     lua_call(state, 0, 0);
     return 0;
 }
-struct Stage { int value{}; };
+
+struct Stage {
+    int value{};
+};
+
 int read_fault_stage(lua_State* state) noexcept {
     auto* stage = static_cast<Stage*>(lua_touserdata(state, 1));
     lua_getglobal(state, "voice_fault_stage");
@@ -770,7 +843,8 @@ void handler_lookup_allocation_failures() {
               "voice call did not recover after handler lookup allocation failure");
     }
     check(lookup_failures != 0, "allocation sweep did not reach a protected handler lookup failure");
-    for (const auto& observation : factory.observations) normal_session(factory, observation);
+    for (const auto& observation : factory.observations)
+        normal_session(factory, observation);
 }
 
 void allocation_failures() {
@@ -808,7 +882,8 @@ void allocation_failures() {
         lua_settop(lua.value, 0);
         if (control.failures) {
             ++reached_failures;
-            if (stage.value == 1) ++callback_failures;
+            if (stage.value == 1)
+                ++callback_failures;
         }
         run(lua.value, R"lua(
             if voice_retained_writer then
@@ -822,7 +897,8 @@ void allocation_failures() {
     }
     check(reached_failures != 0 && callback_failures != 0,
           "allocation sweep did not reach callback/preparation failure boundaries");
-    for (const auto& observation : factory.observations) normal_session(factory, observation);
+    for (const auto& observation : factory.observations)
+        normal_session(factory, observation);
 }
 } // namespace
 

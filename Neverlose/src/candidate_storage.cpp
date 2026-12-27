@@ -7,51 +7,70 @@ namespace fc {
 namespace {
 using U = std::uint32_t;
 using Effects = CandidateStorageEffects;
+
 std::span<std::uint8_t> bytes(Effects& effects, U token, U count) {
     auto result = effects.bind_bytes(token, count);
     if (result.size() != count)
         throw UnsupportedCandidateStoragePath("candidate storage binding has the wrong byte count");
     return result;
 }
+
 U word(Effects& effects, U token) {
     const auto value = bytes(effects, token, 4);
     return static_cast<U>(value[0]) | (static_cast<U>(value[1]) << 8) |
-        (static_cast<U>(value[2]) << 16) | (static_cast<U>(value[3]) << 24);
+           (static_cast<U>(value[2]) << 16) | (static_cast<U>(value[3]) << 24);
 }
+
 void put(Effects& effects, U token, U value) {
     const auto target = bytes(effects, token, 4);
-    for (unsigned i = 0; i < 4; ++i) target[i] = static_cast<std::uint8_t>(value >> (8 * i));
+    for (unsigned i = 0; i < 4; ++i)
+        target[i] = static_cast<std::uint8_t>(value >> (8 * i));
 }
-std::uint8_t byte(Effects& effects, U token) { return bytes(effects, token, 1)[0]; }
-void put_byte(Effects& effects, U token, std::uint8_t value) { bytes(effects, token, 1)[0] = value; }
-template<std::size_t N>
-std::array<std::uint8_t, N> capture(Effects& effects, U token) {
+
+std::uint8_t byte(Effects& effects, U token) {
+    return bytes(effects, token, 1)[0];
+}
+
+void put_byte(Effects& effects, U token, std::uint8_t value) {
+    bytes(effects, token, 1)[0] = value;
+}
+
+template <std::size_t N> std::array<std::uint8_t, N> capture(Effects& effects, U token) {
     const auto source = bytes(effects, token, static_cast<U>(N));
     std::array<std::uint8_t, N> result;
-    for (std::size_t i = 0; i < N; ++i) result[i] = source[i];
+    for (std::size_t i = 0; i < N; ++i)
+        result[i] = source[i];
     return result;
 }
-template<std::size_t N>
+
+template <std::size_t N>
 void publish(Effects& effects, U token, const std::array<std::uint8_t, N>& value) {
     const auto target = bytes(effects, token, static_cast<U>(N));
-    for (std::size_t i = 0; i < N; ++i) target[i] = value[i];
+    for (std::size_t i = 0; i < N; ++i)
+        target[i] = value[i];
 }
-template<std::size_t N>
-void chunk(Effects& effects, U destination, U source) {
+
+template <std::size_t N> void chunk(Effects& effects, U destination, U source) {
     const auto value = capture<N>(effects, source);
     publish(effects, destination, value);
 }
+
 void clear_vector(Effects& effects, U object) {
-    put(effects, object, 0); put(effects, object + 4u, 0); put(effects, object + 8u, 0);
+    put(effects, object, 0);
+    put(effects, object + 4u, 0);
+    put(effects, object + 8u, 0);
 }
+
 void release_vector(Effects& effects, U object) {
     const auto begin = word(effects, object);
-    if (begin == 0) return;
+    if (begin == 0)
+        return;
     const auto capacity = word(effects, object + 8u);
     const auto count = capacity - begin;
     effects.dispose_aligned_41da7bf3(begin, count, count >= 0x1000u ? 32u : 16u);
     clear_vector(effects, object);
 }
+
 void assign_vector(Effects& effects, U destination, U source) {
     release_vector(effects, destination);
     // Separate native DWORD loads/stores: earlier destination writes can alter
@@ -61,13 +80,17 @@ void assign_vector(Effects& effects, U destination, U source) {
     put(effects, destination + 8u, word(effects, source + 8u));
     clear_vector(effects, source);
 }
+
 void construct_vector(Effects& effects, U destination, U source) {
     const auto capacity = word(effects, source + 8u);
     put(effects, source + 8u, 0);
     const auto pair = capture<8>(effects, source);
-    put(effects, source + 4u, 0); put(effects, source, 0);
-    publish(effects, destination, pair); put(effects, destination + 8u, capacity);
+    put(effects, source + 4u, 0);
+    put(effects, source, 0);
+    publish(effects, destination, pair);
+    put(effects, destination + 8u, capacity);
 }
+
 void copy_first_result(Effects& effects, U destination, U source) {
     chunk<16>(effects, destination + 0xB0u, source + 0xB0u);
     chunk<16>(effects, destination + 0xA0u, source + 0xA0u);
@@ -78,6 +101,7 @@ void copy_first_result(Effects& effects, U destination, U source) {
     publish(effects, destination + 0x70u, first);
     put_byte(effects, destination + 0xC0u, 1);
 }
+
 void copy_replacement_result(Effects& effects, U destination, U source) {
     for (U offset = 0x70u; offset != 0x88u; offset += 4u)
         chunk<4>(effects, destination + offset, source + offset);
@@ -88,6 +112,7 @@ void copy_replacement_result(Effects& effects, U destination, U source) {
     chunk<16>(effects, destination + 0xA8u, source + 0xA8u);
     chunk<8>(effects, destination + 0xB8u, source + 0xB8u);
 }
+
 U allocate(Effects& effects, U count, U stride, U alignment_threshold) {
     auto size = count * stride;
     if (count >= alignment_threshold) {
@@ -99,6 +124,7 @@ U allocate(Effects& effects, U count, U stride, U alignment_threshold) {
     }
     return count == 0 ? 0u : effects.allocate_41da7b7c(size);
 }
+
 void dispose_vector_block(Effects& effects, U begin, U capacity) {
     auto size = capacity - begin;
     auto allocation = begin;
@@ -112,7 +138,9 @@ void dispose_vector_block(Effects& effects, U begin, U capacity) {
 }
 } // namespace
 
-UnsupportedCandidateStoragePath::UnsupportedCandidateStoragePath(const char* reason) : std::runtime_error(reason) {}
+UnsupportedCandidateStoragePath::UnsupportedCandidateStoragePath(const char* reason)
+    : std::runtime_error(reason) {
+}
 
 void destroy_candidate_nested_storage_ordinary(U object, Effects& effects) {
     for (const auto offset : std::array<U, 4>{0x24u, 0x18u, 0xCu, 0u})
@@ -120,7 +148,8 @@ void destroy_candidate_nested_storage_ordinary(U object, Effects& effects) {
 }
 
 U move_candidate_nested_storage_ordinary(U destination, U source, Effects& effects) {
-    if (destination == source) return destination;
+    if (destination == source)
+        return destination;
     for (const auto offset : std::array<U, 4>{0u, 0xCu, 0x18u, 0x24u})
         assign_vector(effects, destination + offset, source + offset);
     return destination;
@@ -143,16 +172,20 @@ U move_candidate_storage_ordinary(U destination, U source, Effects& effects) {
     const auto second = capture<16>(effects, source + 0x24u);
     publish(effects, destination + 0x24u, second);
     publish(effects, destination + 0x14u, first);
-    if (byte(effects, source + 0xC0u) == 0) put_byte(effects, destination + 0xC0u, 0);
-    else if (byte(effects, destination + 0xC0u) == 0) copy_first_result(effects, destination, source);
-    else copy_replacement_result(effects, destination, source);
+    if (byte(effects, source + 0xC0u) == 0)
+        put_byte(effects, destination + 0xC0u, 0);
+    else if (byte(effects, destination + 0xC0u) == 0)
+        copy_first_result(effects, destination, source);
+    else
+        copy_replacement_result(effects, destination, source);
     chunk<16>(effects, destination + 0xE8u, source + 0xE8u);
     const auto flags = capture<16>(effects, source + 0xC8u);
     const auto values = capture<16>(effects, source + 0xD8u);
     publish(effects, destination + 0xD8u, values);
     publish(effects, destination + 0xC8u, flags);
     for (const auto offset : std::array<U, 5>{0xF8u, 0x104u, 0x110u, 0x11Cu, 0x128u}) {
-        if (destination != source) assign_vector(effects, destination + offset, source + offset);
+        if (destination != source)
+            assign_vector(effects, destination + offset, source + offset);
     }
     put_byte(effects, destination + 0x138u, byte(effects, source + 0x138u));
     put(effects, destination + 0x134u, word(effects, source + 0x134u));
@@ -185,7 +218,8 @@ U reserve_candidate_storage_ordinary(U descriptor, U requested_pointer, Effects&
         auto output = allocated_begin;
         do {
             construct_candidate_storage_move_ordinary(output, cursor, effects);
-            output += 0x170u; cursor += 0x170u;
+            output += 0x170u;
+            cursor += 0x170u;
         } while (cursor != moved_end);
         disposed_begin = word(effects, descriptor);
     }

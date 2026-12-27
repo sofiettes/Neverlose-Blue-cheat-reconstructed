@@ -1,0 +1,6 @@
+# These directories contain pinned sources and historical fixtures.
+third_party/**
+recovered/**
+tools/static-analysis/**
+research-tools/source/**
+build/**

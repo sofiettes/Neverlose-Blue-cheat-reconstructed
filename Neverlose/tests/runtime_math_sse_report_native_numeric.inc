@@ -1,16 +1,18 @@
-const sse_lit::NumericSite &numeric_site(U pc) {
+const sse_lit::NumericSite& numeric_site(U pc) {
     const auto it = std::find_if(sse_lit::NumericSites.begin(), sse_lit::NumericSites.end(),
-                                 [&](const auto &x) { return x.pc == pc; });
+                                 [&](const auto& x) { return x.pc == pc; });
     if (it == sse_lit::NumericSites.end())
         throw std::runtime_error("unexpected own numeric origin");
     return *it;
 }
+
 struct Origins final : RuntimeMathSseReportNativeOrigins {
     mutable std::vector<U> requests;
     std::optional<U> missing;
+
     CandidateNativeFpInstructionOrigin origin_for_x87_instruction(U pc) const override {
         requests.push_back(pc);
-        const auto &n = numeric_site(pc);
+        const auto& n = numeric_site(pc);
         if (missing == pc)
             throw UnsupportedCandidateNativeAbiPath("declared reached origin failure");
         const U index = U(&n - sse_lit::NumericSites.data());
@@ -26,15 +28,18 @@ struct Origins final : RuntimeMathSseReportNativeOrigins {
         return o;
     }
 };
+
 struct Pool {
     NativeFmodX87Fixture memory;
     std::unique_ptr<NativePowX87Fixture> constant;
     U constructors{}, admissions{};
     std::size_t fld64{}, fstp64{}, fld1{};
+
     std::size_t own_arms() const {
         return std::size_t(memory.instructions) + (constant ? constant->instructions : 0u);
     }
-    NativePowX87Fixture &constant_backend() {
+
+    NativePowX87Fixture& constant_backend() {
         if (!constant) {
             auto selected = std::make_unique<NativePowX87Fixture>();
             check(selected->profile.admission_instructions == 40u &&
@@ -47,19 +52,23 @@ struct Pool {
         return *constant;
     }
 };
+
 Pool pool;
+
 struct Numeric final : CandidateNativeFpInstructionBackend {
-    Memory &memory;
+    Memory& memory;
     std::vector<I> requests;
     U expected_cw = 0x37Fu;
-    std::function<void(const I &, const CandidateNativeFpReadView &)> observe;
-    explicit Numeric(Memory &m) : memory(m) {}
-    E prepare_instruction(const I &i, const CandidateNativeFpReadView &before) override {
+    std::function<void(const I&, const CandidateNativeFpReadView&)> observe;
+
+    explicit Numeric(Memory& m) : memory(m) {}
+
+    E prepare_instruction(const I& i, const CandidateNativeFpReadView& before) override {
         requests.push_back(i);
         memory.site = i.origin.evidence_instruction;
         if (!constructed)
             normal_numeric_sites.insert(i.origin.evidence_instruction);
-        const auto &literal = numeric_site(i.origin.evidence_instruction);
+        const auto& literal = numeric_site(i.origin.evidence_instruction);
         const U index = U(&literal - sse_lit::NumericSites.data());
         const O expected = literal.op == sse_lit::Op::Fld1    ? O::Fld1
                            : literal.op == sse_lit::Op::Fld64 ? O::Fld64
@@ -91,7 +100,7 @@ struct Numeric final : CandidateNativeFpInstructionBackend {
             observe(i, before);
         E e{};
         if (i.opcode == O::Fld1) {
-            auto &backend = pool.constant_backend();
+            auto& backend = pool.constant_backend();
             const U old = backend.instructions;
             e = backend.prepare_instruction(i, before);
             check(backend.instructions == old + 1u && backend.last_host_restored,

@@ -11,41 +11,59 @@ namespace {
 using namespace fc;
 
 void check(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
 }
 
 const char* field_name(ObservedField field) {
     switch (field) {
-    case ObservedField::RecordWord0c: return "0c";
-    case ObservedField::RecordWord10: return "10";
-    case ObservedField::RecordCount: return "count";
-    case ObservedField::RecordStorage: return "storage";
-    case ObservedField::TableWord: return "table";
-    case ObservedField::TableFill: return "table-fill";
-    case ObservedField::ByteA: return "byte-a";
-    case ObservedField::ByteB: return "byte-b";
-    case ObservedField::WordA: return "word-a";
-    case ObservedField::WordB: return "word-b";
-    case ObservedField::ByteC: return "byte-c";
-    case ObservedField::PhaseByte: return "phase";
+        case ObservedField::RecordWord0c:
+            return "0c";
+        case ObservedField::RecordWord10:
+            return "10";
+        case ObservedField::RecordCount:
+            return "count";
+        case ObservedField::RecordStorage:
+            return "storage";
+        case ObservedField::TableWord:
+            return "table";
+        case ObservedField::TableFill:
+            return "table-fill";
+        case ObservedField::ByteA:
+            return "byte-a";
+        case ObservedField::ByteB:
+            return "byte-b";
+        case ObservedField::WordA:
+            return "word-a";
+        case ObservedField::WordB:
+            return "word-b";
+        case ObservedField::ByteC:
+            return "byte-c";
+        case ObservedField::PhaseByte:
+            return "phase";
     }
     throw std::runtime_error("unknown field");
 }
 
 struct Recorder final : RecordEffects {
     RecordBank& bank;
+
     explicit Recorder(RecordBank& value) : bank(value) {}
+
     std::vector<std::string> actions;
     std::vector<std::pair<std::uint32_t, std::uint32_t>> released_state;
+
     void observed_write(ObservedField field, std::size_t slot, std::uint64_t value) override {
-        actions.emplace_back(std::string("write:") + field_name(field) + ":" +
-                             std::to_string(slot) + ":" + std::to_string(value));
+        actions.emplace_back(std::string("write:") + field_name(field) + ":" + std::to_string(slot) +
+                             ":" + std::to_string(value));
     }
+
     void release_entry(ResourceToken token, std::uint32_t a, std::uint32_t b) override {
         check(a == 0xf0c0 && b == 0x20, "entry release literal arguments changed");
         released_state.emplace_back(bank.records[0].word_0c, bank.records[0].word_10);
         actions.emplace_back("entry:" + std::to_string(token));
     }
+
     void release_storage(ResourceToken token, std::uint32_t bytes) override {
         actions.emplace_back("storage:" + std::to_string(token) + ":" + std::to_string(bytes));
     }
@@ -55,10 +73,14 @@ struct Indices final : DeathIndexProvider {
     std::vector<std::uint32_t> values;
     std::size_t calls{};
     std::vector<std::string>* call_order{};
+
     explicit Indices(std::vector<std::uint32_t> given) : values(std::move(given)) {}
+
     std::uint32_t next_index() override {
-        if (calls == values.size()) throw std::runtime_error("unexpected index callback");
-        if (call_order) call_order->push_back("index");
+        if (calls == values.size())
+            throw std::runtime_error("unexpected index callback");
+        if (call_order)
+            call_order->push_back("index");
         return values[calls++];
     }
 };
@@ -67,18 +89,23 @@ struct Local final : LocalIdentityProvider {
     ResourceToken value;
     std::size_t calls{};
     std::vector<std::string>* call_order{};
+
     explicit Local(ResourceToken given) : value(given) {}
+
     ResourceToken reread_local_identity() override {
-        if (call_order) call_order->push_back("local");
+        if (call_order)
+            call_order->push_back("local");
         ++calls;
         return value;
     }
 };
 
 void check_trace(const Recorder& effects, std::vector<std::string> expected, const char* context) {
-    if (effects.actions == expected) return;
+    if (effects.actions == expected)
+        return;
     std::cerr << context << " trace mismatch\n";
-    for (const auto& action : effects.actions) std::cerr << "  " << action << '\n';
+    for (const auto& action : effects.actions)
+        std::cerr << "  " << action << '\n';
     throw std::runtime_error(context);
 }
 
@@ -92,9 +119,10 @@ void helper_release_order_and_null_entries() {
     record.entries = {11, 0, 22, 33};
     Recorder effects(bank);
     reset_record(bank, 0, effects);
-    check_trace(effects, {"write:0c:0:0", "write:10:0:0", "entry:33", "entry:22",
-                          "entry:11", "storage:100:16", "write:count:0:0",
-                          "write:storage:0:0"}, "helper release order");
+    check_trace(effects,
+                {"write:0c:0:0", "write:10:0:0", "entry:33", "entry:22", "entry:11", "storage:100:16",
+                 "write:count:0:0", "write:storage:0:0"},
+                "helper release order");
     check(effects.released_state.size() == 3, "wrong number of entry releases");
     for (const auto& [word_0c, word_10] : effects.released_state) {
         check(word_0c == 0 && word_10 == 0, "record words must clear before releases");
@@ -112,8 +140,7 @@ void helper_null_and_zero_word_cases() {
     record.count = 0;
     Recorder effects(bank);
     reset_record(bank, 0, effects);
-    check_trace(effects, {"storage:90:0", "write:count:0:0", "write:storage:0:0"},
-                "zero-word helper");
+    check_trace(effects, {"storage:90:0", "write:count:0:0", "write:storage:0:0"}, "zero-word helper");
     check(record.word_0c == 21, "zero word_10 should leave word_0c untouched");
 
     record.word_0c = 17;
@@ -122,8 +149,8 @@ void helper_null_and_zero_word_cases() {
     record.count = 8; // null storage pointer still reaches final count write
     effects.actions.clear();
     reset_record(bank, 0, effects);
-    check_trace(effects, {"write:0c:0:0", "write:10:0:0", "write:count:0:0",
-                          "write:storage:0:0"}, "null storage helper");
+    check_trace(effects, {"write:0c:0:0", "write:10:0:0", "write:count:0:0", "write:storage:0:0"},
+                "null storage helper");
 }
 
 void large_storage_and_partial_failure() {
@@ -138,8 +165,9 @@ void large_storage_and_partial_failure() {
     record.large_storage = LargeStorageMetadata{400, 31};
     Recorder effects(bank);
     reset_record(bank, 0, effects);
-    check_trace(effects, {"write:0c:0:0", "write:10:0:0", "entry:42",
-                          "storage:400:4131", "write:count:0:0", "write:storage:0:0"},
+    check_trace(effects,
+                {"write:0c:0:0", "write:10:0:0", "entry:42", "storage:400:4131", "write:count:0:0",
+                 "write:storage:0:0"},
                 "large storage helper");
 
     record.storage_token = 500;
@@ -173,22 +201,24 @@ void round_start_order_and_two_events() {
     bank.auxiliary = {1, 2, 3, 4, 5, 6};
     Recorder effects(bank);
     selected_round_start_cleanup(bank, effects);
-    check_trace(effects, {"write:0c:0:0", "write:10:0:0", "write:count:0:0",
-                          "write:storage:0:0", "write:0c:64:0", "write:10:64:0",
-                          "write:count:64:0", "write:storage:64:0", "write:table-fill:0:0",
-                          "write:byte-a:0:0", "write:byte-b:0:0", "write:word-a:0:0",
-                          "write:word-b:0:0", "write:byte-c:0:0", "write:phase:0:1"},
+    check_trace(effects,
+                {"write:0c:0:0", "write:10:0:0", "write:count:0:0", "write:storage:0:0",
+                 "write:0c:64:0", "write:10:64:0", "write:count:64:0", "write:storage:64:0",
+                 "write:table-fill:0:0", "write:byte-a:0:0", "write:byte-b:0:0", "write:word-a:0:0",
+                 "write:word-b:0:0", "write:byte-c:0:0", "write:phase:0:1"},
                 "round start order");
-    for (auto value : bank.table) check(value == 0, "round table not fully cleared");
+    for (auto value : bank.table)
+        check(value == 0, "round table not fully cleared");
     check(bank.auxiliary.phase_byte == 1, "round phase byte wrong");
 
     // A second round still emits the unconditional table/auxiliary writes,
     // but records with word_10 already zero do not enter the helper.
     effects.actions.clear();
     selected_round_start_cleanup(bank, effects);
-    check_trace(effects, {"write:table-fill:0:0", "write:byte-a:0:0", "write:byte-b:0:0",
-                          "write:word-a:0:0", "write:word-b:0:0", "write:byte-c:0:0",
-                          "write:phase:0:1"}, "second round");
+    check_trace(effects,
+                {"write:table-fill:0:0", "write:byte-a:0:0", "write:byte-b:0:0", "write:word-a:0:0",
+                 "write:word-b:0:0", "write:byte-c:0:0", "write:phase:0:1"},
+                "second round");
 }
 
 void death_routes_and_repeated_index() {
@@ -207,9 +237,10 @@ void death_routes_and_repeated_index() {
     check(local.calls == 1 && indices.calls == 2, "identity/index callback counts wrong");
     check(call_order == std::vector<std::string>({"local", "index", "index"}),
           "identity reload must precede the two distinct index calls");
-    check_trace(effects, {"write:table:7:0", "write:0c:9:0", "write:10:9:0",
-                          "write:count:9:0", "write:storage:9:0"},
-                "nonlocal death with differing indices");
+    check_trace(
+        effects,
+        {"write:table:7:0", "write:0c:9:0", "write:10:9:0", "write:count:9:0", "write:storage:9:0"},
+        "nonlocal death with differing indices");
     check(bank.table[7] == 0 && bank.table[9] == 7,
           "first callback must select table, second callback must select record");
 
@@ -224,10 +255,9 @@ void death_routes_and_repeated_index() {
     check(indices.calls == 2, "local death should not request an index");
     check(call_order == std::vector<std::string>({"local"}),
           "local death should only re-read identity");
-    check(effects.actions.front() == "write:0c:1:0" &&
-          effects.actions[4] == "write:0c:64:0" &&
-          effects.actions[8] == "write:phase:0:1" &&
-          effects.actions[9] == "write:table-fill:0:0", "local death order wrong");
+    check(effects.actions.front() == "write:0c:1:0" && effects.actions[4] == "write:0c:64:0" &&
+              effects.actions[8] == "write:phase:0:1" && effects.actions[9] == "write:table-fill:0:0",
+          "local death order wrong");
 
     effects.actions.clear();
     Local nonzero_local(100);
@@ -252,8 +282,9 @@ void death_unsupported_boundaries_preserve_partial_effects() {
     Local local(100);
     Indices bad_first({65});
     bool caught = false;
-    try { (void)selected_death_cleanup(bank, 200, local, bad_first, effects); }
-    catch (const UnsupportedOriginalPath& error) {
+    try {
+        (void)selected_death_cleanup(bank, 200, local, bad_first, effects);
+    } catch (const UnsupportedOriginalPath& error) {
         caught = error.boundary() == UnsupportedBoundary::FirstDeathIndex;
     }
     check(caught && bad_first.calls == 1 && effects.actions.empty() && bank.table[7] == 8,
@@ -261,8 +292,9 @@ void death_unsupported_boundaries_preserve_partial_effects() {
 
     Indices bad_second({7, 65});
     caught = false;
-    try { (void)selected_death_cleanup(bank, 200, local, bad_second, effects); }
-    catch (const UnsupportedOriginalPath& error) {
+    try {
+        (void)selected_death_cleanup(bank, 200, local, bad_second, effects);
+    } catch (const UnsupportedOriginalPath& error) {
         caught = error.boundary() == UnsupportedBoundary::SecondDeathIndex;
     }
     check(caught && bad_second.calls == 2, "second bad index was not observed");
@@ -280,8 +312,11 @@ void malformed_authored_storage_is_rejected_before_writes() {
     record.entries = {20};
     Recorder effects(bank);
     bool caught = false;
-    try { reset_record(bank, 0, effects); }
-    catch (const std::invalid_argument&) { caught = true; }
+    try {
+        reset_record(bank, 0, effects);
+    } catch (const std::invalid_argument&) {
+        caught = true;
+    }
     check(caught && effects.actions.empty() && record.word_10 == 1,
           "authored backing-storage precondition should fail before writes");
 }

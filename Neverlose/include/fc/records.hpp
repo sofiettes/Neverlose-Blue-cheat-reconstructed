@@ -20,10 +20,10 @@ struct LargeStorageMetadata {
 
 // Only fields observed in 0x412e9e30. This is not the native 0x10940 layout.
 struct RecordSlice {
-    ResourceToken storage_token{};       // native +4
-    std::uint32_t count{};               // native +8
-    std::uint32_t word_0c{};             // native +0x0c
-    std::uint32_t word_10{};             // native +0x10
+    ResourceToken storage_token{};      // native +4
+    std::uint32_t count{};              // native +8
+    std::uint32_t word_0c{};            // native +0x0c
+    std::uint32_t word_10{};            // native +0x10
     std::vector<ResourceToken> entries; // supplied contents of storage_token
     std::optional<LargeStorageMetadata> large_storage;
 };
@@ -47,8 +47,18 @@ struct RecordBank {
 };
 
 enum class ObservedField {
-    RecordWord0c, RecordWord10, RecordCount, RecordStorage,
-    TableWord, TableFill, ByteA, ByteB, WordA, WordB, ByteC, PhaseByte
+    RecordWord0c,
+    RecordWord10,
+    RecordCount,
+    RecordStorage,
+    TableWord,
+    TableFill,
+    ByteA,
+    ByteB,
+    WordA,
+    WordB,
+    ByteC,
+    PhaseByte
 };
 
 class RecordEffects {
@@ -76,10 +86,13 @@ public:
 };
 
 enum class UnsupportedBoundary { FirstDeathIndex, SecondDeathIndex, LargeStorageMetadata };
+
 class UnsupportedOriginalPath : public std::runtime_error {
 public:
     explicit UnsupportedOriginalPath(UnsupportedBoundary boundary);
+
     UnsupportedBoundary boundary() const noexcept { return boundary_; }
+
 private:
     UnsupportedBoundary boundary_;
 };
@@ -91,7 +104,6 @@ enum class DeathCleanupResult { NoSelectedEffect, NonlocalSelectedEffect, LocalF
 void reset_record(RecordBank&, std::size_t slot, RecordEffects&);
 void selected_round_start_cleanup(RecordBank&, RecordEffects&);
 DeathCleanupResult selected_death_cleanup(RecordBank&, ResourceToken victim_identity,
-                                         LocalIdentityProvider&, DeathIndexProvider&,
-                                         RecordEffects&);
+                                          LocalIdentityProvider&, DeathIndexProvider&, RecordEffects&);
 
 } // namespace fc

@@ -32,7 +32,9 @@ public:
     bool abort() noexcept override;
 
     std::size_t slot_count() const noexcept { return slots_.size(); }
+
     bool transaction_open() const noexcept { return transaction_open_; }
+
     // Historic diagnostic address of a backend-owned PVOID object. It may
     // become stale after release_slot; never dereference or use as a handle.
     std::uintptr_t last_detours_pointer_address() const noexcept { return last_pointer_address_; }
@@ -41,12 +43,18 @@ private:
     struct NativeSlot {
         explicit NativeSlot(HookEndpoint target) noexcept
             : generic(target), pointer(reinterpret_cast<void*>(target)) {}
+
         HookSlot generic;
-        void* pointer; // Actual stable PVOID object passed as PVOID*.
+        void* pointer;                   // Actual stable PVOID object passed as PVOID*.
         PDETOUR_TRAMPOLINE trampoline{}; // Actual stable optional output object.
         bool attached{};
     };
-    struct Pending { NativeSlot* slot{}; bool attaching{}; };
+
+    struct Pending {
+        NativeSlot* slot{};
+        bool attaching{};
+    };
+
     NativeSlot* find(HookSlot&) noexcept;
     HookBegin clean_failed_begin() noexcept;
     void clear_transaction() noexcept;

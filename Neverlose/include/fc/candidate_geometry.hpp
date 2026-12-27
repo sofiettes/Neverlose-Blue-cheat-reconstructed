@@ -43,8 +43,8 @@ public:
 // change the FP environment. Ordinary geometry inputs/intermediates and injected
 // transcendental results must be finite; their full exceptional CRT domain is
 // not reconstructed. The metric's observed nonfinite-difference check is kept.
-CandidateGeometryVector3 candidate_direction_angles(
-    const CandidateGeometryVector3& direction, CandidateGeometryMath& math) noexcept;
+CandidateGeometryVector3 candidate_direction_angles(const CandidateGeometryVector3& direction,
+                                                    CandidateGeometryMath& math) noexcept;
 
 float candidate_angle_metric(const CandidateGeometryVector3& first,
                              const CandidateGeometryVector3& second,
@@ -56,9 +56,10 @@ float candidate_angle_metric(const CandidateGeometryVector3& first,
 // History helper 0x41400BF0 and flags+14..+1E are deliberately unreconstructed
 // dependencies; this function preserves those bytes. No scoring, worker pool,
 // target eligibility, native pointer access, or complete populator is supplied.
-void populate_candidate_geometry_prefix(
-    CandidateGeometryRecord& record, const CandidateGeometryEntry& entry,
-    const CandidateGeometryVector3& reference, const CandidateGeometryVector3& view,
-    CandidateGeometryMath& math) noexcept;
+void populate_candidate_geometry_prefix(CandidateGeometryRecord& record,
+                                        const CandidateGeometryEntry& entry,
+                                        const CandidateGeometryVector3& reference,
+                                        const CandidateGeometryVector3& view,
+                                        CandidateGeometryMath& math) noexcept;
 
 } // namespace fc

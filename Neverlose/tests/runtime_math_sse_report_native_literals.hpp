@@ -4,23 +4,27 @@
 #include <span>
 #include <string_view>
 #include <utility>
+
 // Frozen literal data only. Candidate implementation is not an input.
 // Plan SHA256: 1f1fe12c8575e40655135ad3624e78b22ed6299f0da7d8f02eed24dfd7df30f4
 namespace sse_lit {
 using U = std::uint32_t;
 using W = std::uint64_t;
+
 struct Arithmetic {
     U eax, ecx, known, value, undefined;
     bool ecx_available;
 };
 enum class Op { Fld64, Fstp64, Fld1 };
 enum class Domain { None, DS, SS };
+
 struct NumericSite {
     U pc;
     Op op;
     Domain domain;
     std::uint16_t fop;
 };
+
 inline constexpr std::array<NumericSite, 23> NumericSites{{
     {0x420455A4u, Op::Fld64, Domain::DS, 0x500u},  {0x420455A9u, Op::Fstp64, Domain::SS, 0x55Du},
     {0x420455ACu, Op::Fld64, Domain::DS, 0x500u},  {0x420455B1u, Op::Fstp64, Domain::SS, 0x55Du},
@@ -434,6 +438,7 @@ inline constexpr std::array<U, 33> Trace_DECODER_DEFAULT_SPARSE{{
     0x4204551Bu, 0x4204551Du, 0x4204551Fu, 0x42045522u, 0x42045524u, 0x42045527u, 0x42045529u,
     0x4204552Cu, 0x420456C7u, 0x420456C8u, 0x420456C9u, 0x420456CAu,
 }};
+
 struct Normal {
     std::string_view id;
     U selector, type, name, numeric_count, pointer_mask, errno_value;
@@ -442,6 +447,7 @@ struct Normal {
     Arithmetic arithmetic;
     std::span<const U> trace;
 };
+
 inline constexpr std::array<Normal, 41> NormalProfiles{{
     {"SUP_2",
      0x00000002u,
@@ -977,10 +983,12 @@ inline constexpr std::array<Normal, 41> NormalProfiles{{
      {0xFFFFFFF7u, 0x00000002u, 0x000008D5u, 0x00000080u, 0x00000000u, true},
      Trace_DECODER_DEFAULT_SPARSE},
 }};
+
 struct Constructed {
     std::string_view id, base;
     U numeric_count;
 };
+
 inline constexpr std::array<Constructed, 4> ConstructedProfiles{{
     {"CURRENT_CALLBACK_RETVAL_AND_ESI", "SUP_3", 8u},
     {"CURRENT_CONTEXT_FINAL_EBX_ESI_CW", "KNOWN_H33_CONTEXT", 8u},
@@ -988,11 +996,13 @@ inline constexpr std::array<Constructed, 4> ConstructedProfiles{{
     {"CAPTURED_DECODER_TARGET_AND_ESP", "DECODER_DEFAULT_SPARSE", 0u},
 }};
 enum class FailureKind { FpPrefix, ErrnoPrefix, LowerThrow, SparseGuard, CallPrefix };
+
 struct Failure {
     std::string_view id, base;
     FailureKind kind;
     U site, prefix;
 };
+
 inline constexpr std::array<Failure, 128> FailureProfiles{{
     {"FP_PREFIX_420455A9_0", "SUP_25", FailureKind::FpPrefix, 0x420455A9u, 0u},
     {"FP_PREFIX_420455A9_1", "SUP_25", FailureKind::FpPrefix, 0x420455A9u, 1u},

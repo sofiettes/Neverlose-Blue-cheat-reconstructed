@@ -1,4 +1,4 @@
-void HandlerCalls::call_42041d6c(U target, const Context &actual) {
+void HandlerCalls::call_42041d6c(U target, const Context& actual) {
     ++c.checker_calls;
     c.entry(actual, 0x42041D6Cu, 6u, c.s - 0x48u, target, 0x73000000u);
     check(c.active_handler && !c.short_route,
@@ -36,7 +36,8 @@ void HandlerCalls::call_42041d6c(U target, const Context &actual) {
         packet.identity.invocation ^= 0x1111u;
     c.publish(std::move(packet));
 }
-void HandlerCalls::call_42041d72(U target, const Context &actual) {
+
+void HandlerCalls::call_42041d72(U target, const Context& actual) {
     ++c.callback_calls;
     c.entry(actual, 0x42041D72u, 2u, c.s - 0x48u, target, c.selected_target);
     check(c.word(actual, c.s - 0x48u) == c.p, "callback receives current phase record formal");
@@ -91,7 +92,8 @@ void HandlerCalls::call_42041d72(U target, const Context &actual) {
         packet.stack.erase(c.s - 4u);
     c.publish(std::move(packet));
 }
-void context_lower(Case &c, U target, const Context &actual, bool direct) {
+
+void context_lower(Case& c, U target, const Context& actual, bool direct) {
     ++c.context_calls;
     const U site = actual.native.call.instruction;
     c.lower_sites.push_back(site);
@@ -142,9 +144,11 @@ void context_lower(Case &c, U target, const Context &actual, bool direct) {
     c.context_result_packet(packet);
     c.publish(std::move(packet));
 }
-void ContextCalls::unresolved_direct_call(U target, const Context &actual) {
+
+void ContextCalls::unresolved_direct_call(U target, const Context& actual) {
     context_lower(c, target, actual, true);
 }
-void ContextCalls::unresolved_indirect_call(U target, const Context &actual) {
+
+void ContextCalls::unresolved_indirect_call(U target, const Context& actual) {
     context_lower(c, target, actual, false);
 }

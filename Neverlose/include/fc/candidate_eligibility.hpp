@@ -34,11 +34,10 @@ public:
     virtual std::uint32_t virtual28_raw(std::uint32_t receiver, std::uint32_t vtable) = 0;
     virtual std::uint32_t virtual2c_raw(std::uint32_t receiver, std::uint32_t vtable) = 0;
     virtual std::uint32_t virtual34_raw(std::uint32_t receiver, std::uint32_t vtable) = 0;
-    virtual void format_41bc0660(std::span<std::uint8_t> first,
-        std::span<std::uint8_t> second, std::span<std::uint8_t> third,
-        std::span<std::uint8_t> fourth) = 0;
+    virtual void format_41bc0660(std::span<std::uint8_t> first, std::span<std::uint8_t> second,
+                                 std::span<std::uint8_t> third, std::span<std::uint8_t> fourth) = 0;
     virtual void copy_4200c9a0(std::uint32_t destination, std::uint32_t source,
-        std::uint32_t byte_count) = 0;
+                               std::uint32_t byte_count) = 0;
 };
 
 // Complete91-row initialized ordinary414AB0B0, cdecl(entity), plainRET.
@@ -47,7 +46,7 @@ public:
 // AL is Boolean. Early failure clears EAX; the final comparison retains the
 // actual type-object pointer's high24 bits. Builder consumes AL only.
 std::uint32_t candidate_eligibility_return_bits_ordinary(std::uint32_t entity,
-    CandidateEligibilityEffects& effects);
+                                                         CandidateEligibilityEffects& effects);
 
 // Complete497-row initialized ordinary41B70A30, ECX=entity/stack(other),RET4.
 // Owns every mode/property/resource-array/convar decision and both exact local
@@ -56,8 +55,8 @@ std::uint32_t candidate_eligibility_return_bits_ordinary(std::uint32_t entity,
 // This is explicitly the AL-only projection consumed by eligibility. Native
 // rawEAX on positive/SETE paths retains incoming EBX high24. No irrelevant
 // incoming-register seed or fabricated zero highbits are supplied here.
-std::uint8_t candidate_relation_al_ordinary(std::uint32_t entity,
-    std::uint32_t other, CandidateEligibilityEffects& effects);
+std::uint8_t candidate_relation_al_ordinary(std::uint32_t entity, std::uint32_t other,
+                                            CandidateEligibilityEffects& effects);
 
 // Explicit October22 successful-wrapper routes for the same eligibility and
 // relation policy. The relation consumes the actual game_type runtime operand
@@ -67,16 +66,17 @@ std::uint8_t candidate_relation_al_ordinary(std::uint32_t entity,
 // binding fails explicitly, with no captured raw receiver fallback. Actual
 // virtual calls retain their mutation/throw contracts and earlier effects.
 // These entries share the raw algorithms; no image discovery/patching occurs.
-std::uint8_t candidate_relation_al_baseline_ordinary(std::uint32_t entity,
-    std::uint32_t other, CandidateEligibilityEffects& effects,
-    WrapperInstructionOperands& operands);
+std::uint8_t candidate_relation_al_baseline_ordinary(std::uint32_t entity, std::uint32_t other,
+                                                     CandidateEligibilityEffects& effects,
+                                                     WrapperInstructionOperands& operands);
 std::uint32_t candidate_eligibility_return_bits_baseline_ordinary(std::uint32_t entity,
-    CandidateEligibilityEffects& effects, WrapperInstructionOperands& operands);
+                                                                  CandidateEligibilityEffects& effects,
+                                                                  WrapperInstructionOperands& operands);
 
 // Complete31-row initialized ordinary41B70940; raw token=(entity|1)+offset.
 // Offset0 is not replaced with an invented fallback or null return.
 std::uint32_t candidate_type_object_ordinary(std::uint32_t entity,
-    CandidateEligibilityEffects& effects);
+                                             CandidateEligibilityEffects& effects);
 
 // Complete252-row initialized ordinary413F8AB0, ECX=record/stack(entity),RET4.
 // Exact interleaved reads/writes populate0x50 bytes, then actual copy receives
@@ -84,7 +84,7 @@ std::uint32_t candidate_type_object_ordinary(std::uint32_t entity,
 // Native EAX is the restored SEH-chain value ignored by its builder caller;
 // the logical API isvoid. All prior writes remain if an input/callee throws.
 void update_candidate_history_ordinary(std::uint32_t record, std::uint32_t entity,
-    CandidateEligibilityEffects& effects);
+                                       CandidateEligibilityEffects& effects);
 
 // Ordinary paths require initialized TLS caches, valid bounded storage and
 // actual virtual/convar/copy/format inputs. Relation requires PEBsum0x20

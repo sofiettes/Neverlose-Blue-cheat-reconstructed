@@ -45,6 +45,7 @@ public:
 // Used null vector pointers throw an explicit unsupported-path exception; native
 // access-violation behavior is not substituted for a successful gate result.
 bool apply_point_scalar_target_gate(PointScalarContext& context,
-    const PointScalarTargetGateInputs& inputs, PointScalarTargetGateEffects& effects);
+                                    const PointScalarTargetGateInputs& inputs,
+                                    PointScalarTargetGateEffects& effects);
 
 } // namespace fc

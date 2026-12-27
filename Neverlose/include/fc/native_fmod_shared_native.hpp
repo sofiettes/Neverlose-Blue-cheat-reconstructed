@@ -9,19 +9,19 @@ public:
     // Pure execution metadata for a computational x87 site. Source replaces
     // evidence_instruction and the actual current memory token only. Missing
     // mappings remain unbound environment outputs; evidence is never a PC.
-    virtual CandidateNativeFpInstructionOrigin origin_for_x87_instruction(
-        std::uint32_t evidence_instruction) const = 0;
+    virtual CandidateNativeFpInstructionOrigin
+    origin_for_x87_instruction(std::uint32_t evidence_instruction) const = 0;
 };
 
 class NativeFmodSharedNativeEffects {
 public:
     virtual ~NativeFmodSharedNativeEffects() = default;
     virtual void guard_check_from_target(const CandidateNativePrimitiveEntry&,
-        const CandidateNativeFpReadView& immutable_entry_fp,
-        std::uint32_t captured_checker_target,
-        std::uint32_t captured_checked_target) = 0;
+                                         const CandidateNativeFpReadView& immutable_entry_fp,
+                                         std::uint32_t captured_checker_target,
+                                         std::uint32_t captured_checked_target) = 0;
     virtual void report_42051423(const CandidateNativePrimitiveEntry&,
-        const CandidateNativeFpReadView& immutable_entry_fp) = 0;
+                                 const CandidateNativeFpReadView& immutable_entry_fp) = 0;
 };
 
 struct NativeFmodSharedNativeComponents {
@@ -38,8 +38,8 @@ struct NativeFmodSharedNativeComponents {
 // stop after their reached prefix. No complete host fmod result is supplied.
 // Conditions cover the shared six arithmetic bits. CLD owns the following
 // forward string copies; an independent full-EFLAGS DF output is not exposed.
-void evaluate_native_fmod_42031040_with_abi_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    NativeFmodSharedNativeComponents&);
+void evaluate_native_fmod_42031040_with_abi_ordinary(const CandidateNativeCallBoundary&,
+                                                     CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                     CandidateNativeConditionState&,
+                                                     NativeFmodSharedNativeComponents&);
 }

@@ -20,15 +20,24 @@ struct NativePowerSharedNativeComponents;
 class TargetFeedbackReaderNativeEffects {
 public:
     virtual ~TargetFeedbackReaderNativeEffects() = default;
-    virtual void selection_41348a60(const CandidateNativePrimitiveEntry&,const CandidateNativeFpReadView&) = 0;
-    virtual void predicate_413353e0(const CandidateNativePrimitiveEntry&,const CandidateNativeFpReadView&) = 0;
-    virtual void update_413fd8f0(const CandidateNativePrimitiveEntry&,const CandidateNativeFpReadView&) = 0;
-    virtual void grow_insert_412f0f50(const CandidateNativePrimitiveEntry&,const CandidateNativeFpReadView&) = 0;
-    virtual void append_41335240(const CandidateNativePrimitiveEntry&,const CandidateNativeFpReadView&) = 0;
-    virtual void destroy_412a25c0(const CandidateNativePrimitiveEntry&,const CandidateNativeFpReadView&) = 0;
-    virtual void runtime_fmod_42031040(const CandidateNativePrimitiveEntry&,const CandidateNativeFpReadView&) = 0;
-    virtual void runtime_atan2_4202f7d0(const CandidateNativePrimitiveEntry&,const CandidateNativeFpReadView&) = 0;
+    virtual void selection_41348a60(const CandidateNativePrimitiveEntry&,
+                                    const CandidateNativeFpReadView&) = 0;
+    virtual void predicate_413353e0(const CandidateNativePrimitiveEntry&,
+                                    const CandidateNativeFpReadView&) = 0;
+    virtual void update_413fd8f0(const CandidateNativePrimitiveEntry&,
+                                 const CandidateNativeFpReadView&) = 0;
+    virtual void grow_insert_412f0f50(const CandidateNativePrimitiveEntry&,
+                                      const CandidateNativeFpReadView&) = 0;
+    virtual void append_41335240(const CandidateNativePrimitiveEntry&,
+                                 const CandidateNativeFpReadView&) = 0;
+    virtual void destroy_412a25c0(const CandidateNativePrimitiveEntry&,
+                                  const CandidateNativeFpReadView&) = 0;
+    virtual void runtime_fmod_42031040(const CandidateNativePrimitiveEntry&,
+                                       const CandidateNativeFpReadView&) = 0;
+    virtual void runtime_atan2_4202f7d0(const CandidateNativePrimitiveEntry&,
+                                        const CandidateNativeFpReadView&) = 0;
 };
+
 struct TargetFeedbackReaderNativeComponents {
     CandidateEntryCollectionEffects& common;
     CandidateEntryStateNativeData& data;
@@ -50,14 +59,15 @@ struct TargetFeedbackReaderNativeComponents {
 // fallback or virtual result record is supplied. Runtime/engine/vector helper
 // algorithms above remain explicit dependencies, separate from reader policy.
 void read_target_feedback_reader_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
-    CandidateNativeFpState&,CandidateNativeConditionState&,
-    TargetFeedbackReaderNativeComponents&,TargetFeedbackReaderNativeOrigins origins = {});
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, TargetFeedbackReaderNativeComponents&,
+    TargetFeedbackReaderNativeOrigins origins = {});
 
 struct TargetFeedbackReaderBaselineNativeComponents {
     TargetFeedbackReaderNativeComponents& common;
     TargetFeedbackCompactNativeComponents& compact;
 };
+
 struct TargetFeedbackReaderPolicyNativeComponents {
     TargetFeedbackReaderBaselineNativeComponents& source;
     TargetFeedbackSelectionNativeComponents& selection;
@@ -65,6 +75,7 @@ struct TargetFeedbackReaderPolicyNativeComponents {
     TargetFeedbackSelectionNativeOrigins selection_origins{};
     TargetFeedbackUpdateNativeOrigins update_origins{};
 };
+
 struct TargetFeedbackReaderConnectedNativeComponents {
     TargetFeedbackReaderBaselineNativeComponents& source;
     TargetFeedbackSelectionNativeComponents& selection;
@@ -72,40 +83,40 @@ struct TargetFeedbackReaderConnectedNativeComponents {
     TargetFeedbackSelectionNativeOrigins selection_origins{};
     TargetFeedbackUpdateNativeOrigins update_origins{};
 };
+
 // Required nested update route retains History's index/lookup/matrix graph and
 // Scalar's two recovered trace children through the actual reader CALL.
 void read_target_feedback_reader_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
-    CandidateNativeFpState&,CandidateNativeConditionState&,
-    TargetFeedbackReaderConnectedNativeComponents&,TargetFeedbackReaderNativeOrigins origins = {});
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, TargetFeedbackReaderConnectedNativeComponents&,
+    TargetFeedbackReaderNativeOrigins origins = {});
 // Required numerical source route: all nine direct fmod CALLs and reached
 // collection, compact, selection and update children share the same recovered
 // math component. Existing explicit-boundary overloads remain separate.
 void read_target_feedback_reader_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
-    CandidateNativeFpState&,CandidateNativeConditionState&,
-    TargetFeedbackReaderConnectedNativeComponents&,NativeFmodSharedNativeComponents&,
-    TargetFeedbackReaderNativeOrigins origins = {});
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, TargetFeedbackReaderConnectedNativeComponents&,
+    NativeFmodSharedNativeComponents&, TargetFeedbackReaderNativeOrigins origins = {});
 // Required power source follows the actual Update child, alongside the
 // existing required remainder routes and independently supplied parent origins.
 void read_target_feedback_reader_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
-    CandidateNativeFpState&,CandidateNativeConditionState&,
-    TargetFeedbackReaderConnectedNativeComponents&,NativeFmodSharedNativeComponents&,
-    NativePowerSharedNativeComponents&,TargetFeedbackReaderNativeOrigins origins = {});
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, TargetFeedbackReaderConnectedNativeComponents&,
+    NativeFmodSharedNativeComponents&, NativePowerSharedNativeComponents&,
+    TargetFeedbackReaderNativeOrigins origins = {});
 // Required policy route: actual selection and update CALLs enter recovered
 // source with the same CPU/FP/conditions, alongside every baseline child.
 void read_target_feedback_reader_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
-    CandidateNativeFpState&,CandidateNativeConditionState&,
-    TargetFeedbackReaderPolicyNativeComponents&,TargetFeedbackReaderNativeOrigins origins = {});
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, TargetFeedbackReaderPolicyNativeComponents&,
+    TargetFeedbackReaderNativeOrigins origins = {});
 // Required source route: both compact and collection CALLs enter their actual
 // recovered bodies directly, as do growth, append/destruction and the
 // seven-row time predicate.
 // Allocation effects come from compact.allocation;
 // common.compact_effects remains solely the older explicit-boundary contract.
 void read_target_feedback_reader_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
-    CandidateNativeFpState&,CandidateNativeConditionState&,
-    TargetFeedbackReaderBaselineNativeComponents&,TargetFeedbackReaderNativeOrigins origins = {});
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, TargetFeedbackReaderBaselineNativeComponents&,
+    TargetFeedbackReaderNativeOrigins origins = {});
 }

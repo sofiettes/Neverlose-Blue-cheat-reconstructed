@@ -19,13 +19,19 @@ struct EngineProfile {
     std::uint32_t source_revision{};
     bool mock{};
 };
-struct Event { std::string name; std::uint64_t tick{}; };
+
+struct Event {
+    std::string name;
+    std::uint64_t tick{};
+};
+
 class EngineAdapter {
 public:
     virtual ~EngineAdapter() = default;
     virtual EngineProfile profile() const = 0;
     virtual void reset() noexcept = 0;
 };
+
 class ScriptHost {
 public:
     virtual ~ScriptHost() = default;
@@ -33,16 +39,20 @@ public:
     virtual void event(const Event&) = 0;
     virtual void shutdown() noexcept = 0;
 };
+
 struct MenuSwitch {
     std::string_view tab, section, group, label, key;
 };
+
 class Renderer {
 public:
     virtual ~Renderer() = default;
     virtual void setting(std::string_view key, std::string_view value) = 0;
+
     // The host draws its standard switch and returns the resulting value.
     // Text-only renderers can leave the setting untouched.
     virtual bool menu_switch(const MenuSwitch&, bool checked) { return checked; }
+
     virtual void reset_device() = 0;
     virtual void shutdown() noexcept = 0;
 };
@@ -94,11 +104,17 @@ public:
     std::uint32_t research_table_word(std::uint32_t slot) const;
     void research_round_cleanup();
     DeathCleanupResult research_death_cleanup(ResourceToken victim, ResourceToken reloaded_local,
-                                               std::uint32_t first_index, std::uint32_t second_index);
+                                              std::uint32_t first_index, std::uint32_t second_index);
     std::string research_record_trace() const;
+
 private:
     struct State;
-    struct Subscription { Token token; Callback callback; };
+
+    struct Subscription {
+        Token token;
+        Callback callback;
+    };
+
     void require_active() const;
     EngineAdapter& engine_;
     ScriptHost& scripts_;

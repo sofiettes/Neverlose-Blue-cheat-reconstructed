@@ -70,7 +70,7 @@ struct AntiAimTargetEligibility {
 // 41B70A30 and 41B6FF10 with stable dormancy and resolved resource entries.
 // Refresh reads the life result on the active path only.
 void resolve_anti_aim_eligibility(AntiAimTargetActor& actor, const AntiAimTargetFrame& frame,
-    const AntiAimTargetEligibility& inputs);
+                                  const AntiAimTargetEligibility& inputs);
 
 struct AntiAimTargetRow {
     std::size_t slot{}; // Zero-based span position, never a borrowed actor.
@@ -99,7 +99,7 @@ struct AntiAimTargetHitbox {
 
 struct AntiAimTargetGeometry {
     std::int32_t count{};
-    float saved_view_z{}; // 0x424F4B80.
+    float saved_view_z{};                          // 0x424F4B80.
     std::array<AntiAimTargetHitbox, 5> hitboxes{}; // IDs 0, 6, 3, 11, 12.
 };
 
@@ -122,21 +122,20 @@ struct AntiAimTargetScalar {
 class AntiAimTargetEffects {
 public:
     virtual ~AntiAimTargetEffects() = default;
-    virtual std::optional<AntiAimTargetPrediction> predict(
-        std::uint32_t actor, std::int32_t ticks) = 0;
-    virtual float hull_fraction(std::uint32_t actor, AntiAimPosition from,
-        AntiAimPosition to, float extent) = 0;
-    virtual AntiAimTargetVisibility visibility(std::uint32_t actor,
-        AntiAimPosition from, AntiAimPosition delta) = 0;
+    virtual std::optional<AntiAimTargetPrediction> predict(std::uint32_t actor, std::int32_t ticks) = 0;
+    virtual float hull_fraction(std::uint32_t actor, AntiAimPosition from, AntiAimPosition to,
+                                float extent) = 0;
+    virtual AntiAimTargetVisibility visibility(std::uint32_t actor, AntiAimPosition from,
+                                               AntiAimPosition delta) = 0;
     // Starts a new per-row scalar context (shared by its successive samples).
     virtual std::optional<AntiAimTargetData> parameters(std::uint32_t actor) = 0;
-    virtual std::optional<AntiAimTargetGeometry> geometry(
-        std::uint32_t actor, AntiAimPosition from, AntiAimPosition first) = 0;
+    virtual std::optional<AntiAimTargetGeometry> geometry(std::uint32_t actor, AntiAimPosition from,
+                                                          AntiAimPosition first) = 0;
     // The two native calls reset result +0 to 1 and +4..+0F to zero.
     // Return the resulting +4..+0F vector, including a zero miss if untouched.
     virtual AntiAimPosition intersect(const AntiAimTargetCapsule& query) = 0;
     virtual AntiAimTargetScalar scalar(std::uint32_t actor, const AntiAimTargetRay& ray,
-        const AntiAimTargetData& data) = 0;
+                                       const AntiAimTargetData& data) = 0;
     virtual float adjust(float value, float f8, float f4, std::uint32_t kind) = 0;
     virtual AntiAimTargetEntity lookup(std::int32_t index) = 0;
 };
@@ -164,12 +163,13 @@ struct AntiAimTargets {
 
     void reset() noexcept;
     void refresh(const AntiAimTargetFrame& frame, std::span<const AntiAimTargetActor> actors,
-        AntiAimTargetEffects& effects);
+                 AntiAimTargetEffects& effects);
     // 0x412A9050 on the current rows, without publication. Supply the same
     // actor identities as refresh. The secondary caller requires prediction.
     std::optional<AntiAimTargetRow> qualify(const AntiAimTargetFrame& frame,
-        std::span<const AntiAimTargetActor> actors, AntiAimTargetEffects& effects,
-        bool require_prediction) const;
+                                            std::span<const AntiAimTargetActor> actors,
+                                            AntiAimTargetEffects& effects,
+                                            bool require_prediction) const;
     AntiAimResolvedTarget read(std::int32_t max_index, AntiAimTargetEffects& effects) const;
 };
 
@@ -180,8 +180,8 @@ struct AntiAimTargetMovement {
 };
 
 // 0x419D41D0 after binding/argument dispatch. Empty means the failure pair.
-std::optional<float> anti_aim_script_target(bool probe,
-    const AntiAimTargetMovement& movement, AntiAimSideEffects& effects);
+std::optional<float> anti_aim_script_target(bool probe, const AntiAimTargetMovement& movement,
+                                            AntiAimSideEffects& effects);
 
 struct AntiAimRecentPoint {
     std::uint32_t command{}, saved_command{};
@@ -192,6 +192,6 @@ struct AntiAimRecentPoint {
 
 // 0x413A3081. The caller has already packed the other 23 pose parameters.
 void anti_aim_recent_pose(std::span<float, 24> poses, const AntiAimRecentPoint& input,
-    AntiAimSideEffects& effects);
+                          AntiAimSideEffects& effects);
 
 } // namespace fc

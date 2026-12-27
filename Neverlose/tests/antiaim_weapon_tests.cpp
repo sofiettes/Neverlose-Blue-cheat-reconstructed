@@ -13,7 +13,8 @@ int checks{};
 
 void check(bool value, const char* message) {
     ++checks;
-    if (!value) throw std::runtime_error(message);
+    if (!value)
+        throw std::runtime_error(message);
 }
 
 void throw_window() {
@@ -92,7 +93,8 @@ void snapshot() {
                 check(weapon.helper_block == (flag != 0), "fixed byte blocker");
                 check(weapon.item_31 == (code == 31) && weapon.item_64 == (code == 64),
                       "full item word and decimal item names");
-                check(weapon.category_zero == (category == 0) && weapon.category_nine == (category == 9),
+                check(weapon.category_zero == (category == 0) &&
+                          weapon.category_nine == (category == 9),
                       "descriptor category");
                 check(weapon.secondary_accepted == (category == 0 && code != 31),
                       "secondary predicate excludes separate item 64 exception");
@@ -101,7 +103,8 @@ void snapshot() {
         }
     }
     check(weapon.history.data() == history.data() && weapon.history.size() == history.size() &&
-          weapon.tick_base == 64 && weapon.timing_enabled, "unrelated snapshot fields preserved");
+              weapon.tick_base == 64 && weapon.timing_enabled,
+          "unrelated snapshot fields preserved");
 }
 
 } // namespace

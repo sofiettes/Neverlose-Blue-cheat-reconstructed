@@ -18,9 +18,9 @@ namespace point_scalar_detail {
 // little-endian access avoids alignment, aliasing and host-pointer assumptions.
 inline std::uint32_t word(const PointScalarContext& context, std::size_t offset) noexcept {
     return static_cast<std::uint32_t>(context[offset]) |
-        (static_cast<std::uint32_t>(context[offset + 1]) << 8) |
-        (static_cast<std::uint32_t>(context[offset + 2]) << 16) |
-        (static_cast<std::uint32_t>(context[offset + 3]) << 24);
+           (static_cast<std::uint32_t>(context[offset + 1]) << 8) |
+           (static_cast<std::uint32_t>(context[offset + 2]) << 16) |
+           (static_cast<std::uint32_t>(context[offset + 3]) << 24);
 }
 
 inline void store(PointScalarContext& context, std::size_t offset, std::uint32_t value) noexcept {

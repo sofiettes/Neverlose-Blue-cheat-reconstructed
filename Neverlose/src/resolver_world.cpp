@@ -14,11 +14,11 @@ constexpr float epsilon = 0.03125f;
 constexpr float huge = std::numeric_limits<float>::max();
 
 float dot(const V& a, const V& b) {
-    return (a[0]*b[0] + a[1]*b[1]) + a[2]*b[2];
+    return (a[0] * b[0] + a[1] * b[1]) + a[2] * b[2];
 }
 
 float length_squared(const V& a) {
-    return (a[2]*a[2] + a[0]*a[0]) + a[1]*a[1];
+    return (a[2] * a[2] + a[0] * a[0]) + a[1] * a[1];
 }
 
 // 4146B100 constructs a centered Ray_t. Keep the two offset operations
@@ -76,17 +76,20 @@ void stationary(const Hull& hull, const ResolverWorldBrush& brush, Trace& trace)
         for (int i = 0; i < 3; ++i) {
             float lo = hull.from[i] - hull.extents[i];
             float hi = hull.from[i] + hull.extents[i];
-            if (lo > box->maxs[i] || hi < box->mins[i]) return;
+            if (lo > box->maxs[i] || hi < box->mins[i])
+                return;
         }
     } else {
         const auto sides = std::get<Planes>(brush.shape);
-        if (sides.empty()) return;
+        if (sides.empty())
+            return;
         for (const auto& side : sides) {
             V support;
             for (int i = 0; i < 3; ++i)
                 support[i] = side.normal[i] < 0 ? hull.extents[i] : -hull.extents[i];
             float distance = side.distance - dot(support, side.normal);
-            if (dot(hull.from, side.normal) - distance > 0) return;
+            if (dot(hull.from, side.normal) - distance > 0)
+                return;
         }
     }
     trace.inside(true, 1);
@@ -94,22 +97,25 @@ void stationary(const Hull& hull, const ResolverWorldBrush& brush, Trace& trace)
 
 // engine 101E4260. Equal entry times keep the earlier side.
 void clip_planes(const Hull& hull, Planes sides, Trace& trace) {
-    if (sides.empty()) return;
+    if (sides.empty())
+        return;
     float enter = -99999.0f, leave = 1;
     const ResolverWorldPlane* first = nullptr;
     bool outside = false, gets_out = false;
     for (const auto& side : sides) {
         const V& n = side.normal;
         const V& e = hull.extents;
-        float reach = (std::abs(n[0]*e[0]) + std::abs(n[1]*e[1])) + std::abs(n[2]*e[2]);
+        float reach = (std::abs(n[0] * e[0]) + std::abs(n[1] * e[1])) + std::abs(n[2] * e[2]);
         float distance = side.distance + reach;
         float from = dot(hull.from, n) - distance;
         float to = dot(hull.to, n) - distance;
         if (from > 0) {
             outside = true;
-            if (to > 0) return;
+            if (to > 0)
+                return;
         } else {
-            if (to <= 0) continue;
+            if (to <= 0)
+                continue;
             gets_out = true;
         }
 
@@ -144,9 +150,11 @@ void clip_box(const Hull& hull, const ResolverWorldBox& box, Trace& trace) {
         float delta = hull.delta[i];
         bool below = lo > 0, above = hi < 0;
         bool ends_below = delta < lo, ends_above = hi < delta;
-        if ((below && ends_below) || (above && ends_above)) return;
+        if ((below && ends_below) || (above && ends_above))
+            return;
         outside |= below || above;
-        if (below == ends_below && above == ends_above) continue;
+        if (below == ends_below && above == ends_above)
+            continue;
 
         float inv = delta == 0 ? huge : 1.0f / delta;
         float a = lo * inv, b = hi * inv;
@@ -163,7 +171,8 @@ void clip_box(const Hull& hull, const ResolverWorldBox& box, Trace& trace) {
     }
 
     enter = std::max(enter, 0.0f);
-    if (last < first || leave < enter) return;
+    if (last < first || leave < enter)
+        return;
     if (!outside) {
         trace.inside(leave >= 1, leave);
     } else if (face >= 0) {
@@ -187,15 +196,20 @@ void finish_position(const Hull& hull, ResolverHullHit& hit) {
 bool movement_box(const ResolverEntityBox& box, const ResolverHullSweep& request,
                   std::uint32_t actor_owner) {
     // Engine 1020E18D skips slot zero for props in trace mode zero.
-    if (box.static_prop) return true;
-    if (!box.has_entity) return false;
+    if (box.static_prop)
+        return true;
+    if (!box.has_entity)
+        return false;
     if (request.collision_group != 8)
         throw std::invalid_argument("unsupported resolver movement collision group");
 
     // 10379200. Solid type 2 always takes the 02000000 contents test.
-    if (!(request.mask & 0x02000000u)) return false;
-    if (!(request.mask & 2) && box.translucency_type == 1) return false;
-    if (!(request.mask & 0x4000) && box.move_type == 7) return false;
+    if (!(request.mask & 0x02000000u))
+        return false;
+    if (!(request.mask & 2) && box.translucency_type == 1)
+        return false;
+    if (!(request.mask & 0x4000) && box.move_type == 7)
+        return false;
 
     // 103791B0 rejects identity and either direction of direct ownership.
     if (request.actor && (request.actor == box.token || request.actor == box.owner ||
@@ -206,13 +220,20 @@ bool movement_box(const ResolverEntityBox& box, const ResolverHullSweep& request
     // the group-8 pair also rejects. Specialize 104122C0 -> 102C5480
     // to the actual movement group after sorting the two arguments.
     switch (box.collision_group) {
-    case 11: // C_CSGameRules
-    case 17:
-    case 1: case 2: case 3: // C_GameRules
-    case 10: case 12: case 13: case 14: case 16: case 21:
-        return false;
-    default:
-        return true;
+        case 11: // C_CSGameRules
+        case 17:
+        case 1:
+        case 2:
+        case 3: // C_GameRules
+        case 10:
+        case 12:
+        case 13:
+        case 14:
+        case 16:
+        case 21:
+            return false;
+        default:
+            return true;
     }
 }
 
@@ -228,8 +249,10 @@ void clip_entities(Hull hull, std::span<const ResolverEntityBox> entities,
         hull.delta[i] = world_fraction == 0 ? 0 : hull.to[i] - hull.from[i];
     }
     for (const auto& entity : entities) {
-        if (!movement_box(entity, request, actor_owner)) continue;
-        if (entity.studio && !(entity.studio->contents & request.mask)) continue;
+        if (!movement_box(entity, request, actor_owner))
+            continue;
+        if (entity.studio && !(entity.studio->contents & request.mask))
+            continue;
 
         ResolverWorldBox bounds{};
         for (int i = 0; i < 3; ++i) {
@@ -240,15 +263,19 @@ void clip_entities(Hull hull, std::span<const ResolverEntityBox> entities,
         clip_box(hull, bounds, candidate);
         auto& hit = candidate.hit;
         // 101DE88A zeros fraction on any initial overlap, even on escape.
-        if (hit.start_solid) hit.fraction = 0;
+        if (hit.start_solid)
+            hit.fraction = 0;
         // 1020B670 retains the earlier contact on equal outside entries.
         // The hull epilogue discards the start position and exit fraction.
-        if (!hit.start_solid && !hit.all_solid && hit.fraction >= saved.fraction) continue;
+        if (!hit.start_solid && !hit.all_solid && hit.fraction >= saved.fraction)
+            continue;
         hit.start_solid |= saved.start_solid;
-        if (entity.studio) hit.surface = entity.studio->surface;
+        if (entity.studio)
+            hit.surface = entity.studio->surface;
         finish_position(hull, hit);
         saved = hit;
-        if (saved.all_solid) break;
+        if (saved.all_solid)
+            break;
     }
     saved.fraction *= world_fraction;
 }
@@ -259,12 +286,16 @@ ResolverHullHit ResolverBrushWorld::sweep_virtual14(const ResolverHullSweep& req
     const Hull hull(request);
     Trace trace;
     for (const auto& brush : brushes_) {
-        if ((brush.contents & request.mask) == 0) continue;
-        if (!hull.swept) stationary(hull, brush, trace);
+        if ((brush.contents & request.mask) == 0)
+            continue;
+        if (!hull.swept)
+            stationary(hull, brush, trace);
         else if (const auto* box = std::get_if<ResolverWorldBox>(&brush.shape))
             clip_box(hull, *box, trace);
-        else clip_planes(hull, std::get<Planes>(brush.shape), trace);
-        if (trace.hit.fraction == 0) break;
+        else
+            clip_planes(hull, std::get<Planes>(brush.shape), trace);
+        if (trace.hit.fraction == 0)
+            break;
     }
 
     finish_position(hull, trace.hit);
@@ -274,7 +305,8 @@ ResolverHullHit ResolverBrushWorld::sweep_virtual14(const ResolverHullSweep& req
 }
 
 float ResolverBrushWorld::friction_virtual10(std::int16_t surface) {
-    if (friction_.empty()) throw std::invalid_argument("missing default surface friction");
+    if (friction_.empty())
+        throw std::invalid_argument("missing default surface friction");
     if (surface < 0 || surface > 0x7f || static_cast<std::size_t>(surface) >= friction_.size())
         return friction_[0];
     return friction_[surface];

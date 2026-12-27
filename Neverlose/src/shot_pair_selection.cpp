@@ -18,7 +18,7 @@ __m128 scalar(std::uint32_t value) noexcept {
 
 __m128 pair(ShotPairBits2 value) noexcept {
     return _mm_castsi128_ps(_mm_setr_epi32(std::bit_cast<std::int32_t>(value[0]),
-                                         std::bit_cast<std::int32_t>(value[1]), 0, 0));
+                                           std::bit_cast<std::int32_t>(value[1]), 0, 0));
 }
 
 std::uint32_t bits(__m128 value) noexcept {
@@ -40,10 +40,10 @@ __m128 square_root(__m128 value) noexcept {
 } // namespace
 
 UnsupportedShotPairSelectionPath::UnsupportedShotPairSelectionPath()
-    : std::runtime_error("original shot pair selection environment gate enters an opaque path") {}
+    : std::runtime_error("original shot pair selection environment gate enters an opaque path") {
+}
 
-void select_shot_pair_ordinary(ShotPairSelectionOutputs& outputs,
-                               ShotPairEntity expected_entity,
+void select_shot_pair_ordinary(ShotPairSelectionOutputs& outputs, ShotPairEntity expected_entity,
                                ShotPairSelectionEffects& effects) {
     constexpr std::uint32_t not_selected = 0x7FFFFFFFu;
     const auto flags = effects.shot_flags180();
@@ -55,8 +55,10 @@ void select_shot_pair_ordinary(ShotPairSelectionOutputs& outputs,
 
     std::array<ShotPairBits2, 5> choices{{{0, 0}, {1, 0}, {2, 0}, {}, {}}};
     std::size_t count = 3;
-    if ((flags & 0x80u) != 0) choices[count++] = {3, 0};
-    if ((flags & 0x40u) != 0) choices[count++] = {0, 1};
+    if ((flags & 0x80u) != 0)
+        choices[count++] = {3, 0};
+    if ((flags & 0x40u) != 0)
+        choices[count++] = {0, 1};
 
     const auto initial_impact_z = scalar(effects.impact_z_bits());
     const auto initial_origin_z = scalar(effects.shot_origin_z_bits());
@@ -101,24 +103,28 @@ void select_shot_pair_ordinary(ShotPairSelectionOutputs& outputs,
                                       _mm_cmpord_ss(ray_length_squared, zero));
         request.ray.swept = static_cast<std::uint8_t>((_mm_movemask_ps(swept) & 1) != 0);
         request.expected_entity = expected_entity;
-        if (!effects.environment_matches()) throw UnsupportedShotPairSelectionPath{};
+        if (!effects.environment_matches())
+            throw UnsupportedShotPairSelectionPath{};
         const auto result = effects.trace(request);
-        if (result.entity != expected_entity) continue;
+        if (result.entity != expected_entity)
+            continue;
 
         const auto current_x = scalar(effects.impact_x_bits());
         const auto endpoint_delta_x = _mm_sub_ss(scalar(result.endpoint[0]), current_x);
         const auto endpoint_square_x = _mm_mul_ss(endpoint_delta_x, endpoint_delta_x);
         const auto current_yz = pair(effects.impact_yz_bits());
-        const auto endpoint_delta_yz = _mm_sub_ps(pair({result.endpoint[1], result.endpoint[2]}),
-                                                current_yz);
+        const auto endpoint_delta_yz =
+            _mm_sub_ps(pair({result.endpoint[1], result.endpoint[2]}), current_yz);
         const auto endpoint_squares_yz = _mm_mul_ps(endpoint_delta_yz, endpoint_delta_yz);
         const auto x_plus_y = _mm_add_ss(endpoint_square_x, endpoint_squares_yz);
         const auto distance = square_root(_mm_add_ss(lane_y(endpoint_squares_yz), x_plus_y));
         // UCOMISS/JAE skips ordered >=best; unordered continues.
-        if (_mm_ucomige_ss(distance, best_distance) != 0) continue;
+        if (_mm_ucomige_ss(distance, best_distance) != 0)
+            continue;
         // UCOMISS/JBE bypasses the match-word read for <=0.1 and unordered.
         if (_mm_ucomigt_ss(distance, scalar(0x3DCCCCCDu)) != 0 &&
-            result.auxiliary_word != effects.shot_auxiliary_match_word()) continue;
+            result.auxiliary_word != effects.shot_auxiliary_match_word())
+            continue;
         outputs.auxiliary_word = result.auxiliary_word;
         best_distance = distance;
         selected = static_cast<std::uint32_t>(index);

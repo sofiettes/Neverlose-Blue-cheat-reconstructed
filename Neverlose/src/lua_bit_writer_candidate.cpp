@@ -26,10 +26,12 @@ struct WriterUserdata {
     std::uint32_t magic{};
     ResearchBitWriter20 writer{};
 };
+
 struct BorrowedWriterUserdata {
     std::uint32_t magic{};
     ResearchBitWriter20* writer{};
 };
+
 static_assert(std::is_nothrow_default_constructible_v<WriterUserdata>);
 static_assert(std::is_trivially_destructible_v<WriterUserdata>);
 static_assert(std::is_trivially_destructible_v<BorrowedWriterUserdata>);
@@ -48,8 +50,8 @@ ResearchBitWriter20* checked(lua_State* state) {
             luaL_error(state, "invalid or finalized research bit writer");
         return &owned->writer;
     }
-    auto* borrowed = static_cast<BorrowedWriterUserdata*>(
-        luaL_testudata(state, 1, borrowed_metatable_name));
+    auto* borrowed =
+        static_cast<BorrowedWriterUserdata*>(luaL_testudata(state, 1, borrowed_metatable_name));
     if (borrowed) {
         if (lua_objlen(state, 1) != sizeof(BorrowedWriterUserdata) ||
             borrowed->magic != borrowed_live_magic || !borrowed->writer)
@@ -91,18 +93,22 @@ int write_bits(lua_State* state) noexcept {
         return luaL_error(state, "write_bits requires numeric value and count");
     const lua_Number value = lua_tonumber(state, 2);
     const lua_Number count = lua_tonumber(state, 3);
-    if (!std::isfinite(value) || !std::isfinite(count) ||
-        value < 0 || value > static_cast<lua_Number>(std::numeric_limits<std::uint32_t>::max()) ||
-        count < 1 || count > 32 || std::floor(value) != value || std::floor(count) != count)
+    if (!std::isfinite(value) || !std::isfinite(count) || value < 0 ||
+        value > static_cast<lua_Number>(std::numeric_limits<std::uint32_t>::max()) || count < 1 ||
+        count > 32 || std::floor(value) != value || std::floor(count) != count)
         return luaL_error(state, "write_bits requires a fitting uint32 value and 1..32 count");
     const auto bits = static_cast<unsigned>(count);
     const auto word = static_cast<std::uint32_t>(value);
     if (bits < 32 && (word >> bits) != 0)
         return luaL_error(state, "write_bits value exceeds count width");
     const char* failure = nullptr;
-    try { object->write_bits(word, bits); }
-    catch (...) { failure = "write_bits failed"; }
-    if (failure) return luaL_error(state, "%s", failure);
+    try {
+        object->write_bits(word, bits);
+    } catch (...) {
+        failure = "write_bits failed";
+    }
+    if (failure)
+        return luaL_error(state, "%s", failure);
     return 0;
 }
 
@@ -117,9 +123,13 @@ int write_coord(lua_State* state) noexcept {
     if (!std::isfinite(value) || std::fabs(value) >= 16385.0f)
         return luaL_error(state, "write_coord requires a finite bounded number");
     const char* failure = nullptr;
-    try { object->write_coord(value); }
-    catch (...) { failure = "write_coord failed"; }
-    if (failure) return luaL_error(state, "%s", failure);
+    try {
+        object->write_coord(value);
+    } catch (...) {
+        failure = "write_coord failed";
+    }
+    if (failure)
+        return luaL_error(state, "%s", failure);
     return 0;
 }
 
@@ -133,10 +143,13 @@ int crypt(lua_State* state) noexcept {
         return luaL_error(state, "crypt key exceeds bounded length");
     const char* failure = nullptr;
     try {
-        object->crypt(std::span<const std::uint8_t>(
-            reinterpret_cast<const std::uint8_t*>(bytes), length));
-    } catch (...) { failure = "crypt failed"; }
-    if (failure) return luaL_error(state, "%s", failure);
+        object->crypt(
+            std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(bytes), length));
+    } catch (...) {
+        failure = "crypt failed";
+    }
+    if (failure)
+        return luaL_error(state, "%s", failure);
     return 0;
 }
 
@@ -188,8 +201,7 @@ void method(lua_State* state, const char* name, lua_CFunction function) {
     lua_setfield(state, -2, name);
 }
 
-void install_writer_metatable(lua_State* state, const char* name,
-                              lua_CFunction collect) {
+void install_writer_metatable(lua_State* state, const char* name, lua_CFunction collect) {
     if (luaL_newmetatable(state, name)) {
         method(state, "write_bits", &write_bits);
         method(state, "write_coord", &write_coord);
@@ -234,7 +246,7 @@ void prepare_borrowed_bit_writer_candidate(lua_State* state) noexcept {
 }
 
 bool activate_borrowed_bit_writer_candidate(lua_State* state, int index,
-                                           ResearchBitWriter20& writer) noexcept {
+                                            ResearchBitWriter20& writer) noexcept {
     if (lua_type(state, index) != LUA_TUSERDATA ||
         lua_objlen(state, index) != sizeof(BorrowedWriterUserdata))
         return false;
@@ -251,16 +263,14 @@ void retire_borrowed_bit_writer_candidate(lua_State* state, int index) noexcept 
         lua_objlen(state, index) != sizeof(BorrowedWriterUserdata))
         return;
     auto* object = static_cast<BorrowedWriterUserdata*>(lua_touserdata(state, index));
-    if (object && (object->magic == borrowed_fresh_magic ||
-                   object->magic == borrowed_live_magic ||
+    if (object && (object->magic == borrowed_fresh_magic || object->magic == borrowed_live_magic ||
                    object->magic == borrowed_retired_magic)) {
         object->writer = nullptr;
         object->magic = borrowed_retired_magic;
     }
 }
 
-void push_borrowed_bit_writer_candidate(lua_State* state,
-                                       ResearchBitWriter20& writer) noexcept {
+void push_borrowed_bit_writer_candidate(lua_State* state, ResearchBitWriter20& writer) noexcept {
     prepare_borrowed_bit_writer_candidate(state);
     if (!activate_borrowed_bit_writer_candidate(state, -1, writer))
         luaL_error(state, "candidate borrowed bit writer activation failed");

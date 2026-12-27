@@ -1,7 +1,7 @@
 void Case::configure_fault() {
     if (!failure)
         return;
-    const auto read = [&](U at, U width, const std::string &mode) {
+    const auto read = [&](U at, U width, const std::string& mode) {
         memory.read_fault = ReadFault{at, width, 1u, mode};
     };
     const auto write = [&](U at, U width, W value, U prefix) {
@@ -93,7 +93,8 @@ void Case::configure_fault() {
     else if (begins("OWN_ORIGIN_"))
         origins.missing = site_from_id();
 }
-void Case::on_numeric(const I &i, const CandidateNativeFpReadView &view) {
+
+void Case::on_numeric(const I& i, const CandidateNativeFpReadView& view) {
     if (i.opcode == O::Wait) {
         const U child_bp = short_route ? s - 0x38u : s - 0x3Cu;
         const U current_ecx = is("CAPTURED_ECX_BEFORE_KEY_READ") ? 0xDEADBEEFu : 0x12345678u;

@@ -14,6 +14,7 @@ using I = std::int32_t;
 constexpr float nan_value = std::numeric_limits<float>::quiet_NaN();
 
 int checks{};
+
 void check(bool good, int line) {
     ++checks;
     if (!good) {
@@ -21,6 +22,7 @@ void check(bool good, int line) {
         std::exit(1);
     }
 }
+
 #define CHECK(expr) check((expr), __LINE__)
 
 AntiAimTargetActor actor(I index, float x, float y = 0.f) {
@@ -67,67 +69,99 @@ struct Fixture final : AntiAimTargetEffects, AntiAimSideEffects {
     }
 
     void update() { targets.refresh(frame, actors, *this); }
-    void advance() { ++frame.stamp; update(); }
+
+    void advance() {
+        ++frame.stamp;
+        update();
+    }
+
     std::optional<AntiAimTargetPrediction> predict(U, I ticks) override {
         predictions.push_back(ticks);
         return predicted;
     }
+
     float hull_fraction(U, Point start, Point end, float extent) override {
         CHECK(extent == 8.f);
         hulls.push_back(start);
         hulls.push_back(end);
         return fraction;
     }
+
     AntiAimTargetVisibility visibility(U, Point from, Point delta) override {
         const auto i = visibility_rays.size();
         visibility_rays.push_back(delta);
         visibility_starts.push_back(from);
         return i < traces.size() ? traces[i] : AntiAimTargetVisibility{};
     }
+
     std::optional<AntiAimTargetData> parameters(U token) override {
         scans.push_back(token);
-        if (missing_data) return {};
+        if (missing_data)
+            return {};
         return data;
     }
-    std::optional<AntiAimTargetGeometry> geometry(U, Point, Point) override {
-        return model;
-    }
+
+    std::optional<AntiAimTargetGeometry> geometry(U, Point, Point) override { return model; }
+
     Point intersect(const AntiAimTargetCapsule& query) override {
         capsules.push_back(query);
         return query.start;
     }
+
     AntiAimTargetScalar scalar(U, const AntiAimTargetRay& ray, const AntiAimTargetData&) override {
         const auto i = rays.size();
         rays.push_back(ray);
         return i < responses.size() ? responses[i] : AntiAimTargetScalar{};
     }
+
     float adjust(float value, float f8, float f4, U kind) override {
         ++adjust_calls;
         CHECK(f8 == 3.f && f4 == 2.f && kind == rays.back().kind);
         return value + adjustment;
     }
+
     AntiAimTargetEntity lookup(I index) override {
         lookups.push_back(index);
         return actors.at(static_cast<std::size_t>(index - 1)).entity;
     }
-    bool reuse_yaw() override { CHECK(false); return false; }
-    void refresh_targets() override { ++refreshes; update(); }
+
+    bool reuse_yaw() override {
+        CHECK(false);
+        return false;
+    }
+
+    void refresh_targets() override {
+        ++refreshes;
+        update();
+    }
+
     std::optional<Point> target() override { return targets.read(3, *this).position(); }
+
     Point local_origin() override { return frame.local_origin; }
+
     bool nested_active() override { return nested; }
-    float view_offset_z() override { ++views; return frame.view_offset.z; }
+
+    float view_offset_z() override {
+        ++views;
+        return frame.view_offset.z;
+    }
+
     float hull_fraction(Point from, Point to, float extent) override {
         CHECK(extent == 2.f);
         hulls.push_back(from);
         hulls.push_back(to);
         return fraction;
     }
+
     bool prepare_probes() override { return true; }
+
     U contents(Point) override { return 0; }
+
     AntiAimSideTrace trace(const AntiAimSideProbe& ray) override {
         probes.push_back(ray.from);
         return {tied || ray.slot == 0 ? 0.f : 10.f, ray.from};
     }
+
     float radians(double y, double x) override {
         ++rotations;
         return static_cast<float>(std::atan2(y, x));
@@ -167,7 +201,11 @@ void publication() {
     CHECK(t.targets.fallback.index == -1 && !t.target());
     t.actors[1].entity.index = 4;
     bool caught = false;
-    try { t.advance(); } catch (const std::out_of_range&) { caught = true; }
+    try {
+        t.advance();
+    } catch (const std::out_of_range&) {
+        caught = true;
+    }
     CHECK(caught && t.targets.stamp == t.frame.stamp);
 }
 
@@ -382,8 +420,11 @@ void regular() {
     CHECK(!t.targets.primary.enabled);
     ++t.actors[0].entity.token;
     bool caught = false;
-    try { t.targets.qualify(t.frame, t.actors, t, true); }
-    catch (const std::invalid_argument&) { caught = true; }
+    try {
+        t.targets.qualify(t.frame, t.actors, t, true);
+    } catch (const std::invalid_argument&) {
+        caught = true;
+    }
     CHECK(caught);
 }
 
@@ -484,7 +525,8 @@ void recent_pose() {
     p.view_punch_pitch = nan_value;
     CHECK(sample() == 0.f);
     for (std::size_t i = 0; i < poses.size(); ++i)
-        if (i != 12) CHECK(poses[i] == 2.f);
+        if (i != 12)
+            CHECK(poses[i] == 2.f);
 }
 
 } // namespace

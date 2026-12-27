@@ -20,7 +20,7 @@ constexpr std::uint32_t use = 0x20u;
 
 bool extended_allowed(const AntiAimSettings& config, const AntiAimFrame& frame) {
     return config.extended && !frame.extended_blocked &&
-        (frame.external_count <= 0 || frame.publication_blocked);
+           (frame.external_count <= 0 || frame.publication_blocked);
 }
 
 // Reuse the recovered decision tree with symbolic keys for context, settings
@@ -34,50 +34,76 @@ class InverterView final : public neverlose::recovered::InverterDecisionData {
 
     std::uint8_t byte(std::uint32_t key) override {
         switch (key) {
-        case context + 0x44: return state.inverter_request;
-        case 0x424b1c9d: return frame.target_valid;
-        case config + 0x16e9c: case config + 0x17286: case config + 0x170a6:
-        case config + 0x16fa4: case config + 0x16b76: return 0;
-        case config + 0x17284: return settings.body_freestanding;
-        case config + 0x170a4: return settings.freestanding;
-        case config + 0x16b74: return settings.inverter;
-        default: throw std::logic_error("unexpected inverter byte");
+            case context + 0x44:
+                return state.inverter_request;
+            case 0x424b1c9d:
+                return frame.target_valid;
+            case config + 0x16e9c:
+            case config + 0x17286:
+            case config + 0x170a6:
+            case config + 0x16fa4:
+            case config + 0x16b76:
+                return 0;
+            case config + 0x17284:
+                return settings.body_freestanding;
+            case config + 0x170a4:
+                return settings.freestanding;
+            case config + 0x16b74:
+                return settings.inverter;
+            default:
+                throw std::logic_error("unexpected inverter byte");
         }
     }
 
     std::uint32_t word(std::uint32_t key) override {
         switch (key) {
-        case context: return state.side;
-        case context + 4: return std::bit_cast<std::uint32_t>(state.side_yaw);
-        case context + 0x10: return state.phase;
-        case context + 0x14: return std::bit_cast<std::uint32_t>(state.body.maximum);
-        case context + 0x20: return std::bit_cast<std::uint32_t>(state.body.reference);
-        case context + 0x40: return state.inverter_stamp;
-        case 0x424f4b18: return frame.stamp;
-        case 0x424f639c: return config;
-        case 0x4223f428: return engine;
-        case 0x4223bef4:
-            // The original checks only positivity. Our provider has 65 slots.
-            if (frame.target_index > 64) throw std::out_of_range("unsupported feedback slot");
-            return static_cast<std::uint32_t>(frame.target_index);
-        case engine + 0x4d2c: return frame.sequence;
-        case config + 0x16e94: case config + 0x16e98: return settings.options;
-        case config + 0x16f9c: return static_cast<std::uint32_t>(settings.body_mode);
-        default:
-            if (key == context + 0x1a4u + static_cast<std::uint32_t>(frame.target_index) * 4u)
-                return frame.target_entry;
-            throw std::logic_error("unexpected inverter word");
+            case context:
+                return state.side;
+            case context + 4:
+                return std::bit_cast<std::uint32_t>(state.side_yaw);
+            case context + 0x10:
+                return state.phase;
+            case context + 0x14:
+                return std::bit_cast<std::uint32_t>(state.body.maximum);
+            case context + 0x20:
+                return std::bit_cast<std::uint32_t>(state.body.reference);
+            case context + 0x40:
+                return state.inverter_stamp;
+            case 0x424f4b18:
+                return frame.stamp;
+            case 0x424f639c:
+                return config;
+            case 0x4223f428:
+                return engine;
+            case 0x4223bef4:
+                // The original checks only positivity. Our provider has 65 slots.
+                if (frame.target_index > 64)
+                    throw std::out_of_range("unsupported feedback slot");
+                return static_cast<std::uint32_t>(frame.target_index);
+            case engine + 0x4d2c:
+                return frame.sequence;
+            case config + 0x16e94:
+            case config + 0x16e98:
+                return settings.options;
+            case config + 0x16f9c:
+                return static_cast<std::uint32_t>(settings.body_mode);
+            default:
+                if (key == context + 0x1a4u + static_cast<std::uint32_t>(frame.target_index) * 4u)
+                    return frame.target_entry;
+                throw std::logic_error("unexpected inverter word");
         }
     }
 
     void random_seed(std::uint32_t seed) override { effects.seed(seed); }
+
     std::int32_t random_int(std::int32_t low, std::int32_t high) override {
         return effects.random_int(low, high);
     }
 
 public:
     InverterView(const AntiAimState& s, const AntiAimSettings& c, const AntiAimFrame& f,
-                 AntiAimOwnerEffects& e) : state(s), settings(c), frame(f), effects(e) {}
+                 AntiAimOwnerEffects& e)
+        : state(s), settings(c), frame(f), effects(e) {}
 
     float decide(float yaw) {
         return neverlose::recovered::inverter_decision(*this, context, yaw).value;
@@ -92,35 +118,46 @@ struct VetoView final : AntiAimVetoEffects {
 
     VetoView(AntiAimOwnerEffects& e, const AntiAimFrame& f, AntiAimResult& r)
         : effects(e), frame(f), result(r) {}
+
     std::uint32_t current_stamp() override { return frame.sequence; }
+
     std::uint8_t read_flag(AntiAimVetoFlag flag) override {
-        if (flag == AntiAimVetoFlag::WriteBlockerC) return frame.publication_blocked;
-        if (flag == AntiAimVetoFlag::WriteEnabled) return frame.writable;
+        if (flag == AntiAimVetoFlag::WriteBlockerC)
+            return frame.publication_blocked;
+        if (flag == AntiAimVetoFlag::WriteEnabled)
+            return frame.writable;
         return effects.read_flag(flag);
     }
+
     void write_published_byte(std::uint8_t value) override {
         effects.write_published_byte(value);
         result.published = value;
     }
+
     bool environment_matches() override { return effects.environment_matches(); }
+
     void command(std::string_view value) override { effects.command(value); }
+
     void publish(bool value) {
-        if (!frame.publication_blocked && frame.writable) write_published_byte(value);
+        if (!frame.publication_blocked && frame.writable)
+            write_published_byte(value);
     }
 };
 
 bool freeze_timer(const AntiAimFrame& f) {
-    if (!f.frozen || !std::isfinite(f.freeze_end)) return false;
+    if (!f.frozen || !std::isfinite(f.freeze_end))
+        return false;
     const auto clock = f.clock_base + f.clock_offset + static_cast<std::uint32_t>(f.clock_rate / 2);
     return std::bit_cast<std::int32_t>(clock) <
-        _mm_cvttss_si32(_mm_set_ss(f.freeze_end / f.interval + 0.5f));
+           _mm_cvttss_si32(_mm_set_ss(f.freeze_end / f.interval + 0.5f));
 }
 
 // 41366D60. The two interleaved searches inspect stamps -1,-2,...,-150.
 // An ordinary ring index requires a nonnegative dividend.
 bool history_gate(const AntiAimWeapon& w, AntiAimCommand& cmd, VetoView& view) {
     const auto& f = view.frame;
-    if (w.history.size() != 150) throw std::invalid_argument("expected 150 history slots");
+    if (w.history.size() != 150)
+        throw std::invalid_argument("expected 150 history slots");
     const AntiAimHistoryRow* row = nullptr;
     for (std::uint32_t i = 1; i <= 150; ++i) {
         const auto stamp = f.stamp - i;
@@ -131,10 +168,11 @@ bool history_gate(const AntiAimWeapon& w, AntiAimCommand& cmd, VetoView& view) {
             break;
         }
     }
-    if (!row) return false;
+    if (!row)
+        return false;
     const bool ready = w.timing_enabled && !f.publication_blocked && f.external_count > 0 &&
-        !w.timing_blocked && (w.ignore_stamp || w.timing_stamp == f.stamp) &&
-        !w.timing_busy && w.timing_allowed;
+                       !w.timing_blocked && (w.ignore_stamp || w.timing_stamp == f.stamp) &&
+                       !w.timing_busy && w.timing_allowed;
     if (row->marked) {
         if (!(cmd.buttons & attacks) && ready) {
             view.publish(true);
@@ -142,9 +180,10 @@ bool history_gate(const AntiAimWeapon& w, AntiAimCommand& cmd, VetoView& view) {
         }
         return false;
     }
-    if (0.0f >= row->time) return false;
-    const auto ticks = static_cast<std::uint32_t>(w.predicted_tick) +
-                       static_cast<std::uint32_t>(f.count) - 1u;
+    if (0.0f >= row->time)
+        return false;
+    const auto ticks =
+        static_cast<std::uint32_t>(w.predicted_tick) + static_cast<std::uint32_t>(f.count) - 1u;
     if (ready && static_cast<float>(std::bit_cast<std::int32_t>(ticks)) * f.interval > row->time) {
         if (f.count != 0) {
             view.publish(true);
@@ -155,7 +194,8 @@ bool history_gate(const AntiAimWeapon& w, AntiAimCommand& cmd, VetoView& view) {
         view.publish(true);
         return true;
     }
-    if (w.timed_result != 1) return false;
+    if (w.timed_result != 1)
+        return false;
     if (f.count < f.maximum && !f.publication_blocked && f.writable) {
         view.publish(false);
         view.result.forced = true;
@@ -166,24 +206,32 @@ bool history_gate(const AntiAimWeapon& w, AntiAimCommand& cmd, VetoView& view) {
 bool attack_ready(const AntiAimWeapon& w, std::uint32_t buttons, const AntiAimFrame& f) {
     // The timer at 413677F4 can enter the adjustment even without an attack bit.
     if (w.count > 0 && w.timed_byte && w.timed_count > 0 &&
-        f.interval * static_cast<float>(w.tick_base) >= w.timed_time) return true;
+        f.interval * static_cast<float>(w.tick_base) >= w.timed_time)
+        return true;
     const bool primary = (buttons & 1u) != 0;
-    if (!primary && (!(buttons & 0x800u) || !(w.secondary_accepted || w.item_64))) return false;
-    if (f.paired_block || w.actor_block || w.actor_busy || f.interaction_property ||
-        f.flag_40 || f.frozen || w.helper_block) return false;
-    if (w.count <= 0 && (w.item_31 || !w.category_zero)) return false;
+    if (!primary && (!(buttons & 0x800u) || !(w.secondary_accepted || w.item_64)))
+        return false;
+    if (f.paired_block || w.actor_block || w.actor_busy || f.interaction_property || f.flag_40 ||
+        f.frozen || w.helper_block)
+        return false;
+    if (w.count <= 0 && (w.item_31 || !w.category_zero))
+        return false;
     const float time = static_cast<float>(w.attack_tick) * f.interval;
-    if (!(time >= w.actor_time)) return false;
+    if (!(time >= w.actor_time))
+        return false;
     if (!primary) {
         return time >= w.secondary_time && (!w.item_64 || (w.actor_count <= 0 && !w.state_d0));
     }
-    if (!(time >= w.primary_time)) return false;
-    if (w.item_64) return w.state_d0 && time > w.ready_time;
+    if (!(time >= w.primary_time))
+        return false;
+    if (w.item_64)
+        return w.state_d0 && time > w.ready_time;
     return w.actor_count <= 0 || (w.info_ec && !w.timed_byte);
 }
 
 bool attack_gate(const AntiAimWeapon& w, AntiAimCommand& cmd, const AntiAimFrame& f) {
-    if (!attack_ready(w, cmd.buttons, f)) return false;
+    if (!attack_ready(w, cmd.buttons, f))
+        return false;
     if (w.pitch_shift_enabled && !f.restrict_angles) {
         cmd.angles.yaw = normalize_rotation_pass(cmd.angles.yaw);
         cmd.angles.pitch += -720.0f;
@@ -193,18 +241,21 @@ bool attack_gate(const AntiAimWeapon& w, AntiAimCommand& cmd, const AntiAimFrame
 
 // The flat image contains lexicographically ordered permutations. Generate
 // the selected row instead of embedding either proprietary data table.
-template<std::size_t N>
-std::size_t permutation(std::uint32_t phase, AntiAimOwnerEffects& effects) {
+template <std::size_t N> std::size_t permutation(std::uint32_t phase, AntiAimOwnerEffects& effects) {
     const auto count = std::bit_cast<std::int32_t>(phase);
-    if (count < 0) throw std::out_of_range("negative permutation index domain");
+    if (count < 0)
+        throw std::out_of_range("negative permutation index domain");
     constexpr int width = static_cast<int>(N);
     constexpr int rows = N == 3 ? 6 : 120;
     effects.seed(static_cast<std::uint32_t>(count / width));
     const auto row = effects.random_int(0, rows - 1);
-    if (row < 0 || row >= rows) throw std::out_of_range("invalid random permutation");
+    if (row < 0 || row >= rows)
+        throw std::out_of_range("invalid random permutation");
     std::array<std::size_t, N> values{};
-    for (std::size_t i = 0; i < N; ++i) values[i] = i;
-    for (int i = 0; i < row; ++i) std::next_permutation(values.begin(), values.end());
+    for (std::size_t i = 0; i < N; ++i)
+        values[i] = i;
+    for (int i = 0; i < row; ++i)
+        std::next_permutation(values.begin(), values.end());
     return values[phase % N];
 }
 
@@ -230,47 +281,59 @@ float random_offset(AntiAimState& state, float amount, std::uint32_t sequence,
     return state.random_offset;
 }
 
-void modify_yaw(float& yaw, AntiAimState& state, const AntiAimSettings& c,
-                const AntiAimFrame& f, AntiAimOwnerEffects& effects) {
+void modify_yaw(float& yaw, AntiAimState& state, const AntiAimSettings& c, const AntiAimFrame& f,
+                AntiAimOwnerEffects& effects) {
     if (state.modifier.stamp == f.stamp) {
         yaw += state.modifier.value;
         return;
     }
-    if (!c.amount) return;
+    if (!c.amount)
+        return;
     const float amount = static_cast<float>(c.amount);
     const bool odd = (state.phase & 1u) != 0;
     switch (c.modifier) {
-    case AntiAimModifier::Center: yaw += amount * (odd ? -0.5f : 0.5f); break;
-    case AntiAimModifier::Offset: if (!odd) yaw += amount; break;
-    case AntiAimModifier::Random: yaw += random_offset(state, amount, f.sequence, effects); break;
-    case AntiAimModifier::Spin: {
-        const float turn = (f.interval * 180.0f) *
-                           static_cast<float>(std::bit_cast<std::int32_t>(state.phase));
-        const float offset = static_cast<float>(std::fmod(static_cast<double>(turn),
-                                                         static_cast<double>(amount)));
-        const bool flip = state.inverter_stamp == f.stamp ? state.inverter_request : c.inverter;
-        yaw += flip ? -offset : offset;
-        break;
-    }
-    case AntiAimModifier::ThreeWay: {
-        const auto index = permutation<3>(state.phase, effects);
-        if (index != 1) yaw += index == 0 ? amount * 0.5f : amount * -0.5f;
-        break;
-    }
-    case AntiAimModifier::FiveWay: {
-        const auto index = permutation<5>(state.phase, effects);
-        if (index != 2) yaw += static_cast<float>(2 - static_cast<int>(index)) * 0.25f * amount;
-        break;
-    }
-    default: break;
+        case AntiAimModifier::Center:
+            yaw += amount * (odd ? -0.5f : 0.5f);
+            break;
+        case AntiAimModifier::Offset:
+            if (!odd)
+                yaw += amount;
+            break;
+        case AntiAimModifier::Random:
+            yaw += random_offset(state, amount, f.sequence, effects);
+            break;
+        case AntiAimModifier::Spin: {
+            const float turn =
+                (f.interval * 180.0f) * static_cast<float>(std::bit_cast<std::int32_t>(state.phase));
+            const float offset =
+                static_cast<float>(std::fmod(static_cast<double>(turn), static_cast<double>(amount)));
+            const bool flip = state.inverter_stamp == f.stamp ? state.inverter_request : c.inverter;
+            yaw += flip ? -offset : offset;
+            break;
+        }
+        case AntiAimModifier::ThreeWay: {
+            const auto index = permutation<3>(state.phase, effects);
+            if (index != 1)
+                yaw += index == 0 ? amount * 0.5f : amount * -0.5f;
+            break;
+        }
+        case AntiAimModifier::FiveWay: {
+            const auto index = permutation<5>(state.phase, effects);
+            if (index != 2)
+                yaw += static_cast<float>(2 - static_cast<int>(index)) * 0.25f * amount;
+            break;
+        }
+        default:
+            break;
     }
 }
 
-void apply_body(float& yaw, AntiAimState& state, const AntiAimSettings& c,
-                InverterView& inverter, VetoView& view) {
+void apply_body(float& yaw, AntiAimState& state, const AntiAimSettings& c, InverterView& inverter,
+                VetoView& view) {
     const auto& f = view.frame;
     update_anti_aim_body(state.body, f.animation, f.interval);
-    if (!f.count) view.publish(false);
+    if (!f.count)
+        view.publish(false);
     view.result.body_decision = true;
     const auto& body = state.body;
     const bool requested = state.limit.stamp == f.stamp;
@@ -302,18 +365,21 @@ void apply_body(float& yaw, AntiAimState& state, const AntiAimSettings& c,
             if (clipped < 0) {
                 if (distance >= size && distance < 179.0f) {
                     clear = false;
-                    if (distance > 0) candidate = (179.0f - extent) + yaw;
+                    if (distance > 0)
+                        candidate = (179.0f - extent) + yaw;
                 } else if (distance > 0 && distance < 179.0f) {
                     candidate = (yaw + 179.0f) - std::fabs(body.minimum);
                 }
             } else if (distance <= -size && distance > -179.0f) {
                 clear = false;
-                if (distance < 0) candidate = yaw - (179.0f - extent);
+                if (distance < 0)
+                    candidate = yaw - (179.0f - extent);
             } else if (distance < 0 && distance > -179.0f) {
                 candidate = (yaw + -179.0f) + body.maximum;
             }
         }
-        if (clear) view.publish(false);
+        if (clear)
+            view.publish(false);
     }
     if (f.writable && !view.result.published) {
         yaw = normalize_rotation_pass(candidate);
@@ -321,8 +387,8 @@ void apply_body(float& yaw, AntiAimState& state, const AntiAimSettings& c,
     }
 }
 
-void base_yaw(float& yaw, AntiAimState& state, const AntiAimSettings& c,
-              const AntiAimFrame& f, AntiAimOwnerEffects& effects) {
+void base_yaw(float& yaw, AntiAimState& state, const AntiAimSettings& c, const AntiAimFrame& f,
+              AntiAimOwnerEffects& effects) {
     if (c.freestanding || (c.body && c.body_mode != 0)) {
         anti_aim_freestanding(state.side, state.side_yaw, state.interaction, effects.sides());
     } else {
@@ -336,28 +402,32 @@ void base_yaw(float& yaw, AntiAimState& state, const AntiAimSettings& c,
         yaw = radians * 57.2957763671875f;
     } else if (c.freestanding && state.side_yaw != no_anti_aim_yaw && !std::isnan(state.side_yaw)) {
         yaw = state.side_yaw;
-        if (c.disable_modifiers) return;
+        if (c.disable_modifiers)
+            return;
     } else if (c.yaw == AntiAimYaw::Static) {
         yaw = static_cast<float>(c.yaw_offset);
     } else {
         // At Target can still replace the base when only pitch/body is on.
-        if (c.at_target) anti_aim_target_yaw(yaw, true, effects.sides());
+        if (c.at_target)
+            anti_aim_target_yaw(yaw, true, effects.sides());
         if (c.yaw == AntiAimYaw::Backward) {
             yaw += 180.0f;
             yaw = static_cast<float>(c.yaw_offset) + yaw;
         }
     }
-    if (enabled) modify_yaw(yaw, state, c, f, effects);
+    if (enabled)
+        modify_yaw(yaw, state, c, f, effects);
 }
 
 } // namespace
 
-bool record_anti_aim_drop(AntiAimState& state, const AntiAimFrame& f,
-                          const AntiAimDropInputs& in, std::string_view text) {
+bool record_anti_aim_drop(AntiAimState& state, const AntiAimFrame& f, const AntiAimDropInputs& in,
+                          std::string_view text) {
     if (!in.actor || state.last_stamp != f.stamp ||
-        text.substr(0, text.find('\0')).find("drop") == std::string_view::npos) return false;
+        text.substr(0, text.find('\0')).find("drop") == std::string_view::npos)
+        return false;
     const bool accepted = !in.weapon || ((in.item_49 ? in.first_query : in.second_query) &&
-        (!in.data_present || !in.category_zero || in.third_query));
+                                         (!in.data_present || !in.category_zero || in.third_query));
     if (state.veto.stale_marker || !accepted) {
         state.veto.stale_marker = 0;
         return false;
@@ -367,7 +437,8 @@ bool record_anti_aim_drop(AntiAimState& state, const AntiAimFrame& f,
 }
 
 void save_anti_aim_yaw(AntiAimState& state, const AntiAimFrame& f, const AntiAimCommand& cmd) {
-    if (!f.writable || f.published) state.published_yaw = cmd.angles.yaw;
+    if (!f.writable || f.published)
+        state.published_yaw = cmd.angles.yaw;
 }
 
 void with_anti_aim_yaw(const AntiAimState& state, AntiAimYawEffects& effects) {
@@ -383,19 +454,23 @@ void with_anti_aim_yaw(const AntiAimState& state, AntiAimYawEffects& effects) {
     destination = saved;
 }
 
-AntiAimResult anti_aim_owner(AntiAimState& state, AntiAimCommand& cmd,
-                             const AntiAimSettings& c, const AntiAimFrame& f,
-                             const AntiAimWeapon& w, AntiAimOwnerEffects& effects) {
+AntiAimResult anti_aim_owner(AntiAimState& state, AntiAimCommand& cmd, const AntiAimSettings& c,
+                             const AntiAimFrame& f, const AntiAimWeapon& w,
+                             AntiAimOwnerEffects& effects) {
     AntiAimResult result{};
     result.published = f.published;
     result.forced = f.forced;
     VetoView view(effects, f, result);
-    const auto finish = [&](AntiAimExit exit) { result.exit = exit; return result; };
+    const auto finish = [&](AntiAimExit exit) {
+        result.exit = exit;
+        return result;
+    };
     const bool pitch_on = c.pitch != AntiAimPitch::Disabled;
     if (!f.command_present || f.disabled || !c.enabled ||
         !(pitch_on || c.yaw != AntiAimYaw::Disabled || c.freestanding || c.body))
         return finish(AntiAimExit::Disabled);
-    if (pending_drop_veto(state.veto, view)) return finish(AntiAimExit::PendingDrop);
+    if (pending_drop_veto(state.veto, view))
+        return finish(AntiAimExit::PendingDrop);
     if (!f.count) {
         state.body.reference = f.initial_reference;
         state.body.time = f.initial_time;
@@ -403,13 +478,17 @@ AntiAimResult anti_aim_owner(AntiAimState& state, AntiAimCommand& cmd,
     if (f.movement == 8 || f.flag_40 || freeze_timer(f) || !f.animation_present)
         return finish(AntiAimExit::Blocked);
     if (w.present) {
-        if (!w.data_present) return finish(AntiAimExit::Weapon);
+        if (!w.data_present)
+            return finish(AntiAimExit::Weapon);
         if (w.category_nine) {
-            if (history_gate(w, cmd, view)) return finish(AntiAimExit::Weapon);
-        } else if (attack_gate(w, cmd, f)) return finish(AntiAimExit::Attack);
+            if (history_gate(w, cmd, view))
+                return finish(AntiAimExit::Weapon);
+        } else if (attack_gate(w, cmd, f))
+            return finish(AntiAimExit::Attack);
     }
     if (f.movement == 9 && (cmd.buttons & movement_mask)) {
-        if (!pitch_on || result.forced || f.maximum < 4) return finish(AntiAimExit::Movement);
+        if (!pitch_on || result.forced || f.maximum < 4)
+            return finish(AntiAimExit::Movement);
         if (f.count < f.maximum) {
             view.publish(false);
             return finish(AntiAimExit::Movement);
@@ -424,15 +503,19 @@ AntiAimResult anti_aim_owner(AntiAimState& state, AntiAimCommand& cmd,
         return finish(AntiAimExit::Use);
 
     state.last_stamp = f.stamp;
-    if (!f.count) ++state.phase;
+    if (!f.count)
+        ++state.phase;
     if (!state.interaction && (f.original_buttons & movement_mask)) {
         state.side = no_anti_aim_side;
         state.side_yaw = no_anti_aim_yaw;
     }
     auto& angles = cmd.angles;
-    if (held && static_cast<int>(c.pitch) > 0 && special) angles.pitch = 89;
-    else if (state.pitch.stamp == f.stamp) angles.pitch = state.pitch.value;
-    else if (c.pitch == AntiAimPitch::Down) angles.pitch = 89;
+    if (held && static_cast<int>(c.pitch) > 0 && special)
+        angles.pitch = 89;
+    else if (state.pitch.stamp == f.stamp)
+        angles.pitch = state.pitch.value;
+    else if (c.pitch == AntiAimPitch::Down)
+        angles.pitch = 89;
     else if (c.pitch == AntiAimPitch::FakeDown)
         angles.pitch = f.restrict_angles ? 89.0f : -540.0f - f.pitch_adjustment;
     else if (c.pitch == AntiAimPitch::FakeUp)
@@ -444,8 +527,8 @@ AntiAimResult anti_aim_owner(AntiAimState& state, AntiAimCommand& cmd,
             angles.yaw = state.saved_yaw;
             return finish(AntiAimExit::SavedYaw);
         }
-        state.saved_extended = AntiAimAngles{
-            pitch_on ? 89.0f : angles.pitch, state.saved_yaw, angles.roll};
+        state.saved_extended =
+            AntiAimAngles{pitch_on ? 89.0f : angles.pitch, state.saved_yaw, angles.roll};
     }
 
     base_yaw(angles.yaw, state, c, f, effects);
@@ -459,7 +542,8 @@ AntiAimResult anti_aim_owner(AntiAimState& state, AntiAimCommand& cmd,
     state.inverter_active = neverlose::recovered::inverter_active_from_result_block(decision) != 0;
     if (f.original_yaw != angles.yaw && !std::isunordered(f.original_yaw, angles.yaw))
         angles.yaw = normalize_rotation_pass(angles.yaw);
-    if (!previous && state.interaction) state.saved_yaw = angles.yaw;
+    if (!previous && state.interaction)
+        state.saved_yaw = angles.yaw;
     return finish(AntiAimExit::Angles);
 }
 
@@ -477,7 +561,8 @@ void reset_anti_aim_session(AntiAimState& state) {
 }
 
 void reset_anti_aim_overrides(AntiAimState& state, std::int32_t count) {
-    if (count) return;
+    if (count)
+        return;
     state.hidden_pitch.reset();
     state.hidden_yaw.reset();
     state.extended_pitch.reset();
@@ -487,12 +572,16 @@ void reset_anti_aim_overrides(AntiAimState& state, std::int32_t count) {
 }
 
 std::optional<AntiAimAngles> extended_anti_aim(const AntiAimState& state, const AntiAimSettings& c,
-    const AntiAimFrame& f, const AntiAimExtendedInputs& inputs) {
-    if ((f.writable && !f.published) || !extended_allowed(c, f) ||
-        f.movement == 8 || f.flag_40 || f.frozen) return std::nullopt;
-    if (state.saved_extended) return state.saved_extended;
+                                               const AntiAimFrame& f,
+                                               const AntiAimExtendedInputs& inputs) {
+    if ((f.writable && !f.published) || !extended_allowed(c, f) || f.movement == 8 || f.flag_40 ||
+        f.frozen)
+        return std::nullopt;
+    if (state.saved_extended)
+        return state.saved_extended;
     const auto source_yaw = inputs.alternate ? inputs.alternate_yaw : inputs.command_yaw;
-    const bool use_pitch = inputs.use_predicate && (inputs.buttons & use) && f.class_three && f.use_allowed;
+    const bool use_pitch =
+        inputs.use_predicate && (inputs.buttons & use) && f.class_three && f.use_allowed;
     AntiAimAngles out{};
     out.pitch = use_pitch ? 89.0f : state.extended_pitch.value_or(static_cast<float>(c.extended_pitch));
     if (!use_pitch && inputs.clamp_pitch)
@@ -508,11 +597,12 @@ std::optional<AntiAimAngles> extended_anti_aim(const AntiAimState& state, const 
 bool hidden_anti_aim(AntiAimState& state, AntiAimCommand& cmd, const AntiAimSettings& c,
                      const AntiAimFrame& f, const AntiAimHiddenTiming& timing,
                      AntiAimHiddenEffects& effects) {
-    if (c.yaw == AntiAimYaw::Disabled || !c.hidden || state.veto.stale_marker ||
-        state.interaction || state.last_stamp != f.stamp || (cmd.buttons & use))
+    if (c.yaw == AntiAimYaw::Disabled || !c.hidden || state.veto.stale_marker || state.interaction ||
+        state.last_stamp != f.stamp || (cmd.buttons & use))
         return false;
     const auto margin = timing.counter >= timing.first && timing.counter >= timing.second ? 1u : 2u;
-    if (std::bit_cast<std::int32_t>(timing.tick_base + margin) >= timing.boundary) return false;
+    if (std::bit_cast<std::int32_t>(timing.tick_base + margin) >= timing.boundary)
+        return false;
     float offset;
     if (state.hidden_yaw) {
         offset = *state.hidden_yaw;
@@ -525,14 +615,16 @@ bool hidden_anti_aim(AntiAimState& state, AntiAimCommand& cmd, const AntiAimSett
     }
     const bool publish = f.writable && !f.publication_blocked;
     for (std::int32_t i = 0; i < f.count; ++i) {
-        if (publish) effects.write_published_byte(0);
+        if (publish)
+            effects.write_published_byte(0);
         if (auto* prior = effects.previous(f.sequence + static_cast<std::uint32_t>(i) + 1u)) {
             const auto before = *prior;
             prior->yaw = normalize_rotation_pass(before.yaw - offset);
             effects.finish(before, *prior, true);
         }
     }
-    if (publish) effects.write_published_byte(f.published);
+    if (publish)
+        effects.write_published_byte(f.published);
     const auto before = cmd.angles;
     cmd.angles.yaw = normalize_rotation_pass(before.yaw - offset);
     if (state.hidden_pitch) {

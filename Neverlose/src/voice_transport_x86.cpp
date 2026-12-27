@@ -9,57 +9,64 @@ namespace fc {
 namespace {
 
 static_assert(sizeof(void*) == 4);
-using ReadyQuery = bool (__thiscall *)(void* receiver);
-using ChannelQuery = void* (__thiscall *)(void* receiver);
+using ReadyQuery = bool(__thiscall*)(void* receiver);
+using ChannelQuery = void*(__thiscall*)(void* receiver);
 // The caller does not consume the send routine's return register.
-using ChannelSend = void (__thiscall *)(void* receiver, void* message,
-                                       bool force_reliable, bool voice);
+using ChannelSend = void(__thiscall*)(void* receiver, void* message, bool force_reliable, bool voice);
 
-template<class Function>
-Function entry_at(void* object, std::size_t byte_offset) noexcept {
+template <class Function> Function entry_at(void* object, std::size_t byte_offset) noexcept {
     static_assert(sizeof(Function) == sizeof(void*));
-    if (!object) return nullptr;
+    if (!object)
+        return nullptr;
     const std::uint8_t* table{};
     std::memcpy(&table, object, sizeof(table));
-    if (!table) return nullptr;
+    if (!table)
+        return nullptr;
     Function entry{};
     std::memcpy(&entry, table + byte_offset, sizeof(entry));
     return entry;
 }
 
-template<class Value>
-void store(std::uint8_t* destination, const Value& value) noexcept {
+template <class Value> void store(std::uint8_t* destination, const Value& value) noexcept {
     std::memcpy(destination, &value, sizeof(value));
 }
 
 } // namespace
 
-NativeVoiceTransport::NativeVoiceTransport(NativeVoiceBindings bindings)
-    : bindings_(bindings) {
-    if (!bindings_.engine) return;
+NativeVoiceTransport::NativeVoiceTransport(NativeVoiceBindings bindings) : bindings_(bindings) {
+    if (!bindings_.engine)
+        return;
     if (!bindings_.ctor || !bindings_.dtor || !bindings_.status_logger)
-        throw std::invalid_argument("present native voice engine requires ctor, dtor and logger bindings");
+        throw std::invalid_argument(
+            "present native voice engine requires ctor, dtor and logger bindings");
     if (!entry_at<ReadyQuery>(bindings_.engine, ready_query_offset) ||
         !entry_at<ChannelQuery>(bindings_.engine, channel_query_offset))
         throw std::invalid_argument("native voice engine query entries are missing");
 }
 
-bool NativeVoiceTransport::engine_present() { return bindings_.engine != nullptr; }
+bool NativeVoiceTransport::engine_present() {
+    return bindings_.engine != nullptr;
+}
 
 bool NativeVoiceTransport::engine_ready() {
-    if (!bindings_.engine) return false;
+    if (!bindings_.engine)
+        return false;
     const auto query = entry_at<ReadyQuery>(bindings_.engine, ready_query_offset);
-    if (!query) throw std::invalid_argument("native voice ready query entry is missing");
+    if (!query)
+        throw std::invalid_argument("native voice ready query entry is missing");
     return query(bindings_.engine);
 }
 
 bool NativeVoiceTransport::acquire_channel() {
     channel_ = nullptr;
-    if (!bindings_.engine) return false;
+    if (!bindings_.engine)
+        return false;
     const auto query = entry_at<ChannelQuery>(bindings_.engine, channel_query_offset);
-    if (!query) throw std::invalid_argument("native voice channel query entry is missing");
+    if (!query)
+        throw std::invalid_argument("native voice channel query entry is missing");
     channel_ = query(bindings_.engine);
-    if (!channel_) return false;
+    if (!channel_)
+        return false;
     if (!entry_at<ChannelSend>(channel_, channel_send_offset))
         throw std::invalid_argument("native voice channel send entry is missing");
     return true;
@@ -87,14 +94,17 @@ void NativeVoiceTransport::construct_message(const ResearchVoiceMessage20& messa
 }
 
 void NativeVoiceTransport::send_message(bool force_reliable, bool voice) noexcept {
-    if (!message_live_ || !channel_) std::terminate();
+    if (!message_live_ || !channel_)
+        std::terminate();
     const auto send = entry_at<ChannelSend>(channel_, channel_send_offset);
-    if (!send) std::terminate();
+    if (!send)
+        std::terminate();
     send(channel_, message_.data(), force_reliable, voice);
 }
 
 void NativeVoiceTransport::destroy_message() noexcept {
-    if (!message_live_ || !bindings_.dtor) std::terminate();
+    if (!message_live_ || !bindings_.dtor)
+        std::terminate();
     bindings_.dtor(message_.data());
     message_live_ = false;
 }

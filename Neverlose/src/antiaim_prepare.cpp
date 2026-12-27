@@ -6,23 +6,29 @@
 namespace fc {
 namespace {
 static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559);
-float scalar(std::uint32_t bits) noexcept { return std::bit_cast<float>(bits); }
+
+float scalar(std::uint32_t bits) noexcept {
+    return std::bit_cast<float>(bits);
+}
+
 float multiply(float left, float right) noexcept {
     volatile float value = left * right;
     return value;
 }
+
 float add(float left, float right) noexcept {
     volatile float value = left + right;
     return value;
 }
+
 float divide(float left, float right) noexcept {
     volatile float value = left / right;
     return value;
 }
 }
 
-AntiAimPrepareOutcome prepare_anti_aim_ordinary(
-    AntiAimPrepareState& state, AntiAimPrepareEffects& effects) {
+AntiAimPrepareOutcome prepare_anti_aim_ordinary(AntiAimPrepareState& state,
+                                                AntiAimPrepareEffects& effects) {
     state.applied_byte = 0;
     state.eligible_byte = 0;
     effects.nested_prepare(state);
@@ -30,12 +36,15 @@ AntiAimPrepareOutcome prepare_anti_aim_ordinary(
         state.clear_word28 = 0;
         state.clear_words30.fill(0);
     }
-    if (!effects.body_yaw_enabled()) return AntiAimPrepareOutcome::BodyYawDisabled;
-    if (effects.mode_blocked()) return AntiAimPrepareOutcome::ModeBlocked;
+    if (!effects.body_yaw_enabled())
+        return AntiAimPrepareOutcome::BodyYawDisabled;
+    if (effects.mode_blocked())
+        return AntiAimPrepareOutcome::ModeBlocked;
     const auto first_entity = effects.current_entity();
     if ((effects.entity_flags(first_entity) & 0x40u) != 0)
         return AntiAimPrepareOutcome::EntityFlagBlocked;
-    if (effects.freeze_period()) return AntiAimPrepareOutcome::FreezePeriod;
+    if (effects.freeze_period())
+        return AntiAimPrepareOutcome::FreezePeriod;
     if (effects.published_state_blocker() != 0)
         return AntiAimPrepareOutcome::PublishedStateBlocked;
     if ((effects.command_buttons() & 0x63Au) != 0)

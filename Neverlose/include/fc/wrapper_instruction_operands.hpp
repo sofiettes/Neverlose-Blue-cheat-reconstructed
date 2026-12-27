@@ -15,8 +15,7 @@ namespace fc {
 class WrapperInstructionOperands {
 public:
     virtual ~WrapperInstructionOperands() = default;
-    virtual std::uint32_t instruction_operand_word(
-        std::uint32_t immediate_cell) = 0;
+    virtual std::uint32_t instruction_operand_word(std::uint32_t immediate_cell) = 0;
 };
 
 } // namespace fc

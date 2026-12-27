@@ -14,17 +14,17 @@ namespace fc {
 struct ResolverHistoryInput {
     std::uint32_t shot{};
     ShotPairEntity entity{};
-    std::uint32_t target_context{};  // 41343B20 result
+    std::uint32_t target_context{}; // 41343B20 result
     std::span<const ShotPairBits3> impacts{};
     bool target_hurt{};
-    bool compare_impacts{};          // low byte of fourth stack argument
+    bool compare_impacts{}; // low byte of fourth stack argument
     std::span<const ShotPairBits3> comparison_impacts{};
 };
 
 struct ResolverHistoryResult {
-    std::uint32_t entry{};           // original sequence entry
-    std::uint32_t reason{};          // classifier local +7C
-    std::uint32_t state{};           // entry +14
+    std::uint32_t entry{};  // original sequence entry
+    std::uint32_t reason{}; // classifier local +7C
+    std::uint32_t state{};  // entry +14
 };
 
 struct ResolverReplayMatrixCopy {
@@ -51,13 +51,16 @@ public:
     // The time call at 414C1BD8, after the caller's FSTP to binary32.
     virtual std::uint32_t float_virtual30_return_bits(std::uint32_t receiver) = 0;
     virtual std::uint8_t gate_41b71c70() = 0;
+
     // A standalone classifier may supply an already selected and corrected
     // snapshot. The byte-region replay binding implements all three stages.
     virtual const ResolverReplayFeedback* replay_feedback() const { return nullptr; }
+
     virtual void save_replay_413f8ab0() {}
+
     virtual void copy_replay_snapshot(std::uint32_t snapshot, std::uint32_t source);
-    virtual void correct_replay_record_414b53f0(std::uint32_t snapshot,
-        std::uint32_t record, float time, bool use_entry_height);
+    virtual void correct_replay_record_414b53f0(std::uint32_t snapshot, std::uint32_t record,
+                                                float time, bool use_entry_height);
     // Both replay paths pass the trailing one to 413FA900. The source picks
     // the angles and matrix bank. Engine effects remain in the four phases.
     virtual void begin_replay_413fa900(std::uint32_t snapshot, const ShotPairApplyInput& input) = 0;
@@ -71,7 +74,7 @@ public:
     virtual ShotPairTraceResult trace(const ShotPairTraceRequest& request) = 0;
     // Called at end == capacity. Enlarge the vector and insert the pair.
     virtual void grow_insert_414babe0(std::uint32_t descriptor, std::uint32_t end,
-                                       ShotPairBits2 pair) = 0;
+                                      ShotPairBits2 pair) = 0;
 };
 
 // No value for an absent entity/context, empty impact list or missing sequence.
@@ -80,7 +83,7 @@ public:
 // and unrelated classifier side effects. Engine operations
 // and vector allocation remain external. A failed effect retains preceding writes.
 // SSE2, nearest-even, masked exceptions, gradual underflow and strict FP.
-std::optional<ResolverHistoryResult> update_resolver_history_ordinary(
-    const ResolverHistoryInput& input, ResolverHistoryEffects& effects);
+std::optional<ResolverHistoryResult> update_resolver_history_ordinary(const ResolverHistoryInput& input,
+                                                                      ResolverHistoryEffects& effects);
 
 } // namespace fc

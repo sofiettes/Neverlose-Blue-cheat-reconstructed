@@ -17,52 +17,57 @@ HookBegin HookPublication::PublishingBackend::begin() noexcept {
     return inner_.begin();
 }
 
-bool HookPublication::PublishingBackend::attach(HookSlot& slot,
-                                                 HookEndpoint replacement) noexcept {
-    if (!inner_.attach(slot, replacement)) return false;
+bool HookPublication::PublishingBackend::attach(HookSlot& slot, HookEndpoint replacement) noexcept {
+    if (!inner_.attach(slot, replacement))
+        return false;
     // The native backend copies DetourAttachEx's completed trampoline output
     // before returning. Publish before HookTransactions invokes commit().
-    if (!slot.trampoline_word) return false;
+    if (!slot.trampoline_word)
+        return false;
     owner_.publish_trampoline(slot.trampoline_word);
     return true;
 }
 
-bool HookPublication::PublishingBackend::detach(HookSlot& slot,
-                                                 HookEndpoint replacement) noexcept {
+bool HookPublication::PublishingBackend::detach(HookSlot& slot, HookEndpoint replacement) noexcept {
     return inner_.detach(slot, replacement);
 }
 
 HookCommit HookPublication::PublishingBackend::commit() noexcept {
     const auto result = inner_.commit();
-    if (result == HookCommit::Reverted) owner_.publish_trampoline(0);
+    if (result == HookCommit::Reverted)
+        owner_.publish_trampoline(0);
     return result;
 }
 
 bool HookPublication::PublishingBackend::abort() noexcept {
-    if (!inner_.abort()) return false;
+    if (!inner_.abort())
+        return false;
     owner_.publish_trampoline(0);
     return true;
 }
 
 HookPublication::CallLease::CallLease(CallLease&& other) noexcept
-    : owner_(std::exchange(other.owner_, nullptr)) {}
+    : owner_(std::exchange(other.owner_, nullptr)) {
+}
 
-HookPublication::CallLease&
-HookPublication::CallLease::operator=(CallLease&& other) noexcept {
+HookPublication::CallLease& HookPublication::CallLease::operator=(CallLease&& other) noexcept {
     if (this != &other) {
-        if (owner_) owner_->leave();
+        if (owner_)
+            owner_->leave();
         owner_ = std::exchange(other.owner_, nullptr);
     }
     return *this;
 }
 
 HookPublication::CallLease::~CallLease() noexcept {
-    if (owner_) owner_->leave();
+    if (owner_)
+        owner_->leave();
 }
 
 HookPublication::HookPublication(HookBackend& backend) noexcept
     : publishing_backend_(backend, *this), hooks_(publishing_backend_),
-      owner_(std::this_thread::get_id()) {}
+      owner_(std::this_thread::get_id()) {
+}
 
 HookEndpoint HookPublication::published_trampoline() const noexcept {
     // A callback's lock occurs after the publisher unlocks before Commit,
@@ -79,8 +84,10 @@ void HookPublication::publish_trampoline(HookEndpoint value) noexcept {
 HookPublication::~HookPublication() noexcept {
     // Neither an attached hook nor an uncertain transaction may outlive the
     // callback state in a continuing process. The service has the same rule.
-    if (state_ != State::Dormant && state_ != State::Stopped) std::terminate();
-    if (in_flight() != 0) std::terminate();
+    if (state_ != State::Dormant && state_ != State::Stopped)
+        std::terminate();
+    if (in_flight() != 0)
+        std::terminate();
 }
 
 std::size_t HookPublication::in_flight() const noexcept {
@@ -92,15 +99,16 @@ std::optional<HookPublication::CallLease> HookPublication::try_enter() noexcept 
     for (;;) {
         if ((value & closed_bit) || (value & count_mask) == count_mask)
             return std::nullopt;
-        if (admissions_.compare_exchange_weak(value, value + 1,
-                std::memory_order_acq_rel, std::memory_order_acquire))
+        if (admissions_.compare_exchange_weak(value, value + 1, std::memory_order_acq_rel,
+                                              std::memory_order_acquire))
             return CallLease(*this);
     }
 }
 
 void HookPublication::leave() noexcept {
     const auto before = admissions_.fetch_sub(1, std::memory_order_acq_rel);
-    if ((before & count_mask) == 0) std::terminate();
+    if ((before & count_mask) == 0)
+        std::terminate();
     if ((before & count_mask) == 1 && (before & closed_bit)) {
         // Coordinate with wait_for_drain's mutex so its predicate/park step
         // cannot miss the final lease notification.
@@ -119,7 +127,8 @@ bool HookPublication::wait_for_drain(std::chrono::milliseconds timeout) noexcept
 }
 
 void HookPublication::open() noexcept {
-    if (admissions_.load(std::memory_order_acquire) != closed_bit) std::terminate();
+    if (admissions_.load(std::memory_order_acquire) != closed_bit)
+        std::terminate();
     admissions_.store(0, std::memory_order_release);
 }
 
@@ -143,12 +152,12 @@ HookPublication::InstallResult HookPublication::install(HookSpec spec) {
         state_ = State::Uncertain;
         return {InstallCode::Uncertain, result};
     }
-    if (published_trampoline() != 0) std::terminate();
+    if (published_trampoline() != 0)
+        std::terminate();
     return {InstallCode::Rejected, result};
 }
 
-HookPublication::ShutdownResult
-HookPublication::shutdown(std::chrono::milliseconds timeout) noexcept {
+HookPublication::ShutdownResult HookPublication::shutdown(std::chrono::milliseconds timeout) noexcept {
     if (std::this_thread::get_id() != owner_)
         return {ShutdownCode::WrongThread, std::nullopt, in_flight()};
     if (state_ == State::Dormant || state_ == State::Stopped)
@@ -172,7 +181,8 @@ HookPublication::shutdown(std::chrono::milliseconds timeout) noexcept {
         state_ = State::Uncertain;
         return {ShutdownCode::Uncertain, result, 0};
     }
-    if (result == HookStatus::NoChange) std::terminate();
+    if (result == HookStatus::NoChange)
+        std::terminate();
     return {ShutdownCode::Retryable, result, 0};
 }
 

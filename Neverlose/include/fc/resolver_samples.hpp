@@ -40,10 +40,9 @@ public:
 
     virtual std::uint32_t state_41b70930(std::uint32_t object) = 0;
     virtual float sequence_41b65a10(std::uint32_t object, std::uint32_t model,
-        std::uint32_t sequence) = 0;
-    virtual void vector_41b74940(std::uint32_t object, std::uint32_t model,
-        std::uint32_t sequence, std::array<float, 24>& parameters,
-        std::array<float, 3>& output) = 0;
+                                    std::uint32_t sequence) = 0;
+    virtual void vector_41b74940(std::uint32_t object, std::uint32_t model, std::uint32_t sequence,
+                                 std::array<float, 24>& parameters, std::array<float, 3>& output) = 0;
 
     // Historical ST0 after the caller's store (binary64 only for acos).
     virtual std::uint16_t classify_float_bits(std::uint32_t value) = 0;
@@ -59,8 +58,8 @@ public:
 // Requires a warm property, nonaliased private frame, SSE2 nearest/even,
 // masked exceptions and gradual underflow. No physical ABI, fault or unwind
 // model. The packed reciprocal estimate depends on the processor.
-[[nodiscard]] std::optional<std::uint32_t> select_resolver_sample_ordinary(
-    const ResolverSampleInputs& input, ResolverSampleEffects& effects);
+[[nodiscard]] std::optional<std::uint32_t>
+select_resolver_sample_ordinary(const ResolverSampleInputs& input, ResolverSampleEffects& effects);
 
 // The sample-only part of the changed-context reset at 413537E5..4135383F.
 // Requires writable storage. Models the final DWORD contents of ten wide

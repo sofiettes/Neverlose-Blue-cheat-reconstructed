@@ -20,10 +20,13 @@ static_assert(sizeof(float) == 4 && std::endian::native == std::endian::little);
 // Host remainder for the ordinary numerical projection, with the original
 // non-finite fallback, FSTP32 narrowing and inclusive +/-180 endpoints.
 inline float normalize(float angle) {
-    if (!std::isfinite(angle)) angle = 0.0f;
+    if (!std::isfinite(angle))
+        angle = 0.0f;
     float r = static_cast<float>(std::fmod(static_cast<double>(angle), 360.0));
-    if (r > 180.0f) r -= 360.0f;
-    if (r < -180.0f) r += 360.0f;
+    if (r > 180.0f)
+        r -= 360.0f;
+    if (r < -180.0f)
+        r += 360.0f;
     return r;
 }
 

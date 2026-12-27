@@ -23,6 +23,7 @@ struct HookSpec {
 // a transaction can retain &target_word for a deferred commit/abort/detach.
 struct HookSlot {
     explicit HookSlot(HookEndpoint initial) noexcept : original(initial), target_word(initial) {}
+
     HookSlot(const HookSlot&) = delete;
     HookSlot& operator=(const HookSlot&) = delete;
     const HookEndpoint original;
@@ -56,8 +57,16 @@ public:
 };
 
 enum class HookStatus : std::uint8_t {
-    Applied, NoChange, InvalidSpec, DuplicateRole, CapacityExceeded,
-    BeginRejected, OperationRejected, CommitReverted, Uncertain, Poisoned
+    Applied,
+    NoChange,
+    InvalidSpec,
+    DuplicateRole,
+    CapacityExceeded,
+    BeginRejected,
+    OperationRejected,
+    CommitReverted,
+    Uncertain,
+    Poisoned
 };
 
 struct HookSnapshot {
@@ -74,19 +83,29 @@ struct HookSnapshot {
 class HookTransactions final {
 public:
     static constexpr std::size_t max_hooks = 256;
+
     explicit HookTransactions(HookBackend& backend) noexcept : backend_(backend) {}
+
     ~HookTransactions() noexcept;
     HookTransactions(const HookTransactions&) = delete;
     HookTransactions& operator=(const HookTransactions&) = delete;
 
     HookStatus install(const std::vector<HookSpec>& specs);
     HookStatus detach_all() noexcept;
+
     std::size_t size() const noexcept { return active_.size(); }
+
     bool poisoned() const noexcept { return poisoned_; }
+
     std::optional<HookSnapshot> snapshot(HookRole role) const noexcept;
 
 private:
-    struct Record { HookRole role; HookEndpoint replacement; HookSlot* slot; };
+    struct Record {
+        HookRole role;
+        HookEndpoint replacement;
+        HookSlot* slot;
+    };
+
     void release(std::vector<Record>& records) noexcept;
     HookBackend& backend_;
     std::vector<Record> active_;
@@ -108,13 +127,21 @@ public:
     bool abort() noexcept override;
 
     void reject_next_begin() noexcept { reject_begin_ = true; }
+
     void reject_attach_call(std::size_t n) noexcept { reject_attach_at_ = n; }
+
     void reject_detach_call(std::size_t n) noexcept { reject_detach_at_ = n; }
+
     void revert_next_commit() noexcept { revert_commit_ = true; }
+
     std::size_t slot_count() const noexcept { return slots_.size(); }
+
     std::size_t pending_count() const noexcept { return pending_count_; }
+
     bool transaction_open() const noexcept { return transaction_open_; }
+
     std::size_t last_commit_write_count() const noexcept { return last_commit_write_count_; }
+
     std::uintptr_t last_commit_write_address(std::size_t i) const noexcept;
     HookEndpoint last_commit_old_value(std::size_t i) const noexcept;
     HookEndpoint last_commit_new_value(std::size_t i) const noexcept;
@@ -124,6 +151,7 @@ private:
         HookEndpoint* target_word{};
         HookEndpoint next_value{};
     };
+
     std::vector<std::unique_ptr<HookSlot>> slots_;
     std::array<Pending, HookTransactions::max_hooks> pending_{};
     std::array<std::uintptr_t, HookTransactions::max_hooks> last_commit_addresses_{};

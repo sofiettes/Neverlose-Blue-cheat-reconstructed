@@ -8,7 +8,10 @@
 namespace fc {
 
 enum class PointScalarLossEnvironment {
-    InitialMaterialConvar, ExitContentsFallback, ExitSurfaceLookup, ExitMaterialConvar,
+    InitialMaterialConvar,
+    ExitContentsFallback,
+    ExitSurfaceLookup,
+    ExitMaterialConvar,
 };
 
 // Selected trace fields, not a native class/ABI. Endpoint is explicitly zeroed
@@ -20,9 +23,9 @@ struct PointScalarLossExitTrace {
 };
 
 struct PointScalarLossExitRequest {
-    PointScalarBits3 start{}; // Context+50.
+    PointScalarBits3 start{};     // Context+50.
     PointScalarBits3 direction{}; // Context+38.
-    std::uint32_t bound_bits{}; // MINSS(90, derived bound).
+    std::uint32_t bound_bits{};   // MINSS(90, derived bound).
 };
 
 class UnsupportedPointScalarLossPath final : public std::runtime_error {
@@ -36,20 +39,20 @@ public:
 class PointScalarLossEffects {
 public:
     virtual ~PointScalarLossEffects() = default;
-    virtual std::uint32_t penetration_bits(PointScalarToken weapon) = 0; // Weapon+100.
-    virtual std::uint16_t surface_material(PointScalarToken surface) = 0; // +60.
+    virtual std::uint32_t penetration_bits(PointScalarToken weapon) = 0;       // Weapon+100.
+    virtual std::uint16_t surface_material(PointScalarToken surface) = 0;      // +60.
     virtual std::uint32_t surface_modifier_bits(PointScalarToken surface) = 0; // +58.
     virtual bool actor_matches(PointScalarToken actor, PointScalarToken traced_entity) = 0; // 41B70A30.
     virtual bool environment_matches(PointScalarLossEnvironment stage) = 0;
     virtual std::uint32_t material_convar_bits() = 0; // Historical virtual+30 ST0 narrowed to float.
-    virtual PointScalarToken secondary_convar() = 0; // 42500A1C; zero rejects.
+    virtual PointScalarToken secondary_convar() = 0;  // 42500A1C; zero rejects.
     virtual std::uint32_t secondary_convar_bits(PointScalarToken convar) = 0;
     // Native 413715B0. False may retain or mutate output; do not clear it or
     // manufacture a surface index on failure. Context/replay mutation is external.
     virtual bool find_exit(PointScalarContext& context, const PointScalarLossExitRequest& request,
                            PointScalarLossExitTrace& output) = 0;
-    virtual std::uint32_t point_contents(const PointScalarBits3& point,
-        std::uint32_t mask, PointScalarToken entity) = 0; // Vtable+0, entity=0.
+    virtual std::uint32_t point_contents(const PointScalarBits3& point, std::uint32_t mask,
+                                         PointScalarToken entity) = 0;    // Vtable+0, entity=0.
     virtual PointScalarToken exit_surface(std::int32_t signed_index) = 0; // Vtable+14; zero rejects.
 };
 
@@ -66,8 +69,8 @@ public:
 // Supported FP controls: x86 SSE2, nearest/even, masked exceptions, gradual
 // underflow. SSE operand/rounding order and unordered choices are preserved;
 // full FP-status/NaN-payload parity is not claimed. Compile without reassociation.
-bool apply_point_scalar_loss_ordinary(PointScalarContext& context,
-    PointScalarToken initial_surface, PointScalarLossEffects& effects,
+bool apply_point_scalar_loss_ordinary(
+    PointScalarContext& context, PointScalarToken initial_surface, PointScalarLossEffects& effects,
     std::optional<std::int16_t> initial_exit_surface_index = std::nullopt);
 
 } // namespace fc

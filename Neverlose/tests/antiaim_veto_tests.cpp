@@ -10,14 +10,18 @@
 
 namespace {
 unsigned checks{};
+
 void check(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
     ++checks;
 }
+
 struct CallbackFailure {};
 
 using Flag = fc::AntiAimVetoFlag;
 using State = fc::AntiAimVetoState;
+
 struct Effects final : fc::AntiAimVetoEffects {
     State& state;
     std::uint32_t stamp{};
@@ -32,32 +36,44 @@ struct Effects final : fc::AntiAimVetoEffects {
     std::uint8_t guard_marker{}, command_marker{};
 
     explicit Effects(State& value) : state(value) {}
+
     void step(std::string_view value) {
         trace.emplace_back(value);
-        if (fail_at == value) throw CallbackFailure{};
+        if (fail_at == value)
+            throw CallbackFailure{};
     }
-    std::uint32_t current_stamp() override { step("stamp"); return stamp; }
+
+    std::uint32_t current_stamp() override {
+        step("stamp");
+        return stamp;
+    }
+
     std::uint8_t read_flag(Flag flag) override {
         const auto index = static_cast<unsigned>(flag);
         constexpr std::array names{"a", "b", "c", "enabled"};
         step(names[index]);
         return flags[index];
     }
+
     void write_published_byte(std::uint8_t value) override {
-        if (fail_after_published_write) published = value;
+        if (fail_after_published_write)
+            published = value;
         step("publish");
         published = value;
     }
+
     bool environment_matches() override {
         guard_marker = state.stale_marker;
         step("guard");
         return supported;
     }
+
     void command(std::string_view value) override {
         check(value == "drop", "native command string differs");
         command_stamp = state.pending_stamp;
         command_marker = state.stale_marker;
-        if (mutate_stamp_in_command) state.pending_stamp = 0x12345678u;
+        if (mutate_stamp_in_command)
+            state.pending_stamp = 0x12345678u;
         step("command");
     }
 };
@@ -70,7 +86,8 @@ void no_pending() {
         check(!fc::pending_drop_veto(state, effects), "sentinel unexpectedly vetoed");
         check(effects.trace.empty(), "sentinel touched an external dependency");
         check(state.pending_stamp == State::no_pending_stamp && state.stale_marker == marker &&
-              effects.published == 0x77, "sentinel changed state");
+                  effects.published == 0x77,
+              "sentinel changed state");
     }
 }
 
@@ -81,9 +98,9 @@ void matching_stamps() {
             Effects effects(state);
             effects.stamp = stamp;
             effects.flags = {static_cast<std::uint8_t>(mask & 1u ? 0x80 : 0),
-                static_cast<std::uint8_t>(mask & 2u ? 2 : 0),
-                static_cast<std::uint8_t>(mask & 4u ? 0xFF : 0),
-                static_cast<std::uint8_t>(mask & 8u ? 0xA5 : 0)};
+                             static_cast<std::uint8_t>(mask & 2u ? 2 : 0),
+                             static_cast<std::uint8_t>(mask & 4u ? 0xFF : 0),
+                             static_cast<std::uint8_t>(mask & 8u ? 0xA5 : 0)};
             effects.supported = false; // Matching path must never consult it.
             check(fc::pending_drop_veto(state, effects), "matching stamp did not veto");
             const bool should_write = (mask & 7u) == 0 && (mask & 8u) != 0;
@@ -93,7 +110,8 @@ void matching_stamps() {
                 expected.emplace_back("c");
                 if ((mask & 4u) == 0) {
                     expected.emplace_back("enabled");
-                    if (should_write) expected.emplace_back("publish");
+                    if (should_write)
+                        expected.emplace_back("publish");
                 }
             }
             check(effects.trace == expected, "matching path read order or lazy dependencies differ");
@@ -113,7 +131,8 @@ void stale_stamps() {
             check(!fc::pending_drop_veto(state, effects), "stale stamp unexpectedly vetoed");
             check(effects.trace == std::vector<std::string>{"stamp", "guard", "command"},
                   "stale path query/command order differs");
-            check(effects.guard_marker == 1 && effects.command_marker == 1 && effects.command_stamp == stamp,
+            check(effects.guard_marker == 1 && effects.command_marker == 1 &&
+                      effects.command_stamp == stamp,
                   "stale marker or stamp was changed at the wrong stage");
             check(state.pending_stamp == State::no_pending_stamp && state.stale_marker == 1,
                   "normal command return did not reset the pending stamp");
@@ -128,11 +147,14 @@ void unsupported_and_callback_failures() {
     guard.stamp = 8;
     guard.supported = false;
     bool rejected{};
-    try { (void)fc::pending_drop_veto(unsupported, guard); }
-    catch (const fc::UnsupportedAntiAimVetoPath&) { rejected = true; }
+    try {
+        (void)fc::pending_drop_veto(unsupported, guard);
+    } catch (const fc::UnsupportedAntiAimVetoPath&) {
+        rejected = true;
+    }
     check(rejected, "opaque environment mismatch became a clean return");
-    check(guard.trace == std::vector<std::string>{"stamp", "guard"} &&
-          unsupported.pending_stamp == 7 && unsupported.stale_marker == 1,
+    check(guard.trace == std::vector<std::string>{"stamp", "guard"} && unsupported.pending_stamp == 7 &&
+              unsupported.stale_marker == 1,
           "unsupported path lost its earlier marker write or submitted a command");
 
     for (const auto failure : {"stamp", "guard", "command"}) {
@@ -141,8 +163,11 @@ void unsupported_and_callback_failures() {
         effects.stamp = 8;
         effects.fail_at = failure;
         bool failed{};
-        try { (void)fc::pending_drop_veto(state, effects); }
-        catch (const CallbackFailure&) { failed = true; }
+        try {
+            (void)fc::pending_drop_veto(state, effects);
+        } catch (const CallbackFailure&) {
+            failed = true;
+        }
         check(failed, "external failure was swallowed or replaced");
         check(state.pending_stamp == 7, "failure fabricated pending-stamp cleanup");
         check(state.stale_marker == (effects.fail_at == "stamp" ? 0x80 : 1),
@@ -158,8 +183,11 @@ void unsupported_and_callback_failures() {
         effects.flags[3] = 1;
         effects.fail_at = complete[index];
         bool failed{};
-        try { (void)fc::pending_drop_veto(state, effects); }
-        catch (const CallbackFailure&) { failed = true; }
+        try {
+            (void)fc::pending_drop_veto(state, effects);
+        } catch (const CallbackFailure&) {
+            failed = true;
+        }
         check(failed, "matching-path failure was swallowed");
         check(effects.trace == std::vector<std::string>(complete.begin(), complete.begin() + index + 1),
               "matching-path effects continued or were reordered after failure");
@@ -174,8 +202,11 @@ void unsupported_and_callback_failures() {
     writer.fail_at = "publish";
     writer.fail_after_published_write = true;
     bool failed{};
-    try { (void)fc::pending_drop_veto(written, writer); }
-    catch (const CallbackFailure&) { failed = true; }
+    try {
+        (void)fc::pending_drop_veto(written, writer);
+    } catch (const CallbackFailure&) {
+        failed = true;
+    }
     check(failed && writer.published == 1 && written.pending_stamp == 7,
           "callback failure rolled back an externally completed byte write");
 }
@@ -183,7 +214,10 @@ void unsupported_and_callback_failures() {
 
 int main() {
     try {
-        no_pending(); matching_stamps(); stale_stamps(); unsupported_and_callback_failures();
+        no_pending();
+        matching_stamps();
+        stale_stamps();
+        unsupported_and_callback_failures();
         std::cout << "anti-aim pending-drop veto checks: " << checks << '\n';
         return 0;
     } catch (const std::exception& error) {

@@ -7,13 +7,20 @@
 
 namespace {
 unsigned checks{};
+
 void require(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
     ++checks;
 }
-template<class Function> void rejects(Function&& function, const char* message) {
+
+template <class Function> void rejects(Function&& function, const char* message) {
     bool rejected = false;
-    try { function(); } catch (const std::exception&) { rejected = true; }
+    try {
+        function();
+    } catch (const std::exception&) {
+        rejected = true;
+    }
     require(rejected, message);
 }
 }
@@ -177,8 +184,11 @@ int main() {
             scripts.load_research_script("allocation_stage = -1");
             scripts.fail_next_allocation_for_test(budget);
             bool failed = false;
-            try { core.dispatch({"writer.alloc", 100 + budget}); }
-            catch (const std::exception&) { failed = true; }
+            try {
+                core.dispatch({"writer.alloc", 100 + budget});
+            } catch (const std::exception&) {
+                failed = true;
+            }
             scripts.fail_next_allocation_for_test(std::numeric_limits<std::size_t>::max());
             require(core.active(), "one-shot Lua allocation failure keeps host coherent");
             scripts.load_research_script("assert(fc_research.set_text(tostring(allocation_stage)))");
@@ -233,12 +243,16 @@ int main() {
                 scripts.load_research_script("voice_allocation_stage = -1");
                 scripts.fail_next_allocation_for_test(budget);
                 bool failed = false;
-                try { core.dispatch({frame_case ? "writer.voice_frame_alloc" : "writer.voice_alloc",
-                                     300 + budget}); }
-                catch (const std::exception&) { failed = true; }
+                try {
+                    core.dispatch(
+                        {frame_case ? "writer.voice_frame_alloc" : "writer.voice_alloc", 300 + budget});
+                } catch (const std::exception&) {
+                    failed = true;
+                }
                 scripts.fail_next_allocation_for_test(std::numeric_limits<std::size_t>::max());
                 require(core.active(), "voice allocation failure keeps host coherent");
-                scripts.load_research_script("assert(fc_research.set_text(tostring(voice_allocation_stage)))");
+                scripts.load_research_script(
+                    "assert(fc_research.set_text(tostring(voice_allocation_stage)))");
                 if (failed && core.text() == "1") {
                     saw_failure = true;
                     fault_budget = budget;

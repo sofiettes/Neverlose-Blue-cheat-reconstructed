@@ -15,18 +15,20 @@ using R = CandidateNativeRegister;
 using B = CandidateNativeFpBytes;
 using Op = CandidateNativeFpOpcode;
 constexpr U CF = 1u, PF = 4u, AF = 0x10u, ZF = 0x40u, SF = 0x80u, OF = 0x800u, All = 0x8D5u;
-[[noreturn]] void reject(const char *reason) {
+
+[[noreturn]] void reject(const char* reason) {
     throw UnsupportedCandidateNativeAbiPath(reason);
 }
 
 class SseReportSource {
     const CandidateNativeCallBoundary entered;
-    CandidateNativeAbiState &cpu;
-    CandidateNativeFpState &fp;
-    CandidateNativeConditionState &flags;
-    RuntimeMathSseReportNativeComponents &c;
+    CandidateNativeAbiState& cpu;
+    CandidateNativeFpState& fp;
+    CandidateNativeConditionState& flags;
+    RuntimeMathSseReportNativeComponents& c;
 
     void set(R reg, U value) { cpu.define_register(reg, value); }
+
     B capture(U token, U width, bool stack) {
         const auto bytes =
             stack ? cpu.read_stack_bytes(token, width) : cpu.storage().read_bytes(token, width);
@@ -37,6 +39,7 @@ class SseReportSource {
         std::copy_n(bytes.begin(), width, value.bytes.begin());
         return value;
     }
+
     U load(U token, bool stack) {
         const auto bytes = capture(token, 4u, stack);
         U value = 0;
@@ -44,6 +47,7 @@ class SseReportSource {
             value |= U(bytes.bytes[byte]) << (8u * byte);
         return value;
     }
+
     void store(U token, U value, bool stack) {
         std::array<std::uint8_t, 4> bytes{};
         for (U byte = 0; byte < 4u; ++byte)
@@ -53,42 +57,51 @@ class SseReportSource {
         else
             cpu.storage().write_bytes(token, bytes);
     }
+
     void load_reg(R destination, R base, U displacement, bool stack) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         const U token = address.read() + displacement, value = load(token, stack);
         set(destination, value);
     }
+
     void store_reg(R base, U displacement, R source, bool stack) {
         const CandidateNativeDeferredWord address(cpu.reg(base)), value(cpu.reg(source));
         const U token = address.read() + displacement, captured = value.read();
         store(token, captured, stack);
     }
+
     void store_literal(R base, U displacement, U value, bool stack) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         store(address.read() + displacement, value, stack);
     }
+
     void lea(R destination, R base, U displacement) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         set(destination, address.read() + displacement);
     }
+
     void push_reg(R reg) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp)), value(cpu.reg(reg));
         const U sp = stack.read(), captured = value.read();
         cpu.push_word_with_captured_esp(sp, captured);
     }
+
     void push_literal(U value) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         cpu.push_word_with_captured_esp(stack.read(), value);
     }
+
     void push_absolute(U token) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         const U sp = stack.read(), value = load(token, false);
         cpu.push_word_with_captured_esp(sp, value);
     }
+
     void pop_reg(R reg) {
         const U value = cpu.pop_word();
         set(reg, value);
     }
+
     void arithmetic_flags(U left, U right, U value) {
         const bool carry = left < right;
         const bool overflow = ((left ^ right) & (left ^ value) & 0x80000000u) != 0;
@@ -97,27 +110,32 @@ class SseReportSource {
                        ((std::popcount(value & 0xFFu) % 2 == 0) ? PF : 0u);
         flags.apply({All, bits, 0});
     }
+
     void subtract_literal(R destination, U right) {
         const CandidateNativeDeferredWord source(cpu.reg(destination));
         const U left = source.read(), value = left - right;
         set(destination, value);
         arithmetic_flags(left, right, value);
     }
+
     void subtract_reg(R destination, R source) {
         const CandidateNativeDeferredWord left(cpu.reg(destination)), right(cpu.reg(source));
         const U a = left.read(), b = right.read(), value = a - b;
         set(destination, value);
         arithmetic_flags(a, b, value);
     }
+
     void compare_literal(R source, U right) {
         const CandidateNativeDeferredWord value(cpu.reg(source));
         const U left = value.read();
         arithmetic_flags(left, right, left - right);
     }
+
     void compare_absolute(U token, U right) {
         const U left = load(token, false);
         arithmetic_flags(left, right, left - right);
     }
+
     void test_self(R source) {
         const CandidateNativeDeferredWord captured(cpu.reg(source));
         const U value = captured.read();
@@ -125,11 +143,14 @@ class SseReportSource {
                        ((std::popcount(value & 0xFFu) % 2 == 0) ? PF : 0u);
         flags.apply({All & ~AF, bits, AF});
     }
+
     bool zero() { return (flags.read(ZF) & ZF) != 0; }
+
     bool greater() {
         const U value = flags.read(ZF | SF | OF);
         return (value & ZF) == 0 && ((value & SF) != 0) == ((value & OF) != 0);
     }
+
     void numeric(U site, Op opcode, U token, bool stack, U input, U output) {
         CandidateNativeFpInstruction request{};
         request.opcode = opcode;
@@ -162,11 +183,13 @@ class SseReportSource {
             reject(
                 "selector reporter FP exception delivered; native continuation is outside ordinary source");
     }
+
     void memory_instruction(U site, Op opcode, R base, U displacement, bool stack, U input, U output) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         const U token = address.read() + displacement;
         numeric(site, opcode, token, stack, input, output);
     }
+
     void decoder_call() {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         const U sp = stack.read();
@@ -176,6 +199,7 @@ class SseReportSource {
         c.indirect.call_420454f0(target, joint.context());
         joint.complete();
     }
+
     void checker_call(RuntimeMathSseReportNativeCheckerSite site) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         const U sp = stack.read();
@@ -185,6 +209,7 @@ class SseReportSource {
         c.indirect.call_checker(site, target, joint.context());
         joint.complete();
     }
+
     void handler_call(RuntimeMathSseReportNativeHandlerSite site) {
         // EDI is the current post-checker value. Capture it and ESP before
         // callback-backed acquisition or the CALL2 return-cell publication.
@@ -199,6 +224,7 @@ class SseReportSource {
         c.indirect.call_handler(site, target, joint.context());
         joint.complete();
     }
+
     void error_slot_child(U site) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         const U sp = stack.read();
@@ -206,15 +232,16 @@ class SseReportSource {
         resolve_runtime_math_error_slot_42026fb4_ordinary(nested, cpu, fp, flags, c.error_context);
     }
 
-  public:
-    SseReportSource(const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu,
-                    CandidateNativeFpState &fp, CandidateNativeConditionState &flags,
-                    RuntimeMathSseReportNativeComponents &c)
+public:
+    SseReportSource(const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu,
+                    CandidateNativeFpState& fp, CandidateNativeConditionState& flags,
+                    RuntimeMathSseReportNativeComponents& c)
         : entered(call), cpu(cpu), fp(fp), flags(flags), c(c) {
         (void)cpu.primitive_context(entered);
         if (cpu.reg(R::Esp).read() != entered.entry_esp)
             reject("selector reporter entry ESP differs from its issued CALL");
     }
+
     void run() {
         U pc = 0x420454D7u;
         for (;;) {
@@ -926,10 +953,11 @@ class SseReportSource {
     }
 };
 } // namespace
-void report_runtime_math_sse_420454d7_ordinary(const CandidateNativeCallBoundary &call,
-                                               CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-                                               CandidateNativeConditionState &flags,
-                                               RuntimeMathSseReportNativeComponents &c) {
+
+void report_runtime_math_sse_420454d7_ordinary(const CandidateNativeCallBoundary& call,
+                                               CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                                               CandidateNativeConditionState& flags,
+                                               RuntimeMathSseReportNativeComponents& c) {
     SseReportSource(call, cpu, fp, flags, c).run();
 }
 } // namespace fc

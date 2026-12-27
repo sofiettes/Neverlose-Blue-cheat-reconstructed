@@ -90,8 +90,7 @@ public:
 // full FP status/NaN-payload parity is not claimed. Compile without fast-math or
 // reassociation. Throws propagate with earlier writes retained, without invented
 // native unwind/restoration. Unsupported paths must not be treated as misses.
-void select_shot_pair_ordinary(ShotPairSelectionOutputs& outputs,
-                               ShotPairEntity expected_entity,
+void select_shot_pair_ordinary(ShotPairSelectionOutputs& outputs, ShotPairEntity expected_entity,
                                ShotPairSelectionEffects& effects);
 
 } // namespace fc

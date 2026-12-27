@@ -24,13 +24,15 @@ class PointPoseGeometryEffects {
 public:
     virtual ~PointPoseGeometryEffects() = default;
     virtual std::span<const PointRayEntry> ray_entries(std::uint32_t candidate_index) = 0;
+
     // Override to use the original descriptor and acquire each field only
     // when selected. Existing providers retain their decoded entry views.
     virtual PointRayEntrySource ray_entry_source(std::uint32_t candidate_index) {
         return ray_entries(candidate_index);
     }
-    virtual std::span<const PointRayPrimitive> pose_primitives(
-        const CandidateResultRecord& candidate, std::uint32_t pose_index) = 0;
+
+    virtual std::span<const PointRayPrimitive> pose_primitives(const CandidateResultRecord& candidate,
+                                                               std::uint32_t pose_index) = 0;
 };
 
 class PointPoseCountEffects : public PointPoseGeometryEffects {
@@ -60,11 +62,11 @@ public:
 // numerical limits are those of test_point_ray_ordinary; native cookie/fault/
 // unwind parity, pointer acquisition and live game bindings are not supplied.
 std::int32_t count_point_poses_ordinary(const CandidatePointResult& point,
-    const CandidateResultRecord& candidate, const PointRayInput& ray,
-    PointPoseCountEffects& effects);
+                                        const CandidateResultRecord& candidate,
+                                        const PointRayInput& ray, PointPoseCountEffects& effects);
 
 std::int32_t count_point_poses_ordinary(CandidatePointConstView point,
-    const CandidateResultRecord& candidate, const PointRayInput& ray,
-    PointPoseCountEffects& effects);
+                                        const CandidateResultRecord& candidate,
+                                        const PointRayInput& ray, PointPoseCountEffects& effects);
 
 } // namespace fc

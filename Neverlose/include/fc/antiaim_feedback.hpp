@@ -16,14 +16,14 @@ struct AntiAimShotTiming {
 struct AntiAimBulletFire {
     bool body_yaw{};
     std::uint32_t options{};
-    std::uint32_t record_index{}; // Zero based, unlike the owner index.
-    float segment_distance{}; // Signed distance to the finite shot segment.
-    float local_pitch{}, local_yaw{}; // 41575170 direction to local origin + (0,0,32).
-    float shot_pitch{}, shot_yaw{}; // Record +20, +24.
-    bool shooter_present{}, shooter_predicate{}; // Index+1 lookup and virtual +278.
+    std::uint32_t record_index{};                  // Zero based, unlike the owner index.
+    float segment_distance{};                      // Signed distance to the finite shot segment.
+    float local_pitch{}, local_yaw{};              // 41575170 direction to local origin + (0,0,32).
+    float shot_pitch{}, shot_yaw{};                // Record +20, +24.
+    bool shooter_present{}, shooter_predicate{};   // Index+1 lookup and virtual +278.
     std::int32_t shooter_index{}, maximum_index{}; // Virtual +28 and checked limit.
     bool parameters_present{};
-    float scalar{}; // Narrowed 4136DF20 result.
+    float scalar{};                          // Narrowed 4136DF20 result.
     std::optional<AntiAimShotTiming> timing; // Absent if no local active weapon.
 };
 
@@ -37,8 +37,15 @@ struct AntiAimPlayerHurt {
 };
 
 enum class AntiAimFeedbackResult {
-    Disabled, InvalidRecord, OutsideSegment, IneligibleEntity, OutsideAngles,
-    MissingParameters, NonpositiveScalar, ReferenceWritten, SelectedWritten
+    Disabled,
+    InvalidRecord,
+    OutsideSegment,
+    IneligibleEntity,
+    OutsideAngles,
+    MissingParameters,
+    NonpositiveScalar,
+    ReferenceWritten,
+    SelectedWritten
 };
 
 // One receiver per session. Zero-initialized storage is an authored starting

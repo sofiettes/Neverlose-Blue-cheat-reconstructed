@@ -18,9 +18,8 @@ struct ShotResultGeometryVector3 {
 // underflow (FTZ/DAZ off). Controls are not changed; arithmetic may set status
 // flags. The native Boolean's NaN/unordered and zero-length behavior is kept;
 // complete floating-point status-flag/NaN-payload parity is not claimed.
-bool shot_result_geometry_predicate(
-    const ShotResultGeometryVector3& point,
-    const ShotResultGeometryVector3& first_impact,
-    const ShotResultGeometryVector3& last_impact) noexcept;
+bool shot_result_geometry_predicate(const ShotResultGeometryVector3& point,
+                                    const ShotResultGeometryVector3& first_impact,
+                                    const ShotResultGeometryVector3& last_impact) noexcept;
 
 } // namespace fc

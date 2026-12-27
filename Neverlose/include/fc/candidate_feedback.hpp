@@ -15,8 +15,8 @@ public:
     // Actual414793D0(candidate,kind3/2), historical ST0 after caller FSTP32.
     // No extra double rounding or completed qualification callback is supplied.
     // The helper may mutate candidate/entry/external state or throw.
-    virtual std::uint32_t prescreen_414793d0_return_bits(
-        CandidateResultRecord& candidate, std::uint32_t kind) = 0;
+    virtual std::uint32_t prescreen_414793d0_return_bits(CandidateResultRecord& candidate,
+                                                         std::uint32_t kind) = 0;
 };
 
 // Complete34-row413F8870 compact cache wrapper. Object is its native unused
@@ -24,7 +24,9 @@ public:
 // entry50/54 or cached/live real compact413FE770. On a miss, result50 is stored
 // before a fresh global stamp54. No whole feedback decision callback is used.
 std::uint32_t read_candidate_feedback_compact_cached_ordinary(std::uint32_t entry,
-    std::uint32_t unused_object, std::uint32_t target, CandidateFeedbackEffects& effects);
+                                                              std::uint32_t unused_object,
+                                                              std::uint32_t target,
+                                                              CandidateFeedbackEffects& effects);
 
 // Complete83-row414AB5D0 candidate stage, directly joined to both real cache
 // wrappers/readers. The captured query byte precedes E0/DC/E4 initial clears.
@@ -43,6 +45,7 @@ std::uint32_t read_candidate_feedback_compact_cached_ordinary(std::uint32_t entr
 // FP: SSE2 nearest/even, masked exceptions, gradual underflow, strict compile;
 // full status/NaN payload identity is unproved. This is not a complete resolver.
 void prepare_candidate_feedback_ordinary(CandidateResultRecord& candidate,
-    std::uint32_t reference_token, CandidateFeedbackEffects& effects);
+                                         std::uint32_t reference_token,
+                                         CandidateFeedbackEffects& effects);
 
 } // namespace fc

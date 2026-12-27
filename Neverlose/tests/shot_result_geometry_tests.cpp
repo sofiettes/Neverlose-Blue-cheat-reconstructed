@@ -14,14 +14,17 @@ unsigned checks{};
 using V = fc::ShotResultGeometryVector3;
 
 void check(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
     ++checks;
 }
 
 struct SupportedControls {
     unsigned saved{_mm_getcsr()};
     unsigned controls{(saved | 0x1F80u) & ~(0x6000u | 0x8000u | 0x40u | 0x3Fu)};
+
     SupportedControls() { _mm_setcsr(controls); }
+
     ~SupportedControls() { _mm_setcsr(saved); }
 };
 
@@ -35,11 +38,9 @@ bool predicate(const V& point, const V& first, const V& last) {
 void geometry_and_strict_boundaries() {
     // Reassociating the native squared lengths/dot product changes this result
     // across the strict distance-one boundary (to approximately 0.99999857).
-    const V rounding_point{std::bit_cast<float>(0x41FBBA66u),
-                           std::bit_cast<float>(0x44DEC858u),
+    const V rounding_point{std::bit_cast<float>(0x41FBBA66u), std::bit_cast<float>(0x44DEC858u),
                            std::bit_cast<float>(0x44BF627Cu)};
-    const V rounding_last{std::bit_cast<float>(0xC2F51884u),
-                          std::bit_cast<float>(0xC5D23B07u),
+    const V rounding_last{std::bit_cast<float>(0xC2F51884u), std::bit_cast<float>(0xC5D23B07u),
                           std::bit_cast<float>(0xC5B49A82u)};
     check(predicate(rounding_point, {}, rounding_last),
           "native binary32 grouping crossed the strict distance-one boundary");
@@ -73,9 +74,8 @@ void geometry_and_strict_boundaries() {
 
 void all_coordinates() {
     constexpr std::array permutations{
-        std::array{0u, 1u, 2u}, std::array{0u, 2u, 1u},
-        std::array{1u, 0u, 2u}, std::array{1u, 2u, 0u},
-        std::array{2u, 0u, 1u}, std::array{2u, 1u, 0u},
+        std::array{0u, 1u, 2u}, std::array{0u, 2u, 1u}, std::array{1u, 0u, 2u},
+        std::array{1u, 2u, 0u}, std::array{2u, 0u, 1u}, std::array{2u, 1u, 0u},
     };
     for (const auto& order : permutations) {
         const auto permute = [&order](V value) {
@@ -84,12 +84,17 @@ void all_coordinates() {
         };
         const auto last = permute({-8192, 0, 0});
         check(predicate(permute({2, 2, 0}), {}, last), "coordinate permutation lost an interior point");
-        check(!predicate(permute({-2, 2, 0}), {}, last), "coordinate permutation lost the outside sign");
-        check(!predicate(permute({2, 0, 0}), {}, last), "coordinate permutation accepted a collinear point");
+        check(!predicate(permute({-2, 2, 0}), {}, last),
+              "coordinate permutation lost the outside sign");
+        check(!predicate(permute({2, 0, 0}), {}, last),
+              "coordinate permutation accepted a collinear point");
     }
-    check(predicate({2, 2, 2}, {}, {-8192, -8192, 0}), "mixed xy direction lost perpendicular z distance");
-    check(!predicate({2, 2, 0}, {}, {-8192, -8192, 0}), "mixed xy direction accepted a collinear point");
-    check(predicate({2, 2, -4}, {}, {-8192, -8192, -8192}), "mixed xyz dot-product cancellation differs");
+    check(predicate({2, 2, 2}, {}, {-8192, -8192, 0}),
+          "mixed xy direction lost perpendicular z distance");
+    check(!predicate({2, 2, 0}, {}, {-8192, -8192, 0}),
+          "mixed xy direction accepted a collinear point");
+    check(predicate({2, 2, -4}, {}, {-8192, -8192, -8192}),
+          "mixed xyz dot-product cancellation differs");
 }
 
 void degenerate_and_overflow_paths() {
@@ -106,7 +111,8 @@ void degenerate_and_overflow_paths() {
     const float maximum = std::numeric_limits<float>::max();
     // Finite D can overflow its squared length to infinity: scale becomes0,
     // so this follows the same zero-direction path rather than rejecting input.
-    check(predicate({0, 2, 0}, {}, {-maximum, 0, 0}), "overflow-to-zero scale was preemptively rejected");
+    check(predicate({0, 2, 0}, {}, {-maximum, 0, 0}),
+          "overflow-to-zero scale was preemptively rejected");
     check(!predicate({maximum, 2, 0}, {maximum, 0, 0}, {-maximum, 0, 0}),
           "infinite difference multiplied by zero was treated as a valid direction");
     check(!predicate({0, maximum, 0}, {}, {-8192, 0, 0}), "infinite selected distance was accepted");
@@ -120,11 +126,15 @@ void unordered_and_input_preservation() {
             for (unsigned coordinate = 0; coordinate < 3; ++coordinate) {
                 std::array<V, 3> values{{{2, 2, 0}, {}, {-8192, 0, 0}}};
                 auto& value = values[input];
-                if (coordinate == 0) value.x = special;
-                else if (coordinate == 1) value.y = special;
-                else value.z = special;
+                if (coordinate == 0)
+                    value.x = special;
+                else if (coordinate == 1)
+                    value.y = special;
+                else
+                    value.z = special;
                 const auto original = std::bit_cast<std::array<std::uint32_t, 9>>(values);
-                check(!predicate(values[0], values[1], values[2]), "unordered/infinite input produced a true predicate");
+                check(!predicate(values[0], values[1], values[2]),
+                      "unordered/infinite input produced a true predicate");
                 check(std::bit_cast<std::array<std::uint32_t, 9>>(values) == original,
                       "predicate modified input bits");
             }

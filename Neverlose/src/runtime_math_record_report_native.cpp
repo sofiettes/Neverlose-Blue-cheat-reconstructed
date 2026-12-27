@@ -16,18 +16,20 @@ using B = CandidateNativeFpBytes;
 using Op = CandidateNativeFpOpcode;
 constexpr U CF = 1u, PF = 4u, AF = 0x10u, ZF = 0x40u, SF = 0x80u, OF = 0x800u, All = 0x8D5u;
 enum class Binary { And, Or, Xor };
-[[noreturn]] void reject(const char *reason) {
+
+[[noreturn]] void reject(const char* reason) {
     throw UnsupportedCandidateNativeAbiPath(reason);
 }
 
 class RecordReportSource {
     const CandidateNativeCallBoundary entered;
-    CandidateNativeAbiState &cpu;
-    CandidateNativeFpState &fp;
-    CandidateNativeConditionState &flags;
-    RuntimeMathRecordReportNativeComponents &c;
+    CandidateNativeAbiState& cpu;
+    CandidateNativeFpState& fp;
+    CandidateNativeConditionState& flags;
+    RuntimeMathRecordReportNativeComponents& c;
 
     void set(R reg, U value) { cpu.define_register(reg, value); }
+
     B capture(U token, U width, bool stack) {
         const auto bytes =
             stack ? cpu.read_stack_bytes(token, width) : cpu.storage().read_bytes(token, width);
@@ -38,6 +40,7 @@ class RecordReportSource {
         std::copy_n(bytes.begin(), width, value.bytes.begin());
         return value;
     }
+
     U load(U token, U width, bool stack) {
         const auto bytes = capture(token, width, stack);
         U value = 0;
@@ -47,6 +50,7 @@ class RecordReportSource {
             value |= U(bytes.bytes[byte]) << (8u * byte);
         return value;
     }
+
     void store(U token, U value, bool stack) {
         std::array<std::uint8_t, 4> bytes{};
         for (U byte = 0; byte < 4; ++byte)
@@ -56,34 +60,41 @@ class RecordReportSource {
         else
             cpu.storage().write_bytes(token, bytes);
     }
+
     void load_reg(R destination, R base, U displacement, bool stack) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         const U token = address.read() + displacement, value = load(token, 4u, stack);
         set(destination, value);
     }
+
     void store_reg(R base, U displacement, R source, bool stack) {
         const CandidateNativeDeferredWord address(cpu.reg(base)), value(cpu.reg(source));
         const U token = address.read() + displacement, captured = value.read();
         store(token, captured, stack);
     }
+
     void lea(R destination, R base, U displacement) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         set(destination, address.read() + displacement);
     }
+
     void push_reg(R reg) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp)), value(cpu.reg(reg));
         const U sp = stack.read(), captured = value.read();
         cpu.push_word_with_captured_esp(sp, captured);
     }
+
     void push_literal(U value) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         const U sp = stack.read();
         cpu.push_word_with_captured_esp(sp, value);
     }
+
     void pop_reg(R reg) {
         const U value = cpu.pop_word();
         set(reg, value);
     }
+
     static U binary(U left, U right, Binary op) {
         switch (op) {
             case Binary::And:
@@ -95,16 +106,19 @@ class RecordReportSource {
         }
         reject("record reporter selected an unknown logical operation");
     }
+
     void logical(U value, U width = 32u) {
         value &= width == 32u ? 0xFFFFFFFFu : 0xFFu;
         const U bits = (value == 0 ? ZF : 0u) | ((value & (U(1) << (width - 1u))) ? SF : 0u) |
                        ((std::popcount(value & 0xFFu) % 2 == 0) ? PF : 0u);
         flags.apply({All & ~AF, bits, AF});
     }
+
     void zero(R destination) {
         set(destination, 0);
         logical(0);
     }
+
     void reg_binary_imm(R destination, U right, Binary op) {
         const CandidateNativeDeferredWord left(cpu.reg(destination));
         const U mask = op == Binary::And ? right : op == Binary::Or ? ~right : 0xFFFFFFFFu;
@@ -112,6 +126,7 @@ class RecordReportSource {
         set(destination, value);
         logical(value);
     }
+
     void reg_binary_reg(R destination, R source, Binary op) {
         const CandidateNativeDeferredWord left(cpu.reg(destination)), right(cpu.reg(source));
         const U captured_right = right.read();
@@ -122,6 +137,7 @@ class RecordReportSource {
         set(destination, value);
         logical(value);
     }
+
     void reg_binary_memory(R destination, R base, U displacement, bool stack, Binary op) {
         const CandidateNativeDeferredWord left(cpu.reg(destination)), address(cpu.reg(base));
         const U token = address.read() + displacement, right = load(token, 4u, stack);
@@ -130,6 +146,7 @@ class RecordReportSource {
         set(destination, value);
         logical(value);
     }
+
     void memory_binary_imm(R base, U displacement, bool stack, U right, Binary op) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         const U token = address.read() + displacement, left = load(token, 4u, stack),
@@ -137,6 +154,7 @@ class RecordReportSource {
         store(token, value, stack);
         logical(value);
     }
+
     void memory_binary_reg(R base, U displacement, bool stack, R source, Binary op) {
         const CandidateNativeDeferredWord address(cpu.reg(base)), right(cpu.reg(source));
         const U token = address.read() + displacement, left = load(token, 4u, stack),
@@ -145,19 +163,23 @@ class RecordReportSource {
         store(token, value, stack);
         logical(value);
     }
+
     void complement(R destination) {
         const CandidateNativeDeferredWord source(cpu.reg(destination));
         set(destination, ~source.read());
     }
+
     void test_reg(R source, U mask, U width) {
         const CandidateNativeDeferredWord value(cpu.reg(source));
         logical(value.read_masked(mask) & mask, width);
     }
+
     void test_memory(R base, U displacement, U width, bool stack, U mask) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         const U token = address.read() + displacement;
         logical(load(token, width, stack) & mask, width * 8u);
     }
+
     void arithmetic_flags(U left, U right, U value, bool addition, U written = All) {
         const bool carry = addition ? W(left) + right > 0xFFFFFFFFu : left < right;
         const bool overflow = addition ? ((~(left ^ right) & (left ^ value) & 0x80000000u) != 0)
@@ -167,33 +189,39 @@ class RecordReportSource {
                        ((std::popcount(value & 0xFFu) % 2 == 0) ? PF : 0u);
         flags.apply({written, bits & written, 0});
     }
+
     void arithmetic_imm(R destination, U right, bool addition, U written = All) {
         const CandidateNativeDeferredWord source(cpu.reg(destination));
         const U left = source.read(), value = addition ? left + right : left - right;
         set(destination, value);
         arithmetic_flags(left, right, value, addition, written);
     }
+
     void add_reg(R destination, R source) {
         const CandidateNativeDeferredWord left(cpu.reg(destination)), right(cpu.reg(source));
         const U a = left.read(), b = right.read(), value = a + b;
         set(destination, value);
         arithmetic_flags(a, b, value, true);
     }
+
     void compare_imm(R source, U right) {
         const CandidateNativeDeferredWord value(cpu.reg(source));
         const U left = value.read();
         arithmetic_flags(left, right, left - right, false);
     }
+
     void compare_reg(R left_reg, R right_reg) {
         const CandidateNativeDeferredWord left(cpu.reg(left_reg)), right(cpu.reg(right_reg));
         const U a = left.read(), b = right.read();
         arithmetic_flags(a, b, a - b, false);
     }
+
     void compare_memory(R base, U displacement, U width, bool stack, U right) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         const U token = address.read() + displacement, left = load(token, width, stack);
         arithmetic_flags(left, right, left - right, false);
     }
+
     void shift(R destination, U amount, bool left) {
         if (amount == 0 || amount >= 32)
             reject("record reporter shift count is outside its selected forms");
@@ -209,7 +237,9 @@ class RecordReportSource {
         set(destination, value);
         flags.apply({All & ~unknown, bits, unknown});
     }
+
     bool zero_flag() { return (flags.read(ZF) & ZF) != 0; }
+
     void instruction(U site, Op opcode, R base, U displacement, U input, U output) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         const U token = address.read() + displacement;
@@ -236,6 +266,7 @@ class RecordReportSource {
             reject(
                 "record reporter FP exception delivered; native continuation is outside ordinary source");
     }
+
     void status_child(U site) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         const U sp = stack.read();
@@ -247,6 +278,7 @@ class RecordReportSource {
         else
             reject("record reporter selected an unknown status child");
     }
+
     void import_call() {
         // Capture ESP and the current IAT DWORD before CALL6 publishes its return word.
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
@@ -258,15 +290,16 @@ class RecordReportSource {
         joint.complete();
     }
 
-  public:
-    RecordReportSource(const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu,
-                       CandidateNativeFpState &fp, CandidateNativeConditionState &flags,
-                       RuntimeMathRecordReportNativeComponents &c)
+public:
+    RecordReportSource(const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu,
+                       CandidateNativeFpState& fp, CandidateNativeConditionState& flags,
+                       RuntimeMathRecordReportNativeComponents& c)
         : entered(call), cpu(cpu), fp(fp), flags(flags), c(c) {
         (void)cpu.primitive_context(entered);
         if (cpu.reg(R::Esp).read() != entered.entry_esp)
             reject("record reporter entry ESP differs from its issued CALL");
     }
+
     void run() {
         U pc = 0x420275C9u;
         for (;;) {
@@ -1581,11 +1614,11 @@ class RecordReportSource {
 };
 } // namespace
 
-void report_runtime_math_record_420275c9_ordinary(const CandidateNativeCallBoundary &call,
-                                                  CandidateNativeAbiState &cpu,
-                                                  CandidateNativeFpState &fp,
-                                                  CandidateNativeConditionState &flags,
-                                                  RuntimeMathRecordReportNativeComponents &components) {
+void report_runtime_math_record_420275c9_ordinary(const CandidateNativeCallBoundary& call,
+                                                  CandidateNativeAbiState& cpu,
+                                                  CandidateNativeFpState& fp,
+                                                  CandidateNativeConditionState& flags,
+                                                  RuntimeMathRecordReportNativeComponents& components) {
     RecordReportSource(call, cpu, fp, flags, components).run();
 }
 } // namespace fc

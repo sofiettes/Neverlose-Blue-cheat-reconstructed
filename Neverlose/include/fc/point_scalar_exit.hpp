@@ -57,9 +57,8 @@ public:
 // FP domain: SSE2 binary32 nearest/even, masked exceptions, FTZ/DAZ clear,
 // strict compilation. CVTTSS2SI, unordered branches and exact operation order
 // are preserved; full native status/NaN-payload/unwind parity is not claimed.
-bool find_point_scalar_exit_ordinary(PointScalarContext& context,
-    PointScalarVectorView start, PointScalarVectorView direction,
-    PointScalarExitTrace& output, std::uint32_t bound_bits,
-    PointScalarExitEffects& effects);
+bool find_point_scalar_exit_ordinary(PointScalarContext& context, PointScalarVectorView start,
+                                     PointScalarVectorView direction, PointScalarExitTrace& output,
+                                     std::uint32_t bound_bits, PointScalarExitEffects& effects);
 
 } // namespace fc

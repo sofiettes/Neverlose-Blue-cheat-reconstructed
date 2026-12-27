@@ -1,4 +1,4 @@
-void prefix_bytes(const Case &c, U at, W value, U width, U prefix, std::optional<W> old_value = {}) {
+void prefix_bytes(const Case& c, U at, W value, U width, U prefix, std::optional<W> old_value = {}) {
     const auto data = bits(value, width);
     for (U n = 0; n < width; ++n) {
         if (n < prefix)
@@ -12,6 +12,7 @@ void prefix_bytes(const Case &c, U at, W value, U width, U prefix, std::optional
             check(!c.memory.cells.contains(at + n), "unwritten suffix remains genuinely unavailable");
     }
 }
+
 void Case::verify_failure(bool observed) {
     check(fault != nullptr, "negative verification has frozen descriptor");
     if (fault->kind == sse_lit::FailureKind::FpPrefix) {
@@ -20,7 +21,7 @@ void Case::verify_failure(bool observed) {
         check(flag_bits(conditions) == saved_flags && cpu.reg(R::Esp).read() == saved_esp &&
                   cpu.reg(R::Ebp).read() == saved_bp,
               "failed publication leaves conditions/current stack/frame before native epilogue");
-        for (const auto &item : saved_fp) {
+        for (const auto& item : saved_fp) {
             if (item.value)
                 check(same(fp.read_field(item.key, 0, item.width), *item.value),
                       "failed Fstp retains every available FP/raw/tag/environment field");
@@ -42,7 +43,7 @@ void Case::verify_failure(bool observed) {
                       "Fstp failure does not initialize missing suffix bytes");
         }
         const auto event =
-            std::find_if(memory.events.rbegin(), memory.events.rend(), [&](const auto &e) {
+            std::find_if(memory.events.rbegin(), memory.events.rend(), [&](const auto& e) {
                 return e.write && e.at == store_target && e.count == 8u;
             });
         check(event != memory.events.rend() &&
@@ -52,7 +53,7 @@ void Case::verify_failure(bool observed) {
         std::size_t count{};
         for (U pc : base.trace) {
             if (std::any_of(sse_lit::NumericSites.begin(), sse_lit::NumericSites.end(),
-                            [&](const auto &n) { return n.pc == pc; }))
+                            [&](const auto& n) { return n.pc == pc; }))
                 ++count;
             if (pc == fault->site)
                 break;
@@ -85,7 +86,7 @@ void Case::verify_failure(bool observed) {
               "failed CALL preserves only its earlier source numerical prefix");
         if (!decoder_call)
             check(std::none_of(memory.events.begin(), memory.events.end(),
-                               [](const auto &e) {
+                               [](const auto& e) {
                                    return !e.write && (e.at == 0x421B8DE8u || e.at == 0x421B8F50u ||
                                                        e.at == 0x424AE0D0u || e.at == 0x42026FB4u);
                                }),

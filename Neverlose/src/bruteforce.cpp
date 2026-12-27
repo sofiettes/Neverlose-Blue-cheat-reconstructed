@@ -8,34 +8,53 @@ namespace fc {
 namespace {
 StateContext current(BruteforceStore& store) {
     auto result = store.acquire();
-    if (!result) throw std::logic_error("recovered tail has no owned context");
+    if (!result)
+        throw std::logic_error("recovered tail has no owned context");
     return result;
 }
+
 auto& bank(const StateContext& context, StateBank which) {
-    if (!context) throw std::invalid_argument("null owned context");
+    if (!context)
+        throw std::invalid_argument("null owned context");
     return which == StateBank::Reference ? context->reference : context->selected;
 }
 }
+
 EntitySlot EntitySlot::checked(std::uint32_t value) {
-    if (value > 64) throw std::invalid_argument("owned entity slot must be in 0..64");
+    if (value > 64)
+        throw std::invalid_argument("owned entity slot must be in 0..64");
     return EntitySlot(value);
 }
+
 RecordSlot RecordSlot::checked(std::uint32_t value) {
-    if (value > 63) throw std::invalid_argument("owned feedback slot must be in 0..63");
+    if (value > 63)
+        throw std::invalid_argument("owned feedback slot must be in 0..63");
     return RecordSlot(value);
 }
-OwnedBruteforceStore::OwnedBruteforceStore() : current_(std::make_shared<BruteforceState>()) {}
-StateContext OwnedBruteforceStore::acquire() { return current_; }
-std::uint32_t OwnedBruteforceStore::read(const StateContext& context, StateBank which, EntitySlot slot) {
+
+OwnedBruteforceStore::OwnedBruteforceStore() : current_(std::make_shared<BruteforceState>()) {
+}
+
+StateContext OwnedBruteforceStore::acquire() {
+    return current_;
+}
+
+std::uint32_t OwnedBruteforceStore::read(const StateContext& context, StateBank which,
+                                         EntitySlot slot) {
     return bank(context, which)[slot.value()];
 }
-void OwnedBruteforceStore::write(const StateContext& context, StateBank which, EntitySlot slot, std::uint32_t value) {
+
+void OwnedBruteforceStore::write(const StateContext& context, StateBank which, EntitySlot slot,
+                                 std::uint32_t value) {
     bank(context, which)[slot.value()] = value;
 }
+
 void OwnedBruteforceStore::replace(StateContext state) {
-    if (!state) throw std::invalid_argument("cannot publish null owned context");
+    if (!state)
+        throw std::invalid_argument("cannot publish null owned context");
     current_ = std::move(state);
 }
+
 void recovered_hurt_tail(BruteforceStore& store, RandomSource& random, EntitySlot slot) {
     auto context = current(store);
     const auto reference = store.read(context, StateBank::Reference, slot);
@@ -55,8 +74,9 @@ void recovered_hurt_tail(BruteforceStore& store, RandomSource& random, EntitySlo
         store.write(context, StateBank::Selected, slot, next);
     }
 }
+
 void recovered_feedback_tail(BruteforceStore& store, RecordSlot record,
-                              std::optional<FeedbackTiming> timing) {
+                             std::optional<FeedbackTiming> timing) {
     bool reference = false;
     if (timing) {
         const auto count = _mm_cvtsi32_ss(_mm_setzero_ps(), timing->counter);
@@ -73,13 +93,16 @@ void recovered_feedback_tail(BruteforceStore& store, RecordSlot record,
     constexpr std::array<std::uint32_t, 3> transitions{1, 2, 1};
     store.write(context, which, slot, old <= 2 ? transitions[old] : 0u);
 }
+
 void recovered_array_reset(BruteforceState& state) noexcept {
     // Verified bounded fill clears native [context+0xa0, context+0x2a8).
     state.reference.fill(0);
     state.selected.fill(0);
 }
+
 std::optional<float> recovered_per_entity_sign(std::uint32_t selected) noexcept {
-    if (!selected) return std::nullopt;
+    if (!selected)
+        return std::nullopt;
     return selected == 1 ? -60.0f : 60.0f;
 }
 }

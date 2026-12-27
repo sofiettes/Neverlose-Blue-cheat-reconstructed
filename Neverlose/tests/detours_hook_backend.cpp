@@ -9,13 +9,14 @@ namespace fc::research {
 DetoursCandidateHookBackend::~DetoursCandidateHookBackend() noexcept {
     // A pending Detours operation can retain &NativeSlot::pointer. The
     // service should already have terminated on active/uncertain teardown.
-    if (transaction_open_ || !slots_.empty()) std::terminate();
+    if (transaction_open_ || !slots_.empty())
+        std::terminate();
 }
 
-DetoursCandidateHookBackend::NativeSlot*
-DetoursCandidateHookBackend::find(HookSlot& slot) noexcept {
+DetoursCandidateHookBackend::NativeSlot* DetoursCandidateHookBackend::find(HookSlot& slot) noexcept {
     for (const auto& item : slots_)
-        if (&item->generic == &slot) return item.get();
+        if (&item->generic == &slot)
+            return item.get();
     return nullptr;
 }
 
@@ -29,12 +30,15 @@ HookSlot& DetoursCandidateHookBackend::reserve_slot(HookEndpoint target) {
 }
 
 void DetoursCandidateHookBackend::release_slot(HookSlot& slot) noexcept {
-    if (transaction_open_) std::terminate();
+    if (transaction_open_)
+        std::terminate();
     const auto it = std::find_if(slots_.begin(), slots_.end(),
-        [&slot](const auto& item) { return &item->generic == &slot; });
-    if (it == slots_.end() || (*it)->attached) std::terminate();
+                                 [&slot](const auto& item) { return &item->generic == &slot; });
+    if (it == slots_.end() || (*it)->attached)
+        std::terminate();
     for (std::size_t i = 0; i < pending_count_; ++i)
-        if (pending_[i].slot == it->get()) std::terminate();
+        if (pending_[i].slot == it->get())
+            std::terminate();
     slots_.erase(it);
 }
 
@@ -54,7 +58,8 @@ HookBegin DetoursCandidateHookBackend::clean_failed_begin() noexcept {
 }
 
 HookBegin DetoursCandidateHookBackend::begin() noexcept {
-    if (transaction_open_) return HookBegin::Uncertain;
+    if (transaction_open_)
+        return HookBegin::Uncertain;
     const auto result = DetourTransactionBegin();
     // A returned error code alone cannot tell whether Begin acquired its
     // owner before the region helper failed; that helper returns Win32
@@ -62,37 +67,39 @@ HookBegin DetoursCandidateHookBackend::begin() noexcept {
     // only bounded positive terminal witness available here.
     owner_thread_ = GetCurrentThreadId();
     transaction_open_ = true;
-    if (result != NO_ERROR) return clean_failed_begin();
+    if (result != NO_ERROR)
+        return clean_failed_begin();
     if (DetourUpdateThread(GetCurrentThread()) != NO_ERROR)
         return clean_failed_begin();
     return HookBegin::Ready;
 }
 
-bool DetoursCandidateHookBackend::attach(HookSlot& slot,
-                                         HookEndpoint replacement) noexcept {
+bool DetoursCandidateHookBackend::attach(HookSlot& slot, HookEndpoint replacement) noexcept {
     auto* native = find(slot);
-    if (!transaction_open_ || owner_thread_ != GetCurrentThreadId() ||
-        !native || native->attached || !replacement || pending_count_ == pending_.size())
+    if (!transaction_open_ || owner_thread_ != GetCurrentThreadId() || !native || native->attached ||
+        !replacement || pending_count_ == pending_.size())
         return false;
     for (std::size_t i = 0; i < pending_count_; ++i)
-        if (pending_[i].slot == native) return false;
+        if (pending_[i].slot == native)
+            return false;
     last_pointer_address_ = reinterpret_cast<std::uintptr_t>(&native->pointer);
-    const auto result = DetourAttachEx(&native->pointer,
-        reinterpret_cast<void*>(replacement), &native->trampoline, nullptr, nullptr);
-    if (result != NO_ERROR) return false;
+    const auto result = DetourAttachEx(&native->pointer, reinterpret_cast<void*>(replacement),
+                                       &native->trampoline, nullptr, nullptr);
+    if (result != NO_ERROR)
+        return false;
     slot.trampoline_word = reinterpret_cast<HookEndpoint>(native->trampoline);
     pending_[pending_count_++] = Pending{native, true};
     return true;
 }
 
-bool DetoursCandidateHookBackend::detach(HookSlot& slot,
-                                         HookEndpoint replacement) noexcept {
+bool DetoursCandidateHookBackend::detach(HookSlot& slot, HookEndpoint replacement) noexcept {
     auto* native = find(slot);
-    if (!transaction_open_ || owner_thread_ != GetCurrentThreadId() ||
-        !native || !native->attached || !replacement || pending_count_ == pending_.size())
+    if (!transaction_open_ || owner_thread_ != GetCurrentThreadId() || !native || !native->attached ||
+        !replacement || pending_count_ == pending_.size())
         return false;
     for (std::size_t i = 0; i < pending_count_; ++i)
-        if (pending_[i].slot == native) return false;
+        if (pending_[i].slot == native)
+            return false;
     last_pointer_address_ = reinterpret_cast<std::uintptr_t>(&native->pointer);
     if (DetourDetach(&native->pointer, reinterpret_cast<void*>(replacement)) != NO_ERROR)
         return false;
@@ -107,14 +114,14 @@ HookCommit DetoursCandidateHookBackend::commit() noexcept {
     if (result != NO_ERROR) {
         // A source Commit error may internally abort without checking its
         // result. Only our own terminal Abort return certifies cleanup.
-        if (DetourTransactionAbort() != NO_ERROR) return HookCommit::Uncertain;
+        if (DetourTransactionAbort() != NO_ERROR)
+            return HookCommit::Uncertain;
         clear_transaction();
         return HookCommit::Reverted;
     }
     for (std::size_t i = 0; i < pending_count_; ++i) {
         auto& item = pending_[i];
-        item.slot->generic.target_word =
-            reinterpret_cast<HookEndpoint>(item.slot->pointer);
+        item.slot->generic.target_word = reinterpret_cast<HookEndpoint>(item.slot->pointer);
         item.slot->attached = item.attaching;
     }
     clear_transaction();
@@ -122,8 +129,10 @@ HookCommit DetoursCandidateHookBackend::commit() noexcept {
 }
 
 bool DetoursCandidateHookBackend::abort() noexcept {
-    if (!transaction_open_ || owner_thread_ != GetCurrentThreadId()) return false;
-    if (DetourTransactionAbort() != NO_ERROR) return false;
+    if (!transaction_open_ || owner_thread_ != GetCurrentThreadId())
+        return false;
+    if (DetourTransactionAbort() != NO_ERROR)
+        return false;
     clear_transaction();
     return true;
 }

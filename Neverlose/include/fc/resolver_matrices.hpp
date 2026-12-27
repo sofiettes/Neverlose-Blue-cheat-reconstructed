@@ -14,8 +14,8 @@ struct ResolverAnimationEntity;
 
 struct ResolverMatrixModel {
     ResolverStudioModel model;
-    std::span<const std::uint32_t> flags;   // CStudioHdr +30
-    std::span<const std::int32_t> parents;  // CStudioHdr +44
+    std::span<const std::uint32_t> flags;  // CStudioHdr +30
+    std::span<const std::int32_t> parents; // CStudioHdr +44
     // Each included group's master-to-local bone indices, including group 0.
     std::span<const std::span<const std::int32_t>> local_bones{};
     bool triangular{true}; // anim_3wayblend at 10076260, 107E4735
@@ -39,26 +39,27 @@ struct ResolverMatrixJobs {
 // consuming it. model_token denotes the refreshed actor field at 414C6123.
 ResolverMatrixJobs resolver_matrix_jobs(std::span<const std::byte> owner);
 void prepare_resolver_matrix_job(std::span<std::byte> job, std::uint32_t owner_actor,
-    std::uint32_t model_token);
+                                 std::uint32_t model_token);
 
 struct ResolverMatrixCache {
     float time;
     std::uint32_t readable, writable, counter;
 };
 
-void finish_resolver_matrix_job(std::span<const std::byte> job,
-    ResolverMatrixCache& cache, std::uint32_t model_bone_counter);
+void finish_resolver_matrix_job(std::span<const std::byte> job, ResolverMatrixCache& cache,
+                                std::uint32_t model_bone_counter);
 
 // 414C6660 / 414C71AC and 414C87BC / 414C93BC.
-void initialize_resolver_bones(const ResolverMatrixModel& model,
-    std::uint32_t mask, ResolverBonePose pose);
-void apply_resolver_controllers_ordinary(const ResolverMatrixModel& model,
-    std::uint32_t mask, std::span<const float> inputs, ResolverBonePose pose);
+void initialize_resolver_bones(const ResolverMatrixModel& model, std::uint32_t mask,
+                               ResolverBonePose pose);
+void apply_resolver_controllers_ordinary(const ResolverMatrixModel& model, std::uint32_t mask,
+                                         std::span<const float> inputs, ResolverBonePose pose);
 
 // 107E4F70, loaded studio clips. Time is the job's +F8.
-void accumulate_resolver_sequence_ordinary(const ResolverMatrixModel& model,
-    std::uint32_t mask, ResolverStudioPose parameters, std::int32_t sequence,
-    float cycle, float weight, float time, ResolverBonePose pose, ResolverIKContext* ik = nullptr);
+void accumulate_resolver_sequence_ordinary(const ResolverMatrixModel& model, std::uint32_t mask,
+                                           ResolverStudioPose parameters, std::int32_t sequence,
+                                           float cycle, float weight, float time, ResolverBonePose pose,
+                                           ResolverIKContext* ik = nullptr);
 
 struct ResolverMatrixAnimation {
     std::int32_t sequence;
@@ -71,23 +72,23 @@ struct ResolverMatrixAnimation {
 
 // Primary-only route (414CC370 returned zero) up through the controllers.
 // Apply the IK stage here when the actor has an IK context.
-void animate_resolver_bones_ordinary(std::span<const std::byte> job,
-    const ResolverMatrixModel& model, const ResolverMatrixAnimation& animation,
-    ResolverBonePose pose);
+void animate_resolver_bones_ordinary(std::span<const std::byte> job, const ResolverMatrixModel& model,
+                                     const ResolverMatrixAnimation& animation, ResolverBonePose pose);
 
 // 414CC370 resolves the two actor handles, followed model and merge cache.
 // The cache is stable over the job. Empty pairs also suppress pose remapping.
 struct ResolverMatrixMerge {
     ResolverMatrixModel secondary;
     std::span<const std::array<std::uint16_t, 2>> pairs; // cache +80 {secondary, primary}
-    std::span<const std::int32_t> pose_indices; // cache +20, -1 if absent
-    std::span<const std::uint16_t> ik_bones;    // cache +A0
+    std::span<const std::int32_t> pose_indices;          // cache +20, -1 if absent
+    std::span<const std::uint16_t> ik_bones;             // cache +A0
 };
 
 // Each image is the stable entity reached by the preceding handle lookup.
 bool resolver_matrix_merge_available(std::span<const std::byte> actor,
-    std::span<const ResolverAnimationEntity> entities,
-    std::span<const std::byte> active_weapon, std::span<const std::byte> world_model);
+                                     std::span<const ResolverAnimationEntity> entities,
+                                     std::span<const std::byte> active_weapon,
+                                     std::span<const std::byte> world_model);
 
 struct ResolverMergeCache {
     std::vector<std::uint32_t> primary_flags, secondary_flags;
@@ -101,17 +102,16 @@ struct ResolverMergeCache {
 };
 
 ResolverMergeCache build_resolver_merge_cache(const ResolverMatrixModel& primary,
-    const ResolverMatrixModel& secondary);
+                                              const ResolverMatrixModel& secondary);
 
 // 414CC370 succeeded. Writes remapped parameters in the job at +94.
-void animate_resolver_merged_bones_ordinary(std::span<std::byte> job,
-    const ResolverMatrixModel& model, const ResolverMatrixAnimation& animation,
-    const ResolverMatrixMerge& merge, ResolverBonePose pose);
+void animate_resolver_merged_bones_ordinary(std::span<std::byte> job, const ResolverMatrixModel& model,
+                                            const ResolverMatrixAnimation& animation,
+                                            const ResolverMatrixMerge& merge, ResolverBonePose pose);
 
 // 414C93D2..414C97C0. job starts at +00. bank is the existing destination
 // addressed by job +00. Masked-out rows retain their original bytes.
-void build_resolver_matrices_ordinary(std::span<const std::byte> job,
-    const ResolverMatrixModel& model, ResolverBonePose pose,
-    std::span<std::byte> bank);
+void build_resolver_matrices_ordinary(std::span<const std::byte> job, const ResolverMatrixModel& model,
+                                      ResolverBonePose pose, std::span<std::byte> bank);
 
 } // namespace fc

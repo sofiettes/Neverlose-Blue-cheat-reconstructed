@@ -20,7 +20,8 @@ int checks{};
 
 void check(bool value, const char* message) {
     ++checks;
-    if (!value) throw std::runtime_error(message);
+    if (!value)
+        throw std::runtime_error(message);
 }
 
 bool same(float a, float b) {
@@ -94,20 +95,23 @@ void rescale_gates() {
     for (U mask = 0; mask < 32; ++mask) {
         Effects effects;
         const fc::AntiAimSlowWalkState state{55, 0, 27, (mask & 16u) != 0};
-        const fc::AntiAimRescaleInputs inputs{(mask & 1u) != 0, (mask & 2u) != 0,
-            (mask & 4u) != 0, (mask & 8u) != 0, -10001, 0.0625f};
+        const fc::AntiAimRescaleInputs inputs{(mask & 1u) != 0, (mask & 2u) != 0, (mask & 4u) != 0,
+                                              (mask & 8u) != 0, -10001,           0.0625f};
         Command command{60, -80, 1};
         const auto result = fc::rescale_anti_aim_movement(command, state, inputs, effects);
         const bool periodic = (mask & 9u) == 9u && (mask & 6u) != 6u;
-        const auto expected = periodic ? Result::Periodic
-            : state.fallback ? Result::Unchanged : Result::Ordinary;
+        const auto expected = periodic         ? Result::Periodic
+                              : state.fallback ? Result::Unchanged
+                                               : Result::Ordinary;
         check(result == expected && command.buttons == 1, "periodic and ordinary gates");
         check(!effects.lookups && effects.floors == (periodic ? 1 : 0), "periodic call gate");
-        if (periodic) check(effects.phase == -0.3125, "signed remainder before interval");
-        const float target = periodic ? (state.fallback ? 51.25f : 25.875f)
-                                      : (state.fallback ? 100.0f : 27.0f);
+        if (periodic)
+            check(effects.phase == -0.3125, "signed remainder before interval");
+        const float target =
+            periodic ? (state.fallback ? 51.25f : 25.875f) : (state.fallback ? 100.0f : 27.0f);
         check(std::fabs(command.forward - 0.6f * target) < 0.00002f &&
-              std::fabs(command.side + 0.8f * target) < 0.00002f, "periodic amplitudes");
+                  std::fabs(command.side + 0.8f * target) < 0.00002f,
+              "periodic amplitudes");
     }
 }
 
@@ -118,11 +122,13 @@ void rescale_edges() {
     Command command;
     auto run = [&] { return fc::rescale_anti_aim_movement(command, state, inputs, effects); };
     command = {-0.0f, nan_value};
-    check(run() == Result::Unchanged && same(command.forward, -0.0f) &&
-          same(command.side, nan_value) && !effects.floors, "zero and unordered gate");
+    check(run() == Result::Unchanged && same(command.forward, -0.0f) && same(command.side, nan_value) &&
+              !effects.floors,
+          "zero and unordered gate");
     command = {nan_value, 2};
-    check(run() == Result::Unchanged && same(command.forward, nan_value) &&
-          command.side == 2 && effects.floors == 1, "unordered squared length");
+    check(run() == Result::Unchanged && same(command.forward, nan_value) && command.side == 2 &&
+              effects.floors == 1,
+          "unordered squared length");
     command = {3, -4};
     state.requested = 3;
     check(run() == Result::Zeroed && same(command.forward, 0.0f) && same(command.side, 0.0f),
@@ -130,11 +136,13 @@ void rescale_edges() {
     state.requested = 1;
     command = {3, -4};
     check(run() == Result::Periodic && std::fabs(command.forward + 1.2f) < 0.000001f &&
-          std::fabs(command.side - 1.6f) < 0.000001f, "negative requested length");
+              std::fabs(command.side - 1.6f) < 0.000001f,
+          "negative requested length");
     state.fallback = true;
     command = {200, 0, buttons};
     check(run() == Result::Periodic && std::fabs(command.forward - 42) < 0.00002f &&
-          command.buttons == buttons, "fallback speed cap precedes subtraction");
+              command.buttons == buttons,
+          "fallback speed cap precedes subtraction");
     state.fallback = false;
     state.requested = 20;
     command = {200, 0, buttons};
@@ -165,8 +173,8 @@ void stage_changes() {
     command = {0, -150, buttons};
     fc::AntiAimRescaleInputs rescale{true, false, false, true, 10000, 0.015625f};
     check(fc::rescale_anti_aim_movement(command, state, rescale, effects) == Result::Periodic &&
-          effects.phase == 0 && std::fabs(command.side + 49) < 0.00002f &&
-          command.forward == 0, "fresh button, pair and local request at period boundary");
+              effects.phase == 0 && std::fabs(command.side + 49) < 0.00002f && command.forward == 0,
+          "fresh button, pair and local request at period boundary");
     fc::update_anti_aim_legs(command, {true, 2, 0});
     check(command.buttons == ((buttons & ~0x618u) | 0x200u), "legs read current pair");
 }
@@ -192,8 +200,9 @@ void check_products() {
         inputs.periodic = false;
         const float ordinary = product(product(length, -0.5f * r), residual);
         check(fc::rescale_anti_aim_movement(command, state, inputs, effects) == Result::Ordinary &&
-              same(command.forward, product(initial.forward, ordinary)) &&
-              same(command.side, product(initial.side, ordinary)), "ordinary product order");
+                  same(command.forward, product(initial.forward, ordinary)) &&
+                  same(command.side, product(initial.side, ordinary)),
+              "ordinary product order");
 
         inputs.periodic = true; // phase exactly 0.5, so there is no subtraction
         command = initial;
@@ -205,8 +214,8 @@ void check_products() {
             check(result == Result::Limited, "growth requires a second write");
             const float q2 = product(y, y) + product(x, x);
             const float r2 = _mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(q2)));
-            const float corrected = product(product(-0.5f * r2, std::sqrt(q)),
-                                            product(product(q2, r2), r2) - 3.0f);
+            const float corrected =
+                product(product(-0.5f * r2, std::sqrt(q)), product(product(q2, r2), r2) - 3.0f);
             x = product(x, corrected);
             y = product(y, corrected);
         } else {
@@ -227,38 +236,50 @@ void correction_gates() {
         inputs.second_mode = (mask & 16u) ? 9 : 8;
         Command command{120, -40, buttons};
         const bool admitted = mask > 0 && mask < 8;
-        check(fc::correct_anti_aim_movement(command, inputs) == admitted &&
-              command.buttons == buttons, "angle comparison and independent mode reads");
+        check(fc::correct_anti_aim_movement(command, inputs) == admitted && command.buttons == buttons,
+              "angle comparison and independent mode reads");
         check(std::fabs(command.forward - (admitted ? 40 : 120)) < 0.00005f &&
-              std::fabs(command.side - (admitted ? 120 : -40)) < 0.00005f, "quarter turn");
+                  std::fabs(command.side - (admitted ? 120 : -40)) < 0.00005f,
+              "quarter turn");
     }
 
     inputs.first_mode = inputs.second_mode = 2;
     Command command{nan_value, -0.0f, buttons};
     check(!fc::correct_anti_aim_movement(command, inputs) && same(command.forward, nan_value) &&
-          same(command.side, -0.0f), "unordered and zero movement bypass");
+              same(command.side, -0.0f),
+          "unordered and zero movement bypass");
     command = {1, 0, buttons};
     inputs.destination_basis = {};
     check(fc::correct_anti_aim_movement(command, inputs) && command.forward == -450 &&
-          command.side == -450, "singular zero basis reaches unordered low clamps");
+              command.side == -450,
+          "singular zero basis reaches unordered low clamps");
     inputs.destination_basis = inputs.source_basis;
     command = {nan_value, 2, buttons};
     check(fc::correct_anti_aim_movement(command, inputs) && command.forward == -450 &&
-          command.side == -450, "one ordered nonzero component admits unordered pair");
+              command.side == -450,
+          "one ordered nonzero component admits unordered pair");
 }
 
 void correction_limits() {
     fc::AntiAimCorrectionInputs inputs;
     inputs.destination[2] = 4;
     inputs.source_basis = inputs.destination_basis = {1, 0, 0, -1};
-    struct Case { float x, y, expected_x, expected_y; };
-    const Case cases[] = {{900, -450, 450, -225}, {300, -900, 150, -450},
-                          {-800, 800, -450, 450}, {-900, 0, -450, 0}, {0, 900, 0, 450}};
+
+    struct Case {
+        float x, y, expected_x, expected_y;
+    };
+
+    const Case cases[] = {{900, -450, 450, -225},
+                          {300, -900, 150, -450},
+                          {-800, 800, -450, 450},
+                          {-900, 0, -450, 0},
+                          {0, 900, 0, 450}};
     for (const auto& test : cases) {
         Command command{test.x, test.y, buttons};
         check(fc::correct_anti_aim_movement(command, inputs) && command.buttons == buttons &&
-              std::fabs(command.forward - test.expected_x) < 0.0001f &&
-              std::fabs(command.side - test.expected_y) < 0.0001f, "proportional movement cap");
+                  std::fabs(command.forward - test.expected_x) < 0.0001f &&
+                  std::fabs(command.side - test.expected_y) < 0.0001f,
+              "proportional movement cap");
     }
 }
 
@@ -304,8 +325,8 @@ void correction_products() {
                 expected_x = product(expected_y, expected_x) / expected_y;
             else
                 expected_y = product(expected_y, expected_x) / expected_x;
-            check(fc::correct_anti_aim_movement(command, inputs) &&
-                  same(command.forward, expected_x) && same(command.side, expected_y),
+            check(fc::correct_anti_aim_movement(command, inputs) && same(command.forward, expected_x) &&
+                      same(command.side, expected_y),
                   "packed basis scales, projection and in-range dominant product order");
         }
     }
@@ -327,26 +348,38 @@ void legs() {
                 U expected = buttons;
                 if ((mask & 3u) == 1u) {
                     expected &= ~0x618u;
-                    if (!mode) expected |= 0x208u;
-                    if (mode == 1 && (count <= 0 || (mask & 12u) == 4u)) expected |= 0x410u;
+                    if (!mode)
+                        expected |= 0x208u;
+                    if (mode == 1 && (count <= 0 || (mask & 12u) == 4u))
+                        expected |= 0x410u;
                 }
                 check(command.buttons == expected, "leg movement clear and gate order");
             }
         }
     }
 
-    struct Lane { float value; U forward, side; };
-    const Lane cases[] = {{0, 0, 0}, {-0.0f, 0, 0}, {1, 8, 0x400}, {-1, 16, 0x200},
-                          {infinity, 8, 0x400}, {-infinity, 16, 0x200}, {nan_value, 8, 0x400}};
+    struct Lane {
+        float value;
+        U forward, side;
+    };
+
+    const Lane cases[] = {{0, 0, 0},
+                          {-0.0f, 0, 0},
+                          {1, 8, 0x400},
+                          {-1, 16, 0x200},
+                          {infinity, 8, 0x400},
+                          {-infinity, 16, 0x200},
+                          {nan_value, 8, 0x400}};
     for (const auto& x : cases) {
         for (const auto& y : cases) {
             for (int mode : {0, 1}) {
                 Command command{x.value, y.value, buttons};
                 fc::update_anti_aim_legs(command, {true, 2, mode});
                 U directions = x.forward | y.side;
-                if (mode == 1) directions = ((directions & 0x208u) << 1) | ((directions & 0x410u) >> 1);
+                if (mode == 1)
+                    directions = ((directions & 0x208u) << 1) | ((directions & 0x410u) >> 1);
                 check(command.buttons == ((buttons & ~0x618u) | directions) &&
-                      same(command.forward, x.value) && same(command.side, y.value),
+                          same(command.forward, x.value) && same(command.side, y.value),
                       "leg masks and unchanged pair");
             }
         }

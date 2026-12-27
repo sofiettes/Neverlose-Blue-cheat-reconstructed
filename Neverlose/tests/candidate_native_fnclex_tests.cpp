@@ -26,21 +26,24 @@ constexpr K sw{F::X87StatusWord, 0}, cw{F::X87ControlWord, 0};
 constexpr U All = 0x8D5u;
 static_assert(U(Op::Fldpi) == 72 && U(Op::Fnclex) == 73);
 std::size_t checks{};
-const char *stage = "initial";
-void check(bool yes, const char *why) {
+const char* stage = "initial";
+
+void check(bool yes, const char* why) {
     ++checks;
     if (!yes)
         throw std::runtime_error(why);
 }
-template <class Fn> void rejected(Fn &&fn, const char *why) {
+
+template <class Fn> void rejected(Fn&& fn, const char* why) {
     bool hit = false;
     try {
         fn();
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
         hit = true;
     }
     check(hit, why);
 }
+
 B bits(U value, U width = 2) {
     B b{};
     b.size = std::uint8_t(width);
@@ -48,23 +51,28 @@ B bits(U value, U width = 2) {
         b.bytes[n] = std::uint8_t(value >> (n * 8u));
     return b;
 }
-std::span<const std::uint8_t> bytes(const B &b) {
+
+std::span<const std::uint8_t> bytes(const B& b) {
     return {b.bytes.data(), b.size};
 }
-U number(const B &b) {
+
+U number(const B& b) {
     U v = 0;
     for (U n = 0; n < b.size && n < 4; ++n)
         v |= U(b.bytes[n]) << (8u * n);
     return v;
 }
-bool same(const B &a, const B &b) {
+
+bool same(const B& a, const B& b) {
     return a.size == b.size && std::equal(a.bytes.begin(), a.bytes.begin() + a.size, b.bytes.begin());
 }
+
 struct Read {
     K key;
     U offset, count;
-    bool operator==(const Read &) const = default;
+    bool operator==(const Read&) const = default;
 };
+
 struct Inputs final : CandidateNativeFpInputs {
     std::optional<std::uint8_t> high = std::uint8_t{0x9F};
     std::optional<std::uint8_t> low;
@@ -72,6 +80,7 @@ struct Inputs final : CandidateNativeFpInputs {
     std::array<std::uint8_t, 16> buffer{};
     std::function<void(K, U, U)> action;
     bool short_high = false;
+
     std::span<const std::uint8_t> bytes_at_entry(K key, U offset, U count) override {
         reads.push_back({key, offset, count});
         auto callback = action;
@@ -80,22 +89,25 @@ struct Inputs final : CandidateNativeFpInputs {
         if (key != sw || offset + count > 2)
             throw UnsupportedCandidateNativeAbiPath("unavailable unrelated FNCLEX input");
         for (U n = 0; n < count; ++n) {
-            const auto &value = offset + n == 0 ? low : high;
+            const auto& value = offset + n == 0 ? low : high;
             if (!value)
                 throw UnsupportedCandidateNativeAbiPath("unavailable status byte");
             buffer[n] = *value;
         }
         return {buffer.data(), short_high && offset == 1 && count == 1 ? 0u : count};
     }
+
     std::span<const std::uint8_t> bytes_after_call(CandidateNativeCallPhase, K, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no opaque phase in FNCLEX fixture");
     }
 };
+
 struct Backend final : CandidateNativeFpInstructionBackend {
     E outcome{};
     U calls{};
-    std::function<void(const I &, const View &)> action;
-    E prepare_instruction(const I &request, const View &before) override {
+    std::function<void(const I&, const View&)> action;
+
+    E prepare_instruction(const I& request, const View& before) override {
         ++calls;
         check(request.opcode == Op::Fnclex,
               "only the selected no-wait instruction reaches this backend");
@@ -104,12 +116,14 @@ struct Backend final : CandidateNativeFpInstructionBackend {
         return outcome;
     }
 };
+
 I request() {
     I i{};
     i.opcode = Op::Fnclex;
     i.origin.evidence_instruction = 0x4204492Du;
     return i;
 }
+
 E clearing(U raw_status) {
     E e{};
     e.completion = CandidateNativeFpCompletion::Advanced;
@@ -119,21 +133,24 @@ E clearing(U raw_status) {
     e.pending_x87_causes_after = std::uint16_t{0};
     return e;
 }
+
 struct Flags {
     U known{}, value{};
-    bool operator==(const Flags &) const = default;
+    bool operator==(const Flags&) const = default;
 };
-Flags flag_bits(CandidateNativeConditionState &flags) {
+
+Flags flag_bits(CandidateNativeConditionState& flags) {
     Flags out{};
     for (U bit : {1u, 4u, 0x10u, 0x40u, 0x80u, 0x800u})
         try {
             out.value |= flags.read(bit);
             out.known |= bit;
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
     return out;
 }
-const std::array<K, 25> &fields() {
+
+const std::array<K, 25>& fields() {
     static const std::array<K, 25> list = [] {
         std::array<K, 25> out{};
         U n = 0;
@@ -145,32 +162,38 @@ const std::array<K, 25> &fields() {
         for (U v = 0; v < 8; ++v)
             out[n++] = {F::XmmRegister, std::uint8_t(v)};
         out[n++] = {F::Mxcsr, 0};
-        for (F f : {F::X87Opcode, F::X87InstructionPointer, F::X87InstructionSelector, F::X87DataPointer,
-                    F::X87DataSelector})
+        for (F f : {F::X87Opcode, F::X87InstructionPointer, F::X87InstructionSelector,
+                    F::X87DataPointer, F::X87DataSelector})
             out[n++] = {f, 0};
         return out;
     }();
     return list;
 }
+
 U width(K key) {
     if (key.field == F::X87PhysicalRegister)
         return 10;
     if (key.field == F::XmmRegister)
         return 16;
-    if (key.field == F::Mxcsr || key.field == F::X87InstructionPointer || key.field == F::X87DataPointer)
+    if (key.field == F::Mxcsr || key.field == F::X87InstructionPointer ||
+        key.field == F::X87DataPointer)
         return 4;
     return 2;
 }
+
 struct Case {
     Inputs inputs;
     CandidateNativeFpState fp;
     CandidateNativeConditionState flags;
     Backend backend;
+
     explicit Case(W identity = 7301) : fp(inputs, identity), flags(identity) {
         flags.apply({0x41u, 0x40u, 0});
         backend.outcome = clearing(0x5A00u);
     }
-    void set(K key, const B &value) { fp.write_field(key, 0, bytes(value)); }
+
+    void set(K key, const B& value) { fp.write_field(key, 0, bytes(value)); }
+
     void seed_all(U status = 0x9FE1u) {
         for (K key : fields()) {
             B value{};
@@ -182,23 +205,27 @@ struct Case {
             set(key, value);
         }
     }
+
     std::array<B, 25> snapshot() {
         std::array<B, 25> out{};
         for (U n = 0; n < out.size(); ++n)
             out[n] = fp.read_field(fields()[n], 0, width(fields()[n]));
         return out;
     }
-    void unchanged(const std::array<B, 25> &before) {
+
+    void unchanged(const std::array<B, 25>& before) {
         for (U n = 0; n < before.size(); ++n)
             check(same(fp.read_field(fields()[n], 0, width(fields()[n])), before[n]),
                   "rejected packet commits no partial FP field change");
     }
+
     void only_high() {
         check(
             inputs.reads == std::vector<Read>{{sw, 1, 1}},
             "only retained SW high byte is acquired; no low SW, CW, tag, raw, XMM or environment input");
     }
-    void sparse_commit(U status, const I &instruction = request()) {
+
+    void sparse_commit(U status, const I& instruction = request()) {
         backend.outcome = clearing(status);
         const auto flags_before = flag_bits(flags);
         auto ticket = fp.prepare_instruction(instruction, backend, flags);
@@ -329,7 +356,7 @@ void invalid_requests() {
             CandidateNativeFpX87CompareStatusProfile::ObservedAmdFamily26Model68Stepping0MicrosoftHv;
         bad.push_back(i);
     }
-    for (const I &i : bad) {
+    for (const I& i : bad) {
         Case c;
         c.seed_all();
         const auto before = c.snapshot();
@@ -343,7 +370,7 @@ void invalid_requests() {
     }
 }
 
-void reject_packet(const E &packet, const char *reason) {
+void reject_packet(const E& packet, const char* reason) {
     Case c;
     c.seed_all();
     const auto before = c.snapshot();
@@ -359,7 +386,8 @@ void reject_packet(const E &packet, const char *reason) {
 
 void malformed_effects() {
     for (U bit : {1u, 2u, 4u, 8u, 0x10u, 0x20u, 0x40u, 0x80u, 0x8000u})
-        reject_packet(clearing(0x5A00u | bit), "every architecturally cleared status bit must be clear");
+        reject_packet(clearing(0x5A00u | bit),
+                      "every architecturally cleared status bit must be clear");
     for (U bit : {0x0800u, 0x1000u, 0x2000u})
         reject_packet(clearing(0x5A00u ^ bit),
                       "each TOP bit must retain the supplied before-state value");
@@ -537,7 +565,7 @@ void missing_and_stale() {
     }
     {
         Case c;
-        c.backend.action = [&](const I &, const View &before) {
+        c.backend.action = [&](const I&, const View& before) {
             c.set(sw, bits(0xE0FFu));
             check(number(before.read_field(sw, 1, 1)) == 0x9Fu,
                   "backend retained view keeps original high status despite live source overwrite");
@@ -615,7 +643,7 @@ int main() {
         std::cout << "FNCLEX software contract: " << checks
                   << " checks passed; all8TOP/16C choices; no native execution\n";
         return 0;
-    } catch (const std::exception &error) {
+    } catch (const std::exception& error) {
         std::cerr << "FNCLEX " << stage << " after " << checks << ": " << error.what() << '\n';
         return 1;
     }

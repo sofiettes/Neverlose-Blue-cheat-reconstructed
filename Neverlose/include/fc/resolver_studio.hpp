@@ -10,9 +10,11 @@ namespace fc {
 // model. No VPK lookup, entity pointers or external animation blocks.
 class ResolverStudioStorage {
     using Index = std::int32_t;
+
     struct Tables {
         std::vector<Index> sequences, clips, poses, bones, masters;
     };
+
     std::array<Tables, 2> tables_;
     std::array<ResolverStudioGroup, 2> groups_;
     std::array<std::span<const Index>, 2> local_, master_;
@@ -21,12 +23,13 @@ class ResolverStudioStorage {
     std::vector<std::uint32_t> flags_;
     std::vector<std::uint16_t> autoplay_;
     bool included_;
+
 public:
-    ResolverStudioStorage(std::span<const std::byte> root,
-        std::span<const std::byte> included = {});
+    ResolverStudioStorage(std::span<const std::byte> root, std::span<const std::byte> included = {});
     ResolverStudioStorage(const ResolverStudioStorage&) = delete;
     ResolverStudioStorage& operator=(const ResolverStudioStorage&) = delete;
     ResolverMatrixModel view(bool triangular = true) const;
+
     std::span<const std::uint16_t> autoplay() const { return autoplay_; }
 };
 
@@ -43,8 +46,7 @@ struct ResolverMatrixScene {
 // Consume every job enabled by pack_resolver_poses. A null actor model or
 // unavailable virtual model leaves its destination bank and actor cache as
 // they were. Returns the number of completed banks.
-std::uint32_t run_resolver_matrix_jobs(std::span<std::byte> owner,
-    std::span<const std::byte> record, std::span<std::byte> actor,
-    const ResolverMatrixScene& scene);
+std::uint32_t run_resolver_matrix_jobs(std::span<std::byte> owner, std::span<const std::byte> record,
+                                       std::span<std::byte> actor, const ResolverMatrixScene& scene);
 
 } // namespace fc

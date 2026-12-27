@@ -18,7 +18,8 @@ namespace {
 using fc::ProfileUniformRandom;
 
 void check(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
 }
 
 std::int32_t parse_i32(const std::string& word) {
@@ -38,17 +39,19 @@ std::uint32_t parse_u32(const std::string& word) {
 
 void emit(char kind, const ProfileUniformRandom& rng) {
     const auto snapshot = rng.snapshot();
-    std::cout << kind << ' ' << snapshot.state << ' ' << snapshot.output
-              << ' ' << snapshot.generation_calls;
-    for (const auto value : snapshot.shuffle) std::cout << ' ' << value;
+    std::cout << kind << ' ' << snapshot.state << ' ' << snapshot.output << ' '
+              << snapshot.generation_calls;
+    for (const auto value : snapshot.shuffle)
+        std::cout << ' ' << value;
     std::cout << '\n';
 }
-template <class T>
-void emit(char kind, T value, const ProfileUniformRandom& rng) {
+
+template <class T> void emit(char kind, T value, const ProfileUniformRandom& rng) {
     const auto snapshot = rng.snapshot();
-    std::cout << kind << ' ' << value << ' ' << snapshot.state << ' '
-              << snapshot.output << ' ' << snapshot.generation_calls;
-    for (const auto word : snapshot.shuffle) std::cout << ' ' << word;
+    std::cout << kind << ' ' << value << ' ' << snapshot.state << ' ' << snapshot.output << ' '
+              << snapshot.generation_calls;
+    for (const auto word : snapshot.shuffle)
+        std::cout << ' ' << word;
     std::cout << '\n';
 }
 
@@ -74,7 +77,8 @@ void probe() {
             check(bool(input >> first >> second) && !(input >> extra), "I takes two arguments");
             emit('I', rng->integer(parse_i32(first), parse_i32(second)), *rng);
         } else if (kind == "F") {
-            check(bool(input >> first >> second) && !(input >> extra), "F takes two float-bit arguments");
+            check(bool(input >> first >> second) && !(input >> extra),
+                  "F takes two float-bit arguments");
             const auto low = std::bit_cast<float>(parse_u32(first));
             const auto high = std::bit_cast<float>(parse_u32(second));
             emit('F', std::bit_cast<std::uint32_t>(rng->real(low, high)), *rng);
@@ -105,29 +109,32 @@ void owned_integration() {
     fc::RecordingRenderer renderer;
     fc::Core core(engine, scripts, renderer);
     bool inactive = false;
-    try { core.research_random_seed(1); } catch (const std::logic_error&) { inactive = true; }
+    try {
+        core.research_random_seed(1);
+    } catch (const std::logic_error&) {
+        inactive = true;
+    }
     check(inactive, "owned RNG requires initialized core");
     core.initialize();
     core.research_random_seed(1);
     check(core.research_random_int(0, 2147483646) == 893351816, "owned first draw");
     core.research_hurt_profile_rng(fc::EntitySlot::checked(64));
     check(core.research_state(fc::EntitySlot::checked(64)).second == 2 &&
-          core.research_random_generation_count() == 2,
+              core.research_random_generation_count() == 2,
           "hurt consumes the shared second draw");
     core.research_hurt_profile_rng(fc::EntitySlot::checked(64));
     check(core.research_state(fc::EntitySlot::checked(64)).second == 1 &&
-          core.research_random_generation_count() == 2,
+              core.research_random_generation_count() == 2,
           "nonzero hurt transition consumes no draw");
     check(core.research_random_int(0, 2147483646) == 1624379149,
           "integer API continues after hurt draw");
     core.research_reset_arrays();
-    check(core.research_random_generation_count() == 3,
-          "body-yaw reset does not reset owned RNG");
+    check(core.research_random_generation_count() == 3, "body-yaw reset does not reset owned RNG");
     core.research_random_seed(1);
     check(core.research_random_generation_count() == 3, "reseed preserves instrumentation count");
     core.research_hurt_profile_rng(fc::EntitySlot::checked(0));
     check(core.research_state(fc::EntitySlot::checked(0)).second == 1 &&
-          core.research_random_generation_count() == 4,
+              core.research_random_generation_count() == 4,
           "reseeded zero selected state draws once");
     core.shutdown();
     core.initialize();
@@ -135,41 +142,45 @@ void owned_integration() {
     core.research_random_seed(1);
 #if defined(FC_OMIT_RANDOM_EXP)
     check(std::bit_cast<std::uint32_t>(core.research_random_float(0.0f, 1.0f)) == 0x3ed4fddeu &&
-          core.research_random_generation_count() == 1, "owned real consumes one draw");
+              core.research_random_generation_count() == 1,
+          "owned real consumes one draw");
     check(core.research_random_int(0, 2147483646) == 197493099 &&
-          core.research_random_generation_count() == 2, "integer API continues the real stream");
+              core.research_random_generation_count() == 2,
+          "integer API continues the real stream");
     core.shutdown();
 #else
     check(core.research_random_float_exp(10.0f, 20.0f, 0.0f) == 20.0f &&
-          core.research_random_generation_count() == 1,
+              core.research_random_generation_count() == 1,
           "owned zero exponent retains one-draw behavior");
     check(core.research_random_int(0, 2147483646) == 197493099 &&
-          core.research_random_generation_count() == 2,
+              core.research_random_generation_count() == 2,
           "integer API continues the exponent stream");
     core.research_random_seed(std::numeric_limits<std::int32_t>::max());
     check(std::bit_cast<std::uint32_t>(core.research_random_float_exp(0.0f, 1.0f, -1.0f)) ==
-              0x7f800000u && core.research_random_generation_count() == 3,
+                  0x7f800000u &&
+              core.research_random_generation_count() == 3,
           "owned exponent helper handles zero factor without losing state");
     core.research_hurt_profile_rng(fc::EntitySlot::checked(64));
     check(core.research_state(fc::EntitySlot::checked(64)).second == 1 &&
-          core.research_random_generation_count() == 4,
+              core.research_random_generation_count() == 4,
           "hurt shares exponent zero-output reinitialization");
     core.shutdown();
     inactive = false;
-    try { (void)core.research_random_float_exp(0.0f, 1.0f, 2.0f); }
-    catch (const std::logic_error&) { inactive = true; }
+    try {
+        (void)core.research_random_float_exp(0.0f, 1.0f, 2.0f);
+    } catch (const std::logic_error&) {
+        inactive = true;
+    }
     check(inactive, "owned exponent API rejects inactive core");
 #endif
 }
 
 void golden() {
     owned_integration();
-    constexpr std::array<std::uint32_t, 5> seed_one{
-        893351816u, 197493099u, 1624379149u, 1137522503u, 1998097157u
-    };
-    constexpr std::array<std::uint32_t, 5> seed_12345{
-        1982386332u, 715426902u, 424962143u, 2038867620u, 1683198519u
-    };
+    constexpr std::array<std::uint32_t, 5> seed_one{893351816u, 197493099u, 1624379149u, 1137522503u,
+                                                    1998097157u};
+    constexpr std::array<std::uint32_t, 5> seed_12345{1982386332u, 715426902u, 424962143u, 2038867620u,
+                                                      1683198519u};
     for (const auto seed : {0, 1, -1, std::numeric_limits<std::int32_t>::min()}) {
         ProfileUniformRandom rng;
         rng.seed(seed);
@@ -213,8 +224,7 @@ void golden() {
     {
         ProfileUniformRandom rng;
         rng.seed(1);
-        check(std::bit_cast<std::uint32_t>(rng.real_exp(10.0f, 20.0f, 0.0f)) ==
-                  0x41a00000u,
+        check(std::bit_cast<std::uint32_t>(rng.real_exp(10.0f, 20.0f, 0.0f)) == 0x41a00000u,
               "zero exponent transforms factor to one");
         check(rng.snapshot().generation_calls == 1, "zero exponent still draws once");
     }
@@ -233,8 +243,7 @@ void golden() {
     {
         ProfileUniformRandom rng;
         rng.seed(std::numeric_limits<std::int32_t>::max());
-        check(std::bit_cast<std::uint32_t>(rng.real_exp(0.0f, 1.0f, -1.0f)) ==
-                  0x7f800000u,
+        check(std::bit_cast<std::uint32_t>(rng.real_exp(0.0f, 1.0f, -1.0f)) == 0x7f800000u,
               "zero factor negative exponent produces positive infinity");
         check(rng.snapshot().generation_calls == 1 && rng.snapshot().output == 0,
               "exceptional helper path preserves one-draw state");
@@ -244,13 +253,14 @@ void golden() {
         // finite 0x7f7f0000 to +infinity, setting overflow and precision.
         struct RestoreMxcsr {
             unsigned original = _mm_getcsr();
+
             ~RestoreMxcsr() { _mm_setcsr(original); }
         } restore;
+
         ProfileUniformRandom rng;
         rng.seed(1);
         _mm_setcsr(0x1f80u);
-        const auto value = rng.real_exp(0.0f, 1.0f,
-            std::bit_cast<float>(0xff7fffffu));
+        const auto value = rng.real_exp(0.0f, 1.0f, std::bit_cast<float>(0xff7fffffu));
         const auto status = _mm_getcsr();
         check(std::bit_cast<std::uint32_t>(value) == 0x7f800000u,
               "large negative exponent retains positive infinity result");
@@ -262,8 +272,10 @@ void golden() {
     {
         struct RestoreMxcsr {
             unsigned original = _mm_getcsr();
+
             ~RestoreMxcsr() { _mm_setcsr(original); }
         } restore;
+
         // INT_MAX's first generator output is +0. The finite negative route
         // uses DIVSS at 0x100282e8; -infinity uses a distinct DIVSS at
         // 0x10028432. Both return +infinity with MXCSR divide-by-zero set.
@@ -271,13 +283,11 @@ void golden() {
             ProfileUniformRandom rng;
             rng.seed(std::numeric_limits<std::int32_t>::max());
             _mm_setcsr(0x1f80u);
-            const auto value = rng.real_exp(0.0f, 1.0f,
-                                            std::bit_cast<float>(exponent_bits));
+            const auto value = rng.real_exp(0.0f, 1.0f, std::bit_cast<float>(exponent_bits));
             const auto status = _mm_getcsr();
             check(std::bit_cast<std::uint32_t>(value) == 0x7f800000u,
                   "zero-factor negative exponent retains positive infinity");
-            check(status == 0x1f84u,
-                  "native zero-factor DIVSS sets only ZE under selected controls");
+            check(status == 0x1f84u, "native zero-factor DIVSS sets only ZE under selected controls");
             check(rng.snapshot().generation_calls == 1 && rng.snapshot().output == 0,
                   "zero-factor DIVSS retains one-draw state");
         }
@@ -285,23 +295,22 @@ void golden() {
     {
         struct RestoreMxcsr {
             unsigned original = _mm_getcsr();
+
             ~RestoreMxcsr() { _mm_setcsr(original); }
         } restore;
+
         // First-gate and integer-lattice negative saturation both execute
         // 0x1002857f MULSS(minimum-normal, minimum-normal) before returning +0.
         for (const auto exponent_bits : {0x7f7fffffu, 0x45000000u}) {
             ProfileUniformRandom rng;
             rng.seed(1);
             _mm_setcsr(0x1f80u);
-            const auto value = rng.real_exp(0.0f, 1.0f,
-                                            std::bit_cast<float>(exponent_bits));
+            const auto value = rng.real_exp(0.0f, 1.0f, std::bit_cast<float>(exponent_bits));
             const auto status = _mm_getcsr();
             check(std::bit_cast<std::uint32_t>(value) == 0x00000000u,
                   "negative saturation retains positive zero");
-            check(status == 0x1fb0u,
-                  "native negative saturation MULSS sets underflow/precision");
-            check(rng.snapshot().generation_calls == 1 &&
-                      rng.snapshot().output == 893351816,
+            check(status == 0x1fb0u, "native negative saturation MULSS sets underflow/precision");
+            check(rng.snapshot().generation_calls == 1 && rng.snapshot().output == 893351816,
                   "negative saturation retains one-draw stream state");
         }
     }
@@ -309,22 +318,21 @@ void golden() {
         ProfileUniformRandom rng;
         rng.seed(1);
         const auto nan = std::bit_cast<float>(0x7fc00001u);
-        check(std::isnan(rng.real_exp(0.0f, 1.0f, nan)),
-              "unordered exponent enters helper NaN branch");
-        check(rng.snapshot().generation_calls == 1,
-              "NaN exponent still consumes one draw");
+        check(std::isnan(rng.real_exp(0.0f, 1.0f, nan)), "unordered exponent enters helper NaN branch");
+        check(rng.snapshot().generation_calls == 1, "NaN exponent still consumes one draw");
     }
     {
         constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 4> cases{{
-            {0x7fc12345u, 0x7fc12345u}, {0x7fa12345u, 0x7fe12345u},
-            {0xffc12345u, 0xffc12345u}, {0xffa12345u, 0xffe12345u},
+            {0x7fc12345u, 0x7fc12345u},
+            {0x7fa12345u, 0x7fe12345u},
+            {0xffc12345u, 0xffc12345u},
+            {0xffa12345u, 0xffe12345u},
         }};
         for (const auto seed : {1, std::numeric_limits<std::int32_t>::max()}) {
             for (const auto [exponent_bits, expected_bits] : cases) {
                 ProfileUniformRandom rng;
                 rng.seed(seed);
-                const auto result = rng.real_exp(0.0f, 1.0f,
-                    std::bit_cast<float>(exponent_bits));
+                const auto result = rng.real_exp(0.0f, 1.0f, std::bit_cast<float>(exponent_bits));
                 check(std::bit_cast<std::uint32_t>(result) == expected_bits,
                       "owned decoded ADDSS-self NaN exponent payload");
                 check(rng.snapshot().generation_calls == 1,
@@ -336,9 +344,8 @@ void golden() {
     {
         ProfileUniformRandom rng;
         rng.seed(1);
-        const std::array<std::int32_t, 6> values{
-            893351816, 197493099, 1137522503, 823564440, 143542612, 823378840
-        };
+        const std::array<std::int32_t, 6> values{893351816, 197493099, 1137522503,
+                                                 823564440, 143542612, 823378840};
         const std::array<std::uint64_t, 6> counts{1, 2, 4, 6, 8, 11};
         for (std::size_t i = 0; i < values.size(); ++i) {
             check(rng.integer(0, 1300000000) == values[i], "rejection-mapped value");
@@ -359,13 +366,10 @@ void golden() {
     {
         ProfileUniformRandom rng;
         rng.seed(1);
-        constexpr std::array<std::int32_t, 8> wrapped{
-            -2147483646, 2147483645, 2147483643, -2147483643,
-            2147483647, 2147483642, -2147483648, 2147483646
-        };
+        constexpr std::array<std::int32_t, 8> wrapped{-2147483646, 2147483645, 2147483643,  -2147483643,
+                                                      2147483647,  2147483642, -2147483648, 2147483646};
         for (const auto expected : wrapped)
-            check(rng.integer(2147483642, -2147483643) == expected,
-                  "wrapped endpoint mapping");
+            check(rng.integer(2147483642, -2147483643) == expected, "wrapped endpoint mapping");
     }
     {
         ProfileUniformRandom rng;
@@ -376,8 +380,7 @@ void golden() {
         const auto after = rng.snapshot();
         check(after.state == -12345 && after.output == 0, "seed writes state/output");
         check(after.shuffle == before.shuffle, "seed preserves shuffle table");
-        check(after.generation_calls == before.generation_calls,
-              "seed does not count a generation");
+        check(after.generation_calls == before.generation_calls, "seed does not count a generation");
     }
 }
 } // namespace

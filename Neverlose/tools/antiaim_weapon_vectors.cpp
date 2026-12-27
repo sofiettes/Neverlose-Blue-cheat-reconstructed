@@ -28,8 +28,8 @@ void predicates() {
     for (const int item : {0, 0x1e, 0x1f, 0x3f, 0x40, 0x11f, 0x140, 0xffff}) {
         for (const int category : {-1, 0, 1, 8, 256}) {
             const auto w = resolve({static_cast<std::uint16_t>(item), category});
-            std::cout << "W " << item << ' ' << category << ' ' << w.secondary_accepted
-                      << ' ' << (w.secondary_accepted || w.item_64) << '\n';
+            std::cout << "W " << item << ' ' << category << ' ' << w.secondary_accepted << ' '
+                      << (w.secondary_accepted || w.item_64) << '\n';
         }
     }
     for (int reload = 0; reload < 256; ++reload) {
@@ -38,15 +38,14 @@ void predicates() {
     }
 }
 
-void grenade(int pin, std::uint32_t buttons, std::int32_t ticks, float interval,
-             float time, int held, int extra) {
-    const auto w = resolve({0x2b, 9, 0, static_cast<std::uint8_t>(pin), time},
-                           buttons, ticks, interval);
+void grenade(int pin, std::uint32_t buttons, std::int32_t ticks, float interval, float time, int held,
+             int extra) {
+    const auto w =
+        resolve({0x2b, 9, 0, static_cast<std::uint8_t>(pin), time}, buttons, ticks, interval);
     // Held and extra only distinguish return values outside the projection.
     std::cout << "G " << pin << ' ' << buttons << ' ' << ticks << ' '
-              << std::bit_cast<std::uint32_t>(interval) << ' '
-              << std::bit_cast<std::uint32_t>(time) << ' ' << held << ' ' << extra
-              << ' ' << w.timed_result << '\n';
+              << std::bit_cast<std::uint32_t>(interval) << ' ' << std::bit_cast<std::uint32_t>(time)
+              << ' ' << held << ' ' << extra << ' ' << w.timed_result << '\n';
 }
 
 void grenades() {
@@ -94,13 +93,11 @@ void eligibility(int local, bool dormant, int mode, int resource, int policy, in
     in.life_state = states[variant];
     in.teammates_are_enemies = policies[policy];
     fc::resolve_anti_aim_eligibility(actor, frame, in);
-    std::cout << "E " << local << ' ' << dormant << ' ' << mode << ' '
-              << in.survival.local << ' ' << in.survival.candidate << ' '
-              << in.active.local << ' ' << in.active.candidate << ' '
-              << resource << ' ' << teams.local << ' ' << teams.candidate << ' '
-              << (policy != 0) << ' ' << in.teammates_are_enemies << ' '
-              << +in.life_state << ' ' << +alive << ' ' << actor.blocked << ' '
-              << actor.alive << '\n';
+    std::cout << "E " << local << ' ' << dormant << ' ' << mode << ' ' << in.survival.local << ' '
+              << in.survival.candidate << ' ' << in.active.local << ' ' << in.active.candidate << ' '
+              << resource << ' ' << teams.local << ' ' << teams.candidate << ' ' << (policy != 0) << ' '
+              << in.teammates_are_enemies << ' ' << +in.life_state << ' ' << +alive << ' '
+              << actor.blocked << ' ' << actor.alive << '\n';
 }
 
 } // namespace
@@ -109,7 +106,8 @@ int main() {
     predicates();
     grenades();
     for (bool dormant : {false, true}) {
-        for (int local : {0, 1}) eligibility(local, dormant, 6, 2, 2, 0);
+        for (int local : {0, 1})
+            eligibility(local, dormant, 6, 2, 2, 0);
         for (int mode : {6, 262})
             for (int resource : {0, 1, 2})
                 for (int policy : {0, 1, 2, 3})

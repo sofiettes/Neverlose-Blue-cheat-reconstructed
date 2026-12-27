@@ -2,6 +2,7 @@ struct Origins final : RuntimeMathExceptionReportNativeOrigins {
     mutable std::vector<U> requests;
     std::optional<U> missing;
     std::function<void(U)> on_query;
+
     CandidateNativeFpInstructionOrigin origin_for_x87_instruction(U pc) const override {
         requests.push_back(pc);
         check(pc == 0x4202755Eu || pc == 0x420275C3u,
@@ -20,22 +21,27 @@ struct Origins final : RuntimeMathExceptionReportNativeOrigins {
         return out;
     }
 };
+
 struct Counts {
     U fldcw_native{}, fldcw_requests{}, fld64_native{}, fld64_requests{}, software_wait{},
         software_fnstcw{};
 };
+
 Counts total;
 NativeFmodX87Fixture native;
+
 struct Backend final : CandidateNativeFpInstructionBackend {
-    Memory &memory;
-    CandidateNativeAbiState &cpu;
+    Memory& memory;
+    CandidateNativeAbiState& cpu;
     std::vector<I> requests;
     std::optional<E> returned_delivery_effect;
     U expected_cw = 0x37Fu, own_token{};
     W own_value = 0x4010000000000000ull;
-    std::function<void(const I &, const CandidateNativeFpReadView &)> on_prepare;
-    explicit Backend(Memory &m, CandidateNativeAbiState &a) : memory(m), cpu(a) {}
-    E prepare_instruction(const I &i, const CandidateNativeFpReadView &before) override {
+    std::function<void(const I&, const CandidateNativeFpReadView&)> on_prepare;
+
+    explicit Backend(Memory& m, CandidateNativeAbiState& a) : memory(m), cpu(a) {}
+
+    E prepare_instruction(const I& i, const CandidateNativeFpReadView& before) override {
         requests.push_back(i);
         memory.site = i.origin.evidence_instruction;
         check(i.xmm_destination == 0u && i.xmm_source == 0u && i.logical_st_index == 0u &&

@@ -10,7 +10,8 @@ namespace fc {
 // for a dormant target. Inputs already known to be active remote players
 // can use prepare_resolver_pending_ordinary directly.
 ResolverPendingResult check_resolver_pending_ordinary(ResolverPendingInput input,
-    const ResolverAdmissionWorld& world, std::span<const std::byte> player_resource = {});
+                                                      const ResolverAdmissionWorld& world,
+                                                      std::span<const std::byte> player_resource = {});
 
 // Fresh record storage at 41353D9F. The ring table backs owner +A4.
 // A new slot can use an allocation token. Existing slots keep their token.
@@ -38,7 +39,9 @@ struct ResolverCaptureResult {
 // images.stamp supplies the server tick. The output record is images.current.
 // This leaves the pending flag set for admit_resolver_target to consume.
 ResolverCaptureResult capture_resolver_record_ordinary(ResolverAnimationImages& images,
-    const ResolverAnimationScene& scene, const ResolverAnimationPolicy& policy,
-    const ResolverPendingResult& pending, const ResolverCaptureStorage& storage);
+                                                       const ResolverAnimationScene& scene,
+                                                       const ResolverAnimationPolicy& policy,
+                                                       const ResolverPendingResult& pending,
+                                                       const ResolverCaptureStorage& storage);
 
 } // namespace fc

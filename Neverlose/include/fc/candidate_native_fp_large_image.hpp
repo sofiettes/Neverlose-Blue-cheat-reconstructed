@@ -17,6 +17,7 @@ struct CandidateNativeX87ReservedEnvironment32 {
     std::array<std::uint8_t, 28> bits;
     std::array<std::uint8_t, 28> known_mask;
 };
+
 struct CandidateNativeLargeFpInstruction {
     CandidateNativeLargeFpOpcode opcode;
     CandidateNativeFpInstructionOrigin origin;
@@ -24,6 +25,7 @@ struct CandidateNativeLargeFpInstruction {
     std::optional<CandidateNativeX87Image108> captured_restore;
     std::optional<CandidateNativeX87ReservedEnvironment32> captured_save_reserved;
 };
+
 struct CandidateNativeLargeFpEffects {
     CandidateNativeFpCompletion completion;
     CandidateNativeFpWriteback writeback;
@@ -35,22 +37,26 @@ struct CandidateNativeLargeFpEffects {
     // This normal-source profile accepts only Advanced and absent delivery.
     std::optional<CandidateNativeFpDelivery> delivery;
 };
+
 class CandidateNativeLargeFpInstructionBackend {
 public:
     virtual ~CandidateNativeLargeFpInstructionBackend() = default;
-    virtual CandidateNativeLargeFpEffects prepare_large_instruction(
-        const CandidateNativeLargeFpInstruction&, const CandidateNativeFpReadView&) = 0;
+    virtual CandidateNativeLargeFpEffects
+    prepare_large_instruction(const CandidateNativeLargeFpInstruction&,
+                              const CandidateNativeFpReadView&) = 0;
 };
 
 // Explicit selection of the accepted authored processor/source-image profile.
 // No CPUID lookup, host default, universal Intel equivalence, pending-exception
 // delivery or reserved-PC01 numerical behavior is supplied by this selection.
 enum class CandidateNativeLargeFpProcessorProfile { ObservedAmdProtected32SourceJoin };
+
 class CandidateNativeLargeFpSourceJoinBackend final : public CandidateNativeLargeFpInstructionBackend {
 public:
     explicit CandidateNativeLargeFpSourceJoinBackend(CandidateNativeLargeFpProcessorProfile);
-    CandidateNativeLargeFpEffects prepare_large_instruction(
-        const CandidateNativeLargeFpInstruction&, const CandidateNativeFpReadView&) override;
+    CandidateNativeLargeFpEffects prepare_large_instruction(const CandidateNativeLargeFpInstruction&,
+                                                            const CandidateNativeFpReadView&) override;
+
 private:
     CandidateNativeLargeFpProcessorProfile profile_;
 };
@@ -68,23 +74,28 @@ public:
     CandidateNativeFpResultDestination result_destination() const;
     std::optional<CandidateNativeX87Image108> captured_output_bytes() const;
     std::optional<CandidateNativeFpDelivery> delivery() const;
+
 private:
     struct Impl;
     explicit CandidateNativeLargeFpPrepared(std::unique_ptr<Impl>) noexcept;
     std::unique_ptr<Impl> impl_;
-    friend CandidateNativeLargeFpPrepared prepare_native_large_fp_instruction(
-        CandidateNativeFpState&, CandidateNativeConditionState&,
-        const CandidateNativeLargeFpInstruction&, CandidateNativeLargeFpInstructionBackend&);
+    friend CandidateNativeLargeFpPrepared
+    prepare_native_large_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                        const CandidateNativeLargeFpInstruction&,
+                                        CandidateNativeLargeFpInstructionBackend&);
     friend void commit_native_large_fp_instruction(CandidateNativeFpState&,
-        CandidateNativeConditionState&, CandidateNativeLargeFpPrepared&);
+                                                   CandidateNativeConditionState&,
+                                                   CandidateNativeLargeFpPrepared&);
 };
+
 // Source performs the checked Produced108-byte store before committing FNSAVE.
 // FRSTOR owns the actual108-byte read and uses the proven post-save/closed-child
 // masked join. No overwritten old x87 field is demanded to invent a preflight;
 // arbitrary preexisting-pending FRSTOR remains outside this source profile.
-CandidateNativeLargeFpPrepared prepare_native_large_fp_instruction(
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    const CandidateNativeLargeFpInstruction&, CandidateNativeLargeFpInstructionBackend&);
-void commit_native_large_fp_instruction(CandidateNativeFpState&,
-    CandidateNativeConditionState&, CandidateNativeLargeFpPrepared&);
+CandidateNativeLargeFpPrepared
+prepare_native_large_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                    const CandidateNativeLargeFpInstruction&,
+                                    CandidateNativeLargeFpInstructionBackend&);
+void commit_native_large_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                        CandidateNativeLargeFpPrepared&);
 }

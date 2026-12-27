@@ -18,14 +18,13 @@ enum class RuntimeMathContextGetterNativeEvidenceCallee : std::uint32_t {
 class RuntimeMathContextGetterNativeUnresolvedCallBindings {
 public:
     virtual ~RuntimeMathContextGetterNativeUnresolvedCallBindings() = default;
-    virtual void unresolved_direct_call(
-        RuntimeMathContextGetterNativeEvidenceCallee evidence_callee,
-        const CandidateNativeMathReporterContext& actual_call) = 0;
+    virtual void unresolved_direct_call(RuntimeMathContextGetterNativeEvidenceCallee evidence_callee,
+                                        const CandidateNativeMathReporterContext& actual_call) = 0;
     // The DWORD comes from the current checked indirect target cell before
     // the actual CALL return-address store. It is data, never invoked as a
     // host pointer. The call context retains its distinct actual site/size.
     virtual void unresolved_indirect_call(std::uint32_t captured_target,
-        const CandidateNativeMathReporterContext& actual_call) = 0;
+                                          const CandidateNativeMathReporterContext& actual_call) = 0;
 };
 
 // Reconstructs only the bounded 67-row caller under explicit normal-return
@@ -34,32 +33,33 @@ public:
 // inferred. The source owns its physical current-stack plain RET and samples
 // current EBX after the final unresolved call before restoring saved EBX.
 void resolve_runtime_math_context_4203dc15_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    RuntimeMathContextGetterNativeUnresolvedCallBindings&);
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, RuntimeMathContextGetterNativeUnresolvedCallBindings&);
 // FC_GETTER_FIELDS_SOURCE_API_BEGIN
 // The required route owns ordinary4203DE01 source at its actual CALL and
 // supplies only that child's remaining lower bindings. Other getter calls
 // retain the existing evidence/indirect interface. No whole-field callback,
 // default EBP, cleanup policy or fallback is part of this component.
 class RuntimeMathContextFieldsNativeUnresolvedCallBindings;
+
 struct RuntimeMathContextGetterSourceNativeComponents {
     RuntimeMathContextGetterNativeUnresolvedCallBindings& remaining_calls;
     RuntimeMathContextFieldsNativeUnresolvedCallBindings& fields;
 };
-void resolve_runtime_math_context_4203dc15_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    RuntimeMathContextGetterSourceNativeComponents&);
+
+void resolve_runtime_math_context_4203dc15_ordinary(const CandidateNativeCallBoundary&,
+                                                    CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                    CandidateNativeConditionState&,
+                                                    RuntimeMathContextGetterSourceNativeComponents&);
 // FC_GETTER_FIELDS_SOURCE_API_END
 // Required storage/getter/fields source cycle with caller-lived leaf bindings.
-void resolve_runtime_math_context_4203dc15_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    const RuntimeMathErrorContextNativeComponents&);
+void resolve_runtime_math_context_4203dc15_ordinary(const CandidateNativeCallBoundary&,
+                                                    CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                    CandidateNativeConditionState&,
+                                                    const RuntimeMathErrorContextNativeComponents&);
 // Required allocation-aware route. The caller keeps the extended bundle
 // and all borrowed bindings alive through the synchronous source cycle.
 void resolve_runtime_math_context_4203dc15_ordinary(
-    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,CandidateNativeFpState&,
-    CandidateNativeConditionState&,const RuntimeMathErrorContextAllocationSourceNativeComponents&);
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, const RuntimeMathErrorContextAllocationSourceNativeComponents&);
 } // namespace fc

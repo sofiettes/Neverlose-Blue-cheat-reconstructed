@@ -19,6 +19,7 @@ public:
     NativeMulpsHostProfile profile;
     std::array<std::size_t, 3> executions{}; // self, distinct, captured-memory
     bool last_host_restored = false;
-    fc::CandidateNativeFpInstructionEffects prepare_instruction(
-        const fc::CandidateNativeFpInstruction&, const fc::CandidateNativeFpReadView&) override;
+    fc::CandidateNativeFpInstructionEffects
+    prepare_instruction(const fc::CandidateNativeFpInstruction&,
+                        const fc::CandidateNativeFpReadView&) override;
 };

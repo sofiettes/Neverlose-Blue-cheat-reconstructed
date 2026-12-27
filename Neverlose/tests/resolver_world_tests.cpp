@@ -9,20 +9,21 @@ using namespace fc;
 using V = ResolverHullVector;
 
 int checks;
+
 void check(bool value, const char* message) {
-    if (!value) throw std::runtime_error(message);
+    if (!value)
+        throw std::runtime_error(message);
     ++checks;
 }
+
 void near(float a, float b, const char* message) {
     check(std::abs(a - b) < 0.000002f, message);
 }
 
 constexpr V down{0, 0, -1}, up{0, 0, 1};
 constexpr V left{-1, 0, 0}, right{1, 0, 0};
-constexpr ResolverWorldPlane floor_sides[] = {
-    {up, 0, 6}, {down, 20, 3}, {left, 20, 1}, {right, 20, 4},
-    {{0, -1, 0}, 20, 2}, {{0, 1, 0}, 20, 5}
-};
+constexpr ResolverWorldPlane floor_sides[] = {{up, 0, 6},     {down, 20, 3},       {left, 20, 1},
+                                              {right, 20, 4}, {{0, -1, 0}, 20, 2}, {{0, 1, 0}, 20, 5}};
 constexpr ResolverWorldBox floor_box{{-20, -20, -20}, {20, 20, 0}, {1, 2, 3, 4, 5, 6}};
 constexpr ResolverWorldBrush convex{1, floor_sides};
 constexpr ResolverWorldBrush packed{1, floor_box};
@@ -35,7 +36,7 @@ void floor_contacts(const ResolverWorldBrush& brush) {
     ResolverBrushWorld world({&brush, 1}, {});
     auto hit = world.sweep_virtual14(request({0, 1, 10}, {0, 1, -10}));
     check(!hit.all_solid && !hit.start_solid, "outside flags");
-    near(hit.fraction, (10 - 0.03125f)/20, "entry bias");
+    near(hit.fraction, (10 - 0.03125f) / 20, "entry bias");
     check(hit.normal == up && hit.surface == 6, "upper face");
     near(hit.end[2], 0.03125f, "uncentered result");
 
@@ -75,8 +76,7 @@ void order() {
     const ResolverWorldPlane same[] = {{left, -3, 5}};
     const ResolverWorldPlane overlaps[] = {{right, 5, 6}};
     const ResolverWorldBrush brushes[] = {
-        {0x80, inside}, {0x10000, wall}, {1, same}, {1, inside}, {1, overlaps}
-    };
+        {0x80, inside}, {0x10000, wall}, {1, same}, {1, inside}, {1, overlaps}};
     crossing = request({}, {10, 0, 0});
     ResolverBrushWorld first({brushes, 3}, {});
     hit = first.sweep_virtual14(crossing);
@@ -104,7 +104,7 @@ void slope() {
     ResolverBrushWorld world(brushes, {});
     auto hit = world.sweep_virtual14(request({0, 0, 10}, {0, 0, -10}));
     check(hit.normal == sides[0].normal && hit.surface == 2, "slope normal");
-    near(hit.fraction, (7.4f - 0.03125f)/16, "projected extent");
+    near(hit.fraction, (7.4f - 0.03125f) / 16, "projected extent");
     hit = world.sweep_virtual14(request({0, 0, 0.5f}, {0, 0, 0.5f}));
     check(hit.all_solid, "stationary on slope");
     hit = world.sweep_virtual14(request({0, 0, 1}, {0, 0, 1}));
@@ -113,14 +113,12 @@ void slope() {
 
 void entity_order() {
     const ResolverWorldBrush wall{1, ResolverWorldBox{{9, -5, -5}, {11, 5, 5}, {9}}};
-    ResolverEntityBox boxes[] = {
-        {{12, 0, 0}, {-1,-1,-1}, {1,1,1}, ResolverBoxStudio{1, 12}},
-        {{7, 0, 0}, {-1,-1,-1}, {1,1,1}, ResolverBoxStudio{1, 7}},
-        {{5, 0, 0}, {-1,-1,-1}, {1,1,1}, ResolverBoxStudio{1, 5}},
-        {{5, 0, 0}, {-1,-1,-1}, {1,1,1}, ResolverBoxStudio{1, 6}},
-        {{4, 0, 0}, {-1,-1,-1}, {1,1,1}, ResolverBoxStudio{0x80, 4}},
-        {{3, 0, 0}, {-1,-1,-1}, {1,1,1}, ResolverBoxStudio{1, 3}, false}
-    };
+    ResolverEntityBox boxes[] = {{{12, 0, 0}, {-1, -1, -1}, {1, 1, 1}, ResolverBoxStudio{1, 12}},
+                                 {{7, 0, 0}, {-1, -1, -1}, {1, 1, 1}, ResolverBoxStudio{1, 7}},
+                                 {{5, 0, 0}, {-1, -1, -1}, {1, 1, 1}, ResolverBoxStudio{1, 5}},
+                                 {{5, 0, 0}, {-1, -1, -1}, {1, 1, 1}, ResolverBoxStudio{1, 6}},
+                                 {{4, 0, 0}, {-1, -1, -1}, {1, 1, 1}, ResolverBoxStudio{0x80, 4}},
+                                 {{3, 0, 0}, {-1, -1, -1}, {1, 1, 1}, ResolverBoxStudio{1, 3}, false}};
     auto query = request({}, {20, 0, 0});
     ResolverBrushWorld behind({&wall, 1}, {}, {boxes, 1});
     auto hit = behind.sweep_virtual14(query);
@@ -141,7 +139,7 @@ void entity_order() {
 }
 
 void movement_filter() {
-    ResolverEntityBox box{{5, 0, 0}, {-1,-1,-1}, {1,1,1}};
+    ResolverEntityBox box{{5, 0, 0}, {-1, -1, -1}, {1, 1, 1}};
     ResolverBrushWorld world({}, {}, {&box, 1}, 84);
     auto query = request({}, {10, 0, 0});
     const auto accepted = [&] { return world.sweep_virtual14(query).fraction < 1; };
@@ -160,11 +158,9 @@ void movement_filter() {
     box.has_entity = false;
     check(!accepted(), "missing client entity");
     box.has_entity = true;
-    constexpr bool admitted[] = {
-        true, false, false, false, true, true, true, true,
-        true, true, false, false, false, false, false, true,
-        false, false, true, true, true, false, true
-    };
+    constexpr bool admitted[] = {true,  false, false, false, true,  true,  true,  true,
+                                 true,  true,  false, false, false, false, false, true,
+                                 false, false, true,  true,  true,  false, true};
     box.collision_group = 0;
     for (bool allowed : admitted) {
         check(accepted() == allowed, "movement group 8 pair");
@@ -187,12 +183,10 @@ void movement_filter() {
 }
 
 void entity_overlap() {
-    ResolverEntityBox boxes[] = {
-        {{5,0,0}, {-1,-1,-1}, {1,1,1}, ResolverBoxStudio{1, 5}},
-        {{}, {-1,-1,-1}, {1,1,1}, ResolverBoxStudio{1, 2}},
-        {{}, {-4,-4,-4}, {4,4,4}, ResolverBoxStudio{1, 4}},
-        {{}, {-5,-5,-5}, {5,5,5}, ResolverBoxStudio{1, 8}}
-    };
+    ResolverEntityBox boxes[] = {{{5, 0, 0}, {-1, -1, -1}, {1, 1, 1}, ResolverBoxStudio{1, 5}},
+                                 {{}, {-1, -1, -1}, {1, 1, 1}, ResolverBoxStudio{1, 2}},
+                                 {{}, {-4, -4, -4}, {4, 4, 4}, ResolverBoxStudio{1, 4}},
+                                 {{}, {-5, -5, -5}, {5, 5, 5}, ResolverBoxStudio{1, 8}}};
     auto query = request({}, {20, 0, 0});
     ResolverBrushWorld leaving({}, {}, {boxes, 2});
     auto hit = leaving.sweep_virtual14(query);
@@ -229,7 +223,11 @@ void materials() {
     auto query = request({}, {10, 0, 0});
     query.mins = query.maxs = {};
     bool rejected = false;
-    try { world.sweep_virtual14(query); } catch (const std::invalid_argument&) { rejected = true; }
+    try {
+        world.sweep_virtual14(query);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
     check(rejected, "point ray requires separate clipping");
 }
 } // namespace

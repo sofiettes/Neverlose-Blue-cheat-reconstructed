@@ -13,31 +13,42 @@ using namespace movement_fixture;
 struct GeneratorEffects final : fc::CandidateHistoryGeneratorSharedNativeEffects,
                                 fc::CandidateHistoryGrowthSharedNativeEffects {
     Case& c;
+
     explicit GeneratorEffects(Case& value) : c(value) {}
+
     void fill_4200cf20(const Entry& e, const View& view) override {
         c.effects.begin(e);
         const auto start = arg(e, 0), count = arg(e, 2);
-        check(start == c.m.peek(Case::G + 0x260) && arg(e, 1) == 0 &&
-              start >= Case::B && std::uint64_t(start) + count <= Case::B + 16 * 0x38,
+        check(start == c.m.peek(Case::G + 0x260) && arg(e, 1) == 0 && start >= Case::B &&
+                  std::uint64_t(start) + count <= Case::B + 16 * 0x38,
               "preallocated history vector uses bounded zero fill");
         const std::vector<std::uint8_t> zeroes(count);
         e.native().storage.write_bytes(start, zeroes);
         c.effects.finish(e, view, 0, start);
     }
+
     void movement_4146b2e0(const Entry&, const View&) override {
         throw Failure("unexpected external movement result");
     }
+
     void grow_history_4134e3e0(const Entry&, const View&) override {
         throw Failure("unexpected growth of preallocated vector");
     }
+
     void fmod_42031040(const Entry&, const View&) override {
         throw Failure("absolute yaw does not use fmod");
     }
+
     void allocate_41da7b7c(const Entry&, const View&) override { throw Failure("allocation"); }
+
     void copy_4200c9a0(const Entry&, const View&) override { throw Failure("copy"); }
+
     void dispose_41da7be5(const Entry&, const View&) override { throw Failure("dispose"); }
+
     void terminal_runtime_412a24c0(const Entry&, const View&) override { throw Failure("terminal"); }
+
     void terminal_runtime_412a3500(const Entry&, const View&) override { throw Failure("terminal"); }
+
     void terminal_runtime_42028cef(const Entry&, const View&) override { throw Failure("terminal"); }
 };
 
@@ -45,28 +56,34 @@ void generate(Case& c) {
     GeneratorEffects effects(c);
     fc::CandidateHistoryGeneratorSharedNativeComponents components{
         effects, c.numeric, {}, &c.components};
-    fc::generate_candidate_context_history_with_abi_ordinary(
-        c.parent, c.cpu, c.fp, c.flags, components);
+    fc::generate_candidate_context_history_with_abi_ordinary(c.parent, c.cpu, c.fp, c.flags,
+                                                             components);
     check(c.cpu.reg(R::Esp).read() == c.q + 4 && c.cpu.exception_chain_head() == Case::fs,
           "generator and movement balance their own stack and exception records");
 }
 
 struct Reader final : fc::CandidateHistoryLookupSharedNativeEffects, fc::WrapperInstructionOperands {
     Case& c;
+
     explicit Reader(Case& value) : c(value) {}
+
     U instruction_operand_word(U site) override {
         check(site == 0x4135F366, "lookup uses its own entity interface");
         return Case::ENTITY;
     }
+
     void entity_list_virtual0c_from_target(const Entry& e, const View& v, U t, U a) override {
         c.effects.entity_virtual0c_from_target(e, v, t, a);
     }
+
     void actor_virtual278_from_target(const Entry& e, const View& v, U t, U a) override {
         c.effects.actor_virtual278_from_target(e, v, t, a);
     }
+
     void actor_network_virtual28_from_target(const Entry& e, const View& v, U t, U a) override {
         c.effects.actor_index_virtual28_from_target(e, v, t, a);
     }
+
     void generate_history_41343200(const Entry&, const View&) override {
         throw Failure("unexpected external generator result");
     }
@@ -184,8 +201,8 @@ int main() {
         std::cout << "Prediction join passed " << movement_fixture::checks << " checks\n";
         return 0;
     } catch (const std::exception& e) {
-        std::cerr << "Prediction join after " << movement_fixture::checks << " checks: "
-                  << e.what() << '\n';
+        std::cerr << "Prediction join after " << movement_fixture::checks << " checks: " << e.what()
+                  << '\n';
         return 1;
     }
 }

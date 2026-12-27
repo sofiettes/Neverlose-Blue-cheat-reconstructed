@@ -34,8 +34,8 @@ public:
     // Defaults execute the complete recovered helpers using the raw inputs
     // above, consuming only their native AL. Explicit callee adapters may
     // mutate live backing inputs or throw; the selector preserves that order.
-    virtual std::uint8_t qualify_414b4d50(std::uint32_t receiver,
-        std::uint32_t target_index, std::uint32_t scalar_word50);
+    virtual std::uint8_t qualify_414b4d50(std::uint32_t receiver, std::uint32_t target_index,
+                                          std::uint32_t scalar_word50);
     virtual std::uint8_t entry_gate_413f6d50(std::uint32_t entry);
 };
 
@@ -50,6 +50,6 @@ public:
 // are required. Native pointer ABI/faults/SEH, live input acquisition, full FP
 // status/NaN-payload parity and live gameplay integration are outside this API.
 std::uint32_t select_target_ordinary(TargetSelectionDescriptorView descriptor,
-    TargetSelectionEffects& effects);
+                                     TargetSelectionEffects& effects);
 
 } // namespace fc

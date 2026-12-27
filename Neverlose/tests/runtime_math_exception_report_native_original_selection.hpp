@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <string_view>
+
 // Data-only transcription of frozen plan r4. No executable bodies.
 // These literal tables were frozen before the candidate behavior run.
 namespace exception27529_lit {
@@ -17,9 +18,11 @@ inline constexpr std::array<U, 56> OriginalRows{{
     0x420275A7u, 0x420275ACu, 0x420275AFu, 0x420275B0u, 0x420275B5u, 0x420275B8u, 0x420275BAu,
     0x420275BCu, 0x420275BDu, 0x420275C2u, 0x420275C3u, 0x420275C6u, 0x420275C7u, 0x420275C8u,
 }};
+
 struct Edge {
     U from, to;
 };
+
 inline constexpr std::array<Edge, 58> OriginalEdges{{
     {0x42027529u, 0x4202752Bu}, {0x4202752Bu, 0x4202752Cu}, {0x4202752Cu, 0x4202752Eu},
     {0x4202752Eu, 0x42027531u}, {0x42027531u, 0x42027534u}, {0x42027534u, 0x42027536u},
@@ -42,10 +45,12 @@ inline constexpr std::array<Edge, 58> OriginalEdges{{
     {0x420275C2u, 0x420275C3u}, {0x420275C3u, 0x420275C6u}, {0x420275C6u, 0x420275C7u},
     {0x420275C7u, 0x420275C8u},
 }};
+
 struct Call {
     U site, target, continuation;
     std::uint8_t size;
 };
+
 inline constexpr std::array<Call, 5> OriginalCalls{{
     {0x42027551u, 0x42044935u, 0x42027556u, 5u},
     {0x42027559u, 0x42027255u, 0x4202755Eu, 5u},
@@ -54,11 +59,13 @@ inline constexpr std::array<Call, 5> OriginalCalls{{
     {0x420275BDu, 0x42027255u, 0x420275C2u, 5u},
 }};
 inline constexpr std::array<U, 2> OriginalReturns{{0x42027565u, 0x420275C8u}};
+
 struct NumericSite {
     U pc, runtime_ip;
     std::uint16_t fop, cs, ss;
     std::string_view current_token;
 };
+
 inline constexpr std::array<NumericSite, 2> OwnFld64Sites{{
     {0x4202755Eu, 0x79000000u, 0x00000545u, 0x00000033u, 0x00000053u, "currentBP+20h"},
     {0x420275C3u, 0x79000020u, 0x00000545u, 0x00000033u, 0x00000053u, "currentBP-08h"},
@@ -67,10 +74,10 @@ inline constexpr std::array<U, 16> SubSp20Flags{{0x00000004u, 0x00000000u, 0x000
                                                  0x00000000u, 0x00000004u, 0x00000004u, 0x00000000u,
                                                  0x00000000u, 0x00000004u, 0x00000004u, 0x00000000u,
                                                  0x00000004u, 0x00000000u, 0x00000000u, 0x00000004u}};
-inline constexpr std::array<U, 16> ShortAdd0CFlags{{0x00000014u, 0x00000010u, 0x00000010u, 0x00000014u,
-                                                    0x00000000u, 0x00000004u, 0x00000004u, 0x00000000u,
-                                                    0x00000010u, 0x00000014u, 0x00000014u, 0x00000010u,
-                                                    0x00000014u, 0x00000010u, 0x00000010u, 0x00000014u}};
+inline constexpr std::array<U, 16> ShortAdd0CFlags{
+    {0x00000014u, 0x00000010u, 0x00000010u, 0x00000014u, 0x00000000u, 0x00000004u, 0x00000004u,
+     0x00000000u, 0x00000010u, 0x00000014u, 0x00000014u, 0x00000010u, 0x00000014u, 0x00000010u,
+     0x00000010u, 0x00000014u}};
 inline constexpr std::array<U, 16> NonnullAdd0CFlags{
     {0x00000014u, 0x00000010u, 0x00000010u, 0x00000014u, 0x00000014u, 0x00000010u, 0x00000010u,
      0x00000014u, 0x00000000u, 0x00000004u, 0x00000004u, 0x00000000u, 0x00000010u, 0x00000014u,

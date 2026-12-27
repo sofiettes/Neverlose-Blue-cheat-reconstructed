@@ -43,8 +43,8 @@ struct PointWorkerIntegerResult {
 class PointWorkerCalculatorScratch {
 public:
     virtual ~PointWorkerCalculatorScratch() = default;
-    virtual const PointCalculatorIncomingScratch& incoming(
-        PointWorkerCalculatorSite site, std::uint32_t invocation_ordinal) = 0;
+    virtual const PointCalculatorIncomingScratch& incoming(PointWorkerCalculatorSite site,
+                                                           std::uint32_t invocation_ordinal) = 0;
 };
 
 // Direct real components used by the worker. Input/effect adapters supply actual
@@ -80,8 +80,7 @@ class CandidateEntryStateEffects;
 class PointWorkerCallerStackBindings {
 public:
     virtual ~PointWorkerCallerStackBindings() = default;
-    virtual std::span<std::uint8_t> bind_bytes(PointScalarToken token,
-        std::uint32_t count) = 0;
+    virtual std::span<std::uint8_t> bind_bytes(PointScalarToken token, std::uint32_t count) = 0;
 };
 
 // Required live address projection for the actual414A5CFD call. The outgoing
@@ -174,6 +173,7 @@ public:
     virtual PointScalarToken candidate_token(const CandidateResultRecord& candidate) = 0;
     virtual PointScalarToken frame_token() = 0;
     virtual PointScalarToken reference_token(std::span<const std::uint8_t> reference_xyz) = 0;
+
     // Pure safe input bindings for valid redirected x86 tokens. Known original
     // frame/candidate ranges are resolved directly. A missing alternate binding
     // raises unsupported only when consumed. Returned storage remains live for
@@ -181,73 +181,79 @@ public:
     virtual CandidateResultRecord& redirected_candidate(PointScalarToken) {
         throw UnsupportedPointWorkerPath("missing redirected worker candidate binding");
     }
+
     virtual PointWorkerVectorView redirected_vector(PointScalarToken) {
         throw UnsupportedPointWorkerPath("missing redirected worker vector binding");
     }
+
     virtual PointWorkerTraceView redirected_trace(PointScalarToken) {
         throw UnsupportedPointWorkerPath("missing redirected worker trace binding");
     }
+
     virtual std::span<std::uint8_t, 4> redirected_counter(PointScalarToken) {
         throw UnsupportedPointWorkerPath("missing redirected worker counter binding");
     }
+
     virtual std::span<std::uint8_t, 0x1C> redirected_accumulator(PointScalarToken) {
         throw UnsupportedPointWorkerPath("missing redirected worker accumulator binding");
     }
+
     std::uint32_t read_word(PointScalarToken object, std::uint32_t offset) override = 0;
     virtual PointScalarBits2 read_pair(PointScalarToken object, std::uint32_t offset) = 0;
     std::uint8_t read_byte(PointScalarToken object, std::uint32_t offset) override = 0;
-    virtual void write_word(PointScalarToken object, std::uint32_t offset,
-        std::uint32_t value) = 0;
+    virtual void write_word(PointScalarToken object, std::uint32_t offset, std::uint32_t value) = 0;
 
-    virtual void prepare_entry_413f3ac0(PointScalarToken entry,
-        std::uint32_t timing_bits, std::uint32_t option_word) = 0;
+    virtual void prepare_entry_413f3ac0(PointScalarToken entry, std::uint32_t timing_bits,
+                                        std::uint32_t option_word) = 0;
     // Explicit baseline actual-callee route. The default acquires required
     // inputs and invokes real history preparation/state/processing using the
     // same operand provider. It never falls back to the raw effect above.
-    virtual PointWorkerEntryPreparationInputs entry_preparation_inputs_413f3ac0(
-        PointWorkerEntryPreparationContext context);
+    virtual PointWorkerEntryPreparationInputs
+    entry_preparation_inputs_413f3ac0(PointWorkerEntryPreparationContext context);
     // Pure lazy binding for actual current negative-window ABI bytes after
     // preparation returns. Return/control/prologue values are required data,
     // not guessed or simulated. A missing consumed binding fails explicitly.
     virtual std::span<std::uint8_t> current_caller_stack_bytes(PointScalarToken token,
-        std::uint32_t count);
-    virtual void prepare_entry_baseline_413f3ac0(PointScalarToken entry,
-        std::uint32_t timing_bits, std::uint32_t option_word,
-        PointWorkerEntryPreparationContext context, WrapperInstructionOperands& operands);
+                                                               std::uint32_t count);
+    virtual void prepare_entry_baseline_413f3ac0(PointScalarToken entry, std::uint32_t timing_bits,
+                                                 std::uint32_t option_word,
+                                                 PointWorkerEntryPreparationContext context,
+                                                 WrapperInstructionOperands& operands);
     virtual void prepare_candidate_4148bcf0(CandidateResultRecord& candidate) = 0;
     // Baseline first preparation reuses the captured receiver and instruction
     // operand provider. Only the raw worker calls the named effect above.
     virtual PointWorkerBankInputs bank_inputs_4148bcf0(PointWorkerEntryPreparationContext context);
     virtual void prepare_candidate_baseline_4148bcf0(PointWorkerEntryPreparationContext context,
-        WrapperInstructionOperands& operands);
+                                                     WrapperInstructionOperands& operands);
     // The default runs the recovered ordinary settings body. Bind the actual
     // receiver even if a previous call has redirected the worker's local +C.
     virtual PointWorkerSettingsInputs settings_inputs_4149dfe0(CandidateResultRecord& candidate,
-        PointScalarToken token, PointScalarToken parent_stack);
+                                                               PointScalarToken token,
+                                                               PointScalarToken parent_stack);
     virtual void prepare_candidate_4149dfe0(CandidateResultRecord& candidate);
     virtual void prepare_candidate_41478530(CandidateResultRecord& candidate,
-        std::uint32_t raw_timing) = 0;
+                                            std::uint32_t raw_timing) = 0;
     virtual PointWorkerFinalInputs final_inputs_41478530(PointWorkerEntryPreparationContext context);
-    virtual PointScalarToken prepare_candidate_baseline_41478530(PointWorkerEntryPreparationContext context,
-        std::uint32_t raw_timing, WrapperInstructionOperands& operands);
+    virtual PointScalarToken
+    prepare_candidate_baseline_41478530(PointWorkerEntryPreparationContext context,
+                                        std::uint32_t raw_timing, WrapperInstructionOperands& operands);
     // Actual four-argument call after the literal decoded local format strings.
     // Buffer views are mutable because the unproved callee must retain its
     // actual bounded write contract. No guessed property offset is supplied.
-    virtual void format_41bc0660(std::span<std::uint8_t> first,
-        std::span<std::uint8_t> second, std::span<std::uint8_t> third,
-        std::span<std::uint8_t> fourth) = 0;
-    virtual void construct_filter_41b7fca0(
-        std::span<std::uint8_t, 0x10> storage, PointScalarToken actor,
-        std::uint32_t mode, std::uint32_t zero) = 0; //Observed mode8,zero0; EAX unused.
-    virtual void probe_414b3fc0(PointWorkerProbeContext context,
-        PointWorkerVectorView start, PointWorkerVectorView end,
-        std::uint32_t option);
+    virtual void format_41bc0660(std::span<std::uint8_t> first, std::span<std::uint8_t> second,
+                                 std::span<std::uint8_t> third, std::span<std::uint8_t> fourth) = 0;
+    virtual void construct_filter_41b7fca0(std::span<std::uint8_t, 0x10> storage,
+                                           PointScalarToken actor, std::uint32_t mode,
+                                           std::uint32_t zero) = 0; //Observed mode8,zero0; EAX unused.
+    virtual void probe_414b3fc0(PointWorkerProbeContext context, PointWorkerVectorView start,
+                                PointWorkerVectorView end, std::uint32_t option);
     // Baseline nested calls use the real recovered probe with the same required
     // operand provider. An override represents this actual named callee and
     // must preserve its operative contract, including prior writes on failure.
-    virtual void probe_baseline_414b3fc0(PointWorkerProbeContext context,
-        PointWorkerVectorView start, PointWorkerVectorView end,
-        std::uint32_t option, WrapperInstructionOperands& operands);
+    virtual void probe_baseline_414b3fc0(PointWorkerProbeContext context, PointWorkerVectorView start,
+                                         PointWorkerVectorView end, std::uint32_t option,
+                                         WrapperInstructionOperands& operands);
+
     // Mandatory mutable working storage for the default recovered probe.
     // This is a separate helper frame; it cannot be inferred from the worker
     // scratch or from zero padding. Reuse must reflect actual acquired seeds.
@@ -255,9 +261,10 @@ public:
         (void)invocation_ordinal;
         throw UnsupportedPointWorkerPath("missing nested worker-probe Ray scratch");
     }
-    virtual void trace_virtual14(PointScalarToken trace_object,
-        PointWorkerRayView ray, std::uint32_t mask, PointScalarToken filter,
-        PointWorkerTraceView output) override = 0;
+
+    virtual void trace_virtual14(PointScalarToken trace_object, PointWorkerRayView ray,
+                                 std::uint32_t mask, PointScalarToken filter,
+                                 PointWorkerTraceView output) override = 0;
 
     virtual PointScalarToken object_413130e0(PointScalarToken property_object) = 0;
     virtual PointScalarToken object_41b70940(PointScalarToken actor) = 0;
@@ -270,22 +277,22 @@ public:
     virtual std::uint32_t index_virtual28(PointScalarToken actor) = 0;
     virtual PointScalarToken context_41343b20(std::uint32_t index) = 0;
     virtual void adjust_reference_41473980(CandidateResultRecord& candidate,
-        std::span<const std::uint8_t> reference_xyz,
-        PointWorkerVectorView adjusted_reference, PointWorkerVectorView direction,
-        std::uint32_t option) = 0;
+                                           std::span<const std::uint8_t> reference_xyz,
+                                           PointWorkerVectorView adjusted_reference,
+                                           PointWorkerVectorView direction, std::uint32_t option) = 0;
     // Historical ST0 returns after the worker's observed FSTP DWORD narrowing.
     // The default uses the same parameter calculation as the construction
     // retry. The worker passes option zero, and the retry passes one.
-    virtual std::uint32_t policy_4139cbe0_return_bits(PointScalarToken object,
-        std::uint32_t identifier, PointScalarToken parameters, std::uint32_t option);
-    virtual std::uint32_t prescreen_4148c720_return_bits(
-        CandidateResultRecord& candidate, std::uint32_t kind) = 0;
-    virtual std::uint32_t prescreen_414793d0_return_bits(
-        CandidateResultRecord& candidate, std::uint32_t kind) = 0;
+    virtual std::uint32_t policy_4139cbe0_return_bits(PointScalarToken object, std::uint32_t identifier,
+                                                      PointScalarToken parameters,
+                                                      std::uint32_t option);
+    virtual std::uint32_t prescreen_4148c720_return_bits(CandidateResultRecord& candidate,
+                                                         std::uint32_t kind) = 0;
+    virtual std::uint32_t prescreen_414793d0_return_bits(CandidateResultRecord& candidate,
+                                                         std::uint32_t kind) = 0;
     virtual bool condition_41b8ad90() = 0;
     virtual std::int32_t history_413341e0(std::uint32_t delta, std::uint32_t index) = 0;
-    virtual PointScalarToken history_4135f0e0(PointScalarToken context,
-        std::uint32_t index) = 0;
+    virtual PointScalarToken history_4135f0e0(PointScalarToken context, std::uint32_t index) = 0;
 };
 
 // Full supported ordinary414A5530. Actual inline setup, gates, probing, row
@@ -306,9 +313,10 @@ public:
 // overlap is diagnosed at their candidate consumption, preserving prior reducer
 // writes. Address comparisons validate host storage only, never create x86 tokens.
 void calculate_candidate_worker_ordinary(CandidateResultRecord& candidate,
-    std::span<const std::uint8_t> reference_xyz, std::uint32_t raw_timing,
-    const PointWorkerIncomingScratch& incoming, PointWorkerComponents components,
-    PointWorkerEffects& effects);
+                                         std::span<const std::uint8_t> reference_xyz,
+                                         std::uint32_t raw_timing,
+                                         const PointWorkerIncomingScratch& incoming,
+                                         PointWorkerComponents components, PointWorkerEffects& effects);
 
 // Source-bound successful October22 wrapper counterpart. Trace operands
 //414A6B12/414A7D78 are acquired lazily at their surviving MOVs and published to
@@ -317,8 +325,11 @@ void calculate_candidate_worker_ordinary(CandidateResultRecord& candidate,
 // implementation. Other component/effect dependencies remain explicit; this
 // does not assert complete gameplay or native engine acceptance.
 void calculate_candidate_worker_baseline_ordinary(CandidateResultRecord& candidate,
-    std::span<const std::uint8_t> reference_xyz, std::uint32_t raw_timing,
-    const PointWorkerIncomingScratch& incoming, PointWorkerComponents components,
-    PointWorkerEffects& effects, WrapperInstructionOperands& operands);
+                                                  std::span<const std::uint8_t> reference_xyz,
+                                                  std::uint32_t raw_timing,
+                                                  const PointWorkerIncomingScratch& incoming,
+                                                  PointWorkerComponents components,
+                                                  PointWorkerEffects& effects,
+                                                  WrapperInstructionOperands& operands);
 
 } // namespace fc

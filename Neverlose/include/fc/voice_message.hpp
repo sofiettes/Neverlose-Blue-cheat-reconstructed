@@ -47,13 +47,11 @@ struct VoiceMessage20WireFrame {
     }
 };
 
-ResearchVoiceMessage20 project_voice_message20(
-    std::span<const std::uint8_t, 20> payload) noexcept;
+ResearchVoiceMessage20 project_voice_message20(std::span<const std::uint8_t, 20> payload) noexcept;
 
-VoiceMessage20WireBody serialize_voice_message20(
-    std::span<const std::uint8_t, 20> payload) noexcept;
+VoiceMessage20WireBody serialize_voice_message20(std::span<const std::uint8_t, 20> payload) noexcept;
 
-VoiceMessage20WireFrame serialize_voice_message20_frame(
-    std::span<const std::uint8_t, 20> payload) noexcept;
+VoiceMessage20WireFrame
+serialize_voice_message20_frame(std::span<const std::uint8_t, 20> payload) noexcept;
 
 } // namespace fc

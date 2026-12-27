@@ -9,6 +9,7 @@ struct CandidateFeedbackCacheNativeComponents;
 struct CandidateFeedbackCacheBaselineNativeComponents;
 struct CandidateFeedbackCachePolicyNativeComponents;
 struct CandidateFeedbackCacheConnectedNativeComponents;
+
 struct CandidateFeedbackNativeOrigins {
     PointPrescreenNativeOrigins kind3_prescreen{};
     PointPrescreenNativeOrigins kind2_prescreen{};
@@ -23,54 +24,45 @@ struct CandidateFeedbackNativeOrigins {
 // Cache components expose their remaining exact native dependencies; no
 // completed Feedback result or host numerical policy is supplied here.
 void prepare_candidate_feedback_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryCollectionEffects&, CandidateFeedbackQueryNativeEffects&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
-    PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryCollectionEffects&,
+    CandidateFeedbackQueryNativeEffects&, CandidateEntryStateNativeData&,
+    CandidateResourceCrtNativeEffects&, PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
     CandidateFeedbackCacheNativeComponents&, WrapperInstructionOperands&,
-    CandidateNativeFpInstructionBackend&,
-    CandidateFeedbackNativeOrigins origins = {});
+    CandidateNativeFpInstructionBackend&, CandidateFeedbackNativeOrigins origins = {});
 // Required source cache bundles also enter native compact/collection and the
 // larger reader policy. Legacy completed-reader/collector boundaries in the
 // older cache bundle are not fallback routes in this overload.
 void prepare_candidate_feedback_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryCollectionEffects&, CandidateFeedbackQueryNativeEffects&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
-    PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryCollectionEffects&,
+    CandidateFeedbackQueryNativeEffects&, CandidateEntryStateNativeData&,
+    CandidateResourceCrtNativeEffects&, PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
     CandidateFeedbackCacheBaselineNativeComponents&, WrapperInstructionOperands&,
-    CandidateNativeFpInstructionBackend&,
-    CandidateFeedbackNativeOrigins origins = {});
+    CandidateNativeFpInstructionBackend&, CandidateFeedbackNativeOrigins origins = {});
 // Required connected History and Scalar children through both cache CALLs.
 void prepare_candidate_feedback_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryCollectionEffects&, CandidateFeedbackQueryNativeEffects&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
-    PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryCollectionEffects&,
+    CandidateFeedbackQueryNativeEffects&, CandidateEntryStateNativeData&,
+    CandidateResourceCrtNativeEffects&, PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
     CandidateFeedbackCacheConnectedNativeComponents&, WrapperInstructionOperands&,
-    CandidateNativeFpInstructionBackend&,
-    CandidateFeedbackNativeOrigins origins = {});
+    CandidateNativeFpInstructionBackend&, CandidateFeedbackNativeOrigins origins = {});
 // Required selection/update source route through the actual cache CALLs.
 void prepare_candidate_feedback_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryCollectionEffects&, CandidateFeedbackQueryNativeEffects&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
-    PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryCollectionEffects&,
+    CandidateFeedbackQueryNativeEffects&, CandidateEntryStateNativeData&,
+    CandidateResourceCrtNativeEffects&, PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
     CandidateFeedbackCachePolicyNativeComponents&, WrapperInstructionOperands&,
-    CandidateNativeFpInstructionBackend&,
-    CandidateFeedbackNativeOrigins origins = {});
+    CandidateNativeFpInstructionBackend&, CandidateFeedbackNativeOrigins origins = {});
 // Required fmod route propagates the same math source through both actual
 // connected cache CALLs. Existing origins remain independent parent metadata.
 void prepare_candidate_feedback_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryCollectionEffects&, CandidateFeedbackQueryNativeEffects&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
-    PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryCollectionEffects&,
+    CandidateFeedbackQueryNativeEffects&, CandidateEntryStateNativeData&,
+    CandidateResourceCrtNativeEffects&, PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
     CandidateFeedbackCacheConnectedNativeComponents&, WrapperInstructionOperands&,
     CandidateNativeFpInstructionBackend&, NativeFmodSharedNativeComponents&,
     CandidateFeedbackNativeOrigins origins = {});
@@ -78,11 +70,10 @@ void prepare_candidate_feedback_with_abi_baseline_ordinary(
 // Required power source enters both actual prescreens and follows the larger
 // cache/Reader/Update/Scalar chain. Compact keeps its existing remainder route.
 void prepare_candidate_feedback_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryCollectionEffects&, CandidateFeedbackQueryNativeEffects&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
-    PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryCollectionEffects&,
+    CandidateFeedbackQueryNativeEffects&, CandidateEntryStateNativeData&,
+    CandidateResourceCrtNativeEffects&, PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
     CandidateFeedbackCacheConnectedNativeComponents&, WrapperInstructionOperands&,
     CandidateNativeFpInstructionBackend&, NativeFmodSharedNativeComponents&,
     NativePowerSharedNativeComponents&, CandidateFeedbackNativeOrigins origins = {});

@@ -12,8 +12,8 @@
 
 namespace fc {
 
-using NativeVoiceMessageRoutine = void (__thiscall *)(void* message);
-using NativeVoiceStatusLogger = void (__cdecl *)(void* context, std::uint32_t status);
+using NativeVoiceMessageRoutine = void(__thiscall*)(void* message);
+using NativeVoiceStatusLogger = void(__cdecl*)(void* context, std::uint32_t status);
 
 struct NativeVoiceBindings {
     void* engine{};
@@ -28,7 +28,8 @@ struct NativeVoiceBindings {
 // Null checks here do not authenticate arbitrary addresses. Nothing is loaded,
 // discovered, injected or owned on behalf of the engine.
 #pragma warning(push)
-#pragma warning(disable: 4324) // Intentional padding for the aligned caller buffer.
+#pragma warning(disable : 4324) // Intentional padding for the aligned caller buffer.
+
 class NativeVoiceTransport final : public VoiceCallTransport {
 public:
     static constexpr std::size_t message_capacity = 128;
@@ -65,6 +66,7 @@ private:
     bool message_live_{};
     alignas(message_alignment) std::array<std::uint8_t, message_capacity> message_{};
 };
+
 #pragma warning(pop)
 
 } // namespace fc

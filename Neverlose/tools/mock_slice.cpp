@@ -25,7 +25,8 @@ void save_disposable(const std::filesystem::path& path, const std::string& bytes
         return;
     }
     DWORD written{};
-    const auto success = WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr);
+    const auto success =
+        WriteFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr);
     const auto closed = CloseHandle(file);
     if (!success || written != bytes.size() || !closed)
         throw std::runtime_error("could not save disposable config");
@@ -34,7 +35,8 @@ void save_disposable(const std::filesystem::path& path, const std::string& bytes
 
 int main(int argc, char** argv) {
     try {
-        if (argc != 2) throw std::invalid_argument("usage: fc_mock_slice <new-disposable-config.fcfg>");
+        if (argc != 2)
+            throw std::invalid_argument("usage: fc_mock_slice <new-disposable-config.fcfg>");
         const std::filesystem::path output(argv[1]);
         fc::ConfigDocument input;
         input.fields["setting.text"] = "Disposable setting";
@@ -46,7 +48,10 @@ int main(int argc, char** argv) {
         fc::Core core(engine, scripts, renderer);
         core.initialize(input.serialize());
         unsigned callbacks{};
-        core.subscribe([&](const fc::Event&) { ++callbacks; core.set_text("Event processed"); });
+        core.subscribe([&](const fc::Event&) {
+            ++callbacks;
+            core.set_text("Event processed");
+        });
         core.dispatch({"offline.mock.event", 1});
         core.render();
         core.reset_device();
@@ -60,5 +65,8 @@ int main(int argc, char** argv) {
             throw std::runtime_error("mock lifecycle failed");
         std::cout << "{\"passed\":true,\"mock_callbacks\":1,\"lua_executed\":false,"
                      "\"game_executed\":false,\"setting_recorded\":true,\"device_resets\":1}\n";
-    } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
 }

@@ -12,9 +12,9 @@ public:
     // One actual native6-byte indirect CALL at41B664E4. Capture table and
     // target before CALL's own DWORD store; incoming receiver is lazy entryECX.
     // The returned byte is actual AL only, never a fabricated full EAX.
-    virtual std::uint8_t engine_virtual174_al_from_target(
-        const CandidateNativePrimitiveEntry& entry,
-        std::uint32_t captured_table,std::uint32_t captured_target) = 0;
+    virtual std::uint8_t engine_virtual174_al_from_target(const CandidateNativePrimitiveEntry& entry,
+                                                          std::uint32_t captured_table,
+                                                          std::uint32_t captured_target) = 0;
 };
 
 // Complete780 selected October22 raw/effective rows at41B65AC0. Entry ECX is
@@ -30,10 +30,7 @@ public:
 // uses Common.peb_object as a pure supplied wrapper-object token acquisition.
 // No method is added to existing StateEffects or StateNativeData.
 void construct_candidate_entry_state_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary& entered_call,
-    CandidateNativeAbiState& abi,
-    CandidateEntryCollectionEffects& common,
-    CandidateEntryStateEffects& extras,
-    CandidateEntryStateNativeData& data,
-    CandidateEntryStateConstructorNativeEffects& engine);
+    const CandidateNativeCallBoundary& entered_call, CandidateNativeAbiState& abi,
+    CandidateEntryCollectionEffects& common, CandidateEntryStateEffects& extras,
+    CandidateEntryStateNativeData& data, CandidateEntryStateConstructorNativeEffects& engine);
 } // namespace fc

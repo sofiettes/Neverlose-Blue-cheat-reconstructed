@@ -18,46 +18,48 @@ public:
 // Unsigned-byte access to its representation preserves aliases legally. Native
 // alignment belongs to the supplied token; alignas16 here would round size toC0.
 struct CandidateBuilderFrame {
-    std::array<std::uint8_t,0x10> prefix;
+    std::array<std::uint8_t, 0x10> prefix;
     CandidateDispatchDescriptor dispatch;
-    std::array<std::uint8_t,0x98> suffix;
+    std::array<std::uint8_t, 0x98> suffix;
 };
+
 static_assert(std::is_trivially_copyable_v<CandidateBuilderFrame> &&
-    std::is_standard_layout_v<CandidateBuilderFrame>);
-static_assert(sizeof(CandidateBuilderFrame)==0xB8 &&
-    alignof(CandidateBuilderFrame)==alignof(CandidateDispatchDescriptor) &&
-    offsetof(CandidateBuilderFrame,dispatch)==0x10);
+              std::is_standard_layout_v<CandidateBuilderFrame>);
+static_assert(sizeof(CandidateBuilderFrame) == 0xB8 &&
+              alignof(CandidateBuilderFrame) == alignof(CandidateDispatchDescriptor) &&
+              offsetof(CandidateBuilderFrame, dispatch) == 0x10);
 
 struct CandidateBuilderWorkingFrame {
     std::uint32_t token;
     CandidateBuilderFrame& storage;
 };
+
 struct CandidateBuilderConstructorArguments {
     std::uint32_t token;
-    std::span<std::uint8_t,28> bytes;
+    std::span<std::uint8_t, 28> bytes;
 };
 
-class CandidateBuilderEffects : public CandidateStorageEffects,public WrapperInstructionOperands {
+class CandidateBuilderEffects : public CandidateStorageEffects, public WrapperInstructionOperands {
 public:
     // Pure required bindings. Supply actual seeded mutable storage and native
     // x86 tokens, never host-address truncation or guessed zero/reuse. The B8
     // frame token is16-aligned; its descriptor has its actual object lifetime.
     // Active frames and argument cells remain live through nested calls/jobs.
     virtual CandidateBuilderWorkingFrame working_frame(std::uint32_t arguments) = 0;
-    virtual CandidateBuilderConstructorArguments constructor_arguments(
-        std::uint32_t call_site,std::uint32_t ordinal,std::uint32_t parent_stack) = 0;
-    virtual CandidateCollectionCallFrame pointer_insert_frame(
-        std::uint32_t call_site,std::uint32_t parent_stack) = 0;
+    virtual CandidateBuilderConstructorArguments constructor_arguments(std::uint32_t call_site,
+                                                                       std::uint32_t ordinal,
+                                                                       std::uint32_t parent_stack) = 0;
+    virtual CandidateCollectionCallFrame pointer_insert_frame(std::uint32_t call_site,
+                                                              std::uint32_t parent_stack) = 0;
     // Effective CPUID-hook outputs EAX/EBX/ECX/EDX. Successful October22 setup
     // uses the pinned emulator's two brand leaves, whose XOR is43303F7B. Pure
     // explicit acquisition, with no current-host instruction execution/default.
-    virtual std::array<std::uint32_t,4> cpuid_leaf(std::uint32_t leaf,
-        std::uint32_t subleaf) = 0;
+    virtual std::array<std::uint32_t, 4> cpuid_leaf(std::uint32_t leaf, std::uint32_t subleaf) = 0;
     // Actual named external calls; these may mutate valid aliases or throw.
-    virtual std::uint32_t virtual_c(std::uint32_t receiver,
-        std::uint32_t vtable,std::uint32_t index) = 0;
+    virtual std::uint32_t virtual_c(std::uint32_t receiver, std::uint32_t vtable,
+                                    std::uint32_t index) = 0;
     virtual std::uint32_t call_41615f60(std::uint32_t entity) = 0;
-    virtual std::uint32_t virtual90(std::uint32_t receiver,std::uint32_t vtable) = 0;
+    virtual std::uint32_t virtual90(std::uint32_t receiver, std::uint32_t vtable) = 0;
     virtual std::uint8_t call_41559570_al(std::uint32_t receiver) = 0;
 };
 
@@ -98,7 +100,8 @@ struct CandidateBuilderComponents {
 // No native ABI/SEH/unwind/cold initializer, hardware discovery or live engine
 // binding is fabricated. Incoming frame bytes require an explicit valid seed.
 std::uint32_t build_candidates_return_bits_ordinary(std::uint32_t arguments,
-    CandidateBuilderComponents components,CandidateBuilderEffects& effects,
-    CandidateHistoryBaselineComponents& baseline);
+                                                    CandidateBuilderComponents components,
+                                                    CandidateBuilderEffects& effects,
+                                                    CandidateHistoryBaselineComponents& baseline);
 
 } // namespace fc

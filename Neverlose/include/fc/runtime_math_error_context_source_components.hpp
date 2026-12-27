@@ -11,7 +11,7 @@ class RuntimeMathContextStorageIatNativeUnresolvedCallBindings {
 public:
     virtual ~RuntimeMathContextStorageIatNativeUnresolvedCallBindings() = default;
     virtual void unresolved_indirect_call(std::uint32_t captured_target,
-        const CandidateNativeMathReporterContext& actual_call) = 0;
+                                          const CandidateNativeMathReporterContext& actual_call) = 0;
 };
 
 // The caller keeps this bundle and all three binding objects alive throughout
@@ -26,6 +26,7 @@ struct RuntimeMathErrorContextNativeComponents {
 };
 
 class RuntimeMathContextAllocationNativeUnresolvedCallBindings;
+
 // Every reference is required. The caller owns this bundle, its base bundle
 // and all four actual-lower binding objects throughout synchronous recursion.
 // Source children are fixed ordinary functions; no temporary adapter, source

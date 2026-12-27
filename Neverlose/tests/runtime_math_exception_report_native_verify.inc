@@ -1,8 +1,9 @@
-Counts delta(const Counts &now, const Counts &old) {
+Counts delta(const Counts& now, const Counts& old) {
     return {now.fldcw_native - old.fldcw_native,   now.fldcw_requests - old.fldcw_requests,
             now.fld64_native - old.fld64_native,   now.fld64_requests - old.fld64_requests,
             now.software_wait - old.software_wait, now.software_fnstcw - old.software_fnstcw};
 }
+
 void Case::parent_checkpoint(U pc) {
     const U residue = s - 0x100000u;
     if (pc == 0x42027534u)
@@ -12,8 +13,9 @@ void Case::parent_checkpoint(U pc) {
     if (pc == 0x42027536u) {
         const U index = cpu.reg(R::Eax).read();
         check(index < 29u, "table index is within original29-entry loop");
-        const Flags expected = index == 0u ? Flags{Logical, 0x44u}
-                                           : Flags{All, exception27529_lit::IndexCmp29Flags[index - 1u]};
+        const Flags expected = index == 0u
+                                   ? Flags{Logical, 0x44u}
+                                   : Flags{All, exception27529_lit::IndexCmp29Flags[index - 1u]};
         check(flag_bits(conditions) == expected,
               "literal XOR or preceding CMP29 conditions at each real key read");
     }
@@ -60,28 +62,32 @@ void Case::parent_checkpoint(U pc) {
         check(flag_bits(conditions) == Flags{Logical, handled ? 0u : 0x44u},
               "actual returned EAX TEST supplies exact handled/unhandled conditions");
 }
-void instruction_counts(const Case &c) {
+
+void instruction_counts(const Case& c) {
     const auto got = delta(total, c.before);
-    const auto &want = c.literal.counts;
+    const auto& want = c.literal.counts;
     check(got.fldcw_native == want.fldcw_native && got.fldcw_requests == want.fldcw_requests &&
               got.fld64_native == want.fld64_native && got.fld64_requests == want.fld64_requests &&
               got.software_wait == want.software_wait && got.software_fnstcw == want.software_fnstcw,
           "each finite profile has its upfront native/software/request counts");
 }
-bool phase_read(const Inputs &inputs, CandidateNativeCallPhase phase, U at, U count) {
-    return std::any_of(inputs.stack_reads.begin(), inputs.stack_reads.end(), [&](const auto &read) {
+
+bool phase_read(const Inputs& inputs, CandidateNativeCallPhase phase, U at, U count) {
+    return std::any_of(inputs.stack_reads.begin(), inputs.stack_reads.end(), [&](const auto& read) {
         return !read.inspection && read.phase == phase && read.at == at && read.count == count;
     });
 }
-void no_unused_source_FP(const Case &c) {
-    for (const auto &read : c.inputs.fp_reads)
+
+void no_unused_source_FP(const Case& c) {
+    for (const auto& read : c.inputs.fp_reads)
         if (!read.inspection)
             check(
                 read.key == cw || read.key == sw || read.key == tw,
                 "source and qualified empty-stack arms acquire no unrelated raw/XMM/MXCSR/environment FP input");
     check(c.inputs.fs_queries == 0u, "no FS0 input or host errno ABI is supplied");
 }
-void final_scalar(Case &c) {
+
+void final_scalar(Case& c) {
     Inspect guard(c.memory);
     check(number(c.fp.read_field(cw, 0, 2)) == c.result_cw,
           "final CW is explicit current phase control");
@@ -93,7 +99,7 @@ void final_scalar(Case &c) {
           "only loaded physical7 tag changes from empty to valid");
     const auto it =
         std::find_if(exception27529_lit::ScalarValues.begin(), exception27529_lit::ScalarValues.end(),
-                     [&](const auto &x) { return x.binary64 == c.result; });
+                     [&](const auto& x) { return x.binary64 == c.result; });
     check(it != exception27529_lit::ScalarValues.end(), "finite scalar result literal exists");
     const auto value = c.fp.read_field({F::X87PhysicalRegister, 7u}, 0, 10u);
     check(std::equal(value.bytes.begin(), value.bytes.begin() + 10, it->extended80_le.begin()),
@@ -114,6 +120,7 @@ void final_scalar(Case &c) {
                  "unused XMM bytes remain unavailable");
     rejected([&] { (void)c.fp.read_field({F::Mxcsr, 0}, 0, 4); }, "unused MXCSR remains unavailable");
 }
+
 void Case::complete(bool observed) {
     instruction_counts(*this);
     no_unused_source_FP(*this);
@@ -163,7 +170,7 @@ void Case::complete(bool observed) {
               origins.requests[0] == (short_route ? 0x4202755Eu : 0x420275C3u),
           "exact one reached own computational origin");
     std::vector<U> keys, payload_reads;
-    for (const auto &e : memory.events)
+    for (const auto& e : memory.events)
         if (!e.inspection && !e.write && e.count == 4u && e.at >= 0x42165300u && e.at < 0x421653E8u) {
             if (((e.at - 0x42165300u) & 7u) == 0u)
                 keys.push_back(e.at);
@@ -183,7 +190,7 @@ void Case::complete(bool observed) {
         check(payload_reads[0] == 0x42165304u + 8u * (key_count - 1u),
               "only first matched current payload is consumed");
     const auto old_local_reads =
-        std::count_if(memory.events.begin(), memory.events.end(), [&](const Event &e) {
+        std::count_if(memory.events.begin(), memory.events.end(), [&](const Event& e) {
             return !e.inspection && !e.write && e.at == p + 4u && e.count == 4u;
         });
     check(
@@ -196,7 +203,7 @@ void Case::complete(bool observed) {
         const auto encoded = bits(site + 5u);
         const std::vector<std::uint8_t> expected(encoded.bytes.begin(), encoded.bytes.begin() + 4);
         check(std::any_of(memory.events.begin(), memory.events.end(),
-                          [&](const Event &e) {
+                          [&](const Event& e) {
                               return e.write && !e.inspection && e.at == at && e.count == 4u &&
                                      e.data == expected;
                           }),
@@ -226,7 +233,7 @@ void Case::complete(bool observed) {
         check(phase_read(inputs, phase, short_route ? bp + 0x20u : bp - 8u, 8u),
               "post-context scalar loads route-specific current formal or local qword");
         if (short_route)
-            for (const auto &read : inputs.stack_reads)
+            for (const auto& read : inputs.stack_reads)
                 if (!read.inspection)
                     check(!(read.at >= p + 0x18u && read.at < p + 0x20u),
                           "short context cannot consume phantom local result bytes");

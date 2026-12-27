@@ -10,18 +10,17 @@ constexpr double radians = std::numbers::pi / 180.0;
 constexpr double inherited_speed = 1.25; // Same player velocity contribution as native prediction.
 
 bool valid(const ThrowAngles& angles) noexcept {
-    return std::isfinite(angles.pitch) && std::isfinite(angles.yaw) &&
-           std::isfinite(angles.roll);
+    return std::isfinite(angles.pitch) && std::isfinite(angles.yaw) && std::isfinite(angles.roll);
 }
 
 bool valid(const StraightThrowInput& input) noexcept {
     const auto& velocity = input.velocity;
-    return input.alive && !input.noclip && input.holding_grenade &&
-        valid(input.command) && valid(input.camera) &&
-        std::isfinite(input.strength) && std::isfinite(input.throw_velocity) &&
-        std::isfinite(input.movement.forward) && std::isfinite(input.movement.side) &&
-        std::isfinite(velocity.x) && std::isfinite(velocity.y) &&
-        std::isfinite(velocity.z) && std::abs(input.command.pitch) <= 90.0f;
+    return input.alive && !input.noclip && input.holding_grenade && valid(input.command) &&
+           valid(input.camera) && std::isfinite(input.strength) &&
+           std::isfinite(input.throw_velocity) && std::isfinite(input.movement.forward) &&
+           std::isfinite(input.movement.side) && std::isfinite(velocity.x) &&
+           std::isfinite(velocity.y) && std::isfinite(velocity.z) &&
+           std::abs(input.command.pitch) <= 90.0f;
 }
 
 // The game's launch pitch is piecewise linear, with its kink at command pitch 0.
@@ -46,13 +45,15 @@ double launch_speed(const StraightThrowInput& input) noexcept {
 
 // Unit launch direction in the plane of the stationary aim and inherited motion.
 // 'along' points down the desired trajectory, 'across' along the transverse drift.
-struct Direction { double along, across; };
+struct Direction {
+    double along, across;
+};
 
 Direction compensate(double along, double across, double speed, double strength) noexcept {
     // Work in units of launch speed. Cancelling the lateral component leaves
     // sqrt(1 - b*b) of the launch available to push the grenade forward.
     const double a = along / speed, b = across / speed;
-    const double available = 1.0 - b*b;
+    const double available = 1.0 - b * b;
     const double forward = std::sqrt(std::max(0.0, available));
     const double remaining = a + forward;
 
@@ -61,8 +62,8 @@ Direction compensate(double along, double across, double speed, double strength)
     // Reduce the extra margin gradually when backing up. A hard cutoff here
     // would move the snap to shallow diagonal strafes.
     const double backward = std::min(a, 0.0) / 0.10;
-    const double weight = (1.0 - smooth_step(2.0 * strength))
-                        * smooth_step(2.0 * b - 1.0) / (1.0 + backward * backward);
+    const double weight =
+        (1.0 - smooth_step(2.0 * strength)) * smooth_step(2.0 * b - 1.0) / (1.0 + backward * backward);
     const double minimum = 0.01 + 0.09 * weight;
     const double width = 0.012 * weight;
     if (available >= width && remaining >= std::numbers::sqrt2 * minimum)
@@ -73,7 +74,7 @@ Direction compensate(double along, double across, double speed, double strength)
     double root = forward;
     if (std::abs(available) < width) {
         const double t = 0.5 * (1.0 + available / width);
-        root = std::sqrt(width) * t*t * (2.0 - t + 0.5 * (1.0 - t) * (1.0 - t));
+        root = std::sqrt(width) * t * t * (2.0 - t + 0.5 * (1.0 - t) * (1.0 - t));
     }
 
     // The nearest tangent gives a squared resultant speed of drift^2 - 1.
@@ -81,18 +82,17 @@ Direction compensate(double along, double across, double speed, double strength)
     // with a matching slope, using only the inputs from this command.
     const double drift = std::hypot(a, b);
     const double contact = root * std::max(0.0, a + root);
-    const double resultant2 = drift*drift - 1.0 + 2.0 * contact;
+    const double resultant2 = drift * drift - 1.0 + 2.0 * contact;
     const double floor2 = minimum * minimum;
     double cosine = (contact - 1.0) / drift;
     if (resultant2 < 2.0 * floor2) {
         const double t = std::max(0.0, resultant2) / (2.0 * floor2);
-        const double eased = floor2 * (1.0 + t*t);
-        cosine = (eased - 1.0 - drift*drift) / (2.0 * drift);
+        const double eased = floor2 * (1.0 + t * t);
+        cosine = (eased - 1.0 - drift * drift) / (2.0 * drift);
     }
     cosine = std::clamp(cosine, -1.0, 1.0);
     const double sine = std::sqrt(std::max(0.0, 1.0 - cosine * cosine));
-    Direction solution{(a * cosine + b * sine) / drift,
-                       (b * cosine - a * sine) / drift};
+    Direction solution{(a * cosine + b * sine) / drift, (b * cosine - a * sine) / drift};
 
     // Almost directly backwards, the tangent can switch sides on tiny amounts
     // of lateral noise. Fade that ambiguous steering out over a narrow cone.
@@ -118,25 +118,31 @@ double clipped_yaw(double angle, double limit, double speed, double forward, dou
     auto score = [&](double cosine, double sine) {
         const double x = forward + radius * cosine;
         const double y = left + radius * sine;
-        const double length = std::sqrt(x*x + y*y + z*z);
-        if (length < 0.01 * speed) return -1.0;
-        return (cp*x - sp*z) / length;
+        const double length = std::sqrt(x * x + y * y + z * z);
+        if (length < 0.01 * speed)
+            return -1.0;
+        return (cp * x - sp * z) / length;
     };
     double best = score(c, s);
-    if (best <= 0.0) return angle;
+    if (best <= 0.0)
+        return angle;
     for (int i = 0; i < 3; ++i) {
         const double x = forward + radius * c, y = left + radius * s;
-        const double length = std::sqrt(x*x + y*y + z*z);
+        const double length = std::sqrt(x * x + y * y + z * z);
         // Project the aim error onto the tangent of the normalized trajectory.
-        const double tangent = (left*c - forward*s) / length;
-        const double slope = 1.0 - tangent*tangent;
-        if (slope < 1e-6) break;
-        const double step = std::clamp((-cp*s - best*tangent) * length / (radius*slope), -0.35, 0.35);
-        if (std::abs(step) < 1e-7) break;
-        const double norm = 1.0 / std::sqrt(1.0 + step*step);
-        const double next_c = (c - step*s)*norm, next_s = (s + step*c)*norm;
+        const double tangent = (left * c - forward * s) / length;
+        const double slope = 1.0 - tangent * tangent;
+        if (slope < 1e-6)
+            break;
+        const double step =
+            std::clamp((-cp * s - best * tangent) * length / (radius * slope), -0.35, 0.35);
+        if (std::abs(step) < 1e-7)
+            break;
+        const double norm = 1.0 / std::sqrt(1.0 + step * step);
+        const double next_c = (c - step * s) * norm, next_s = (s + step * c) * norm;
         const double next = score(next_c, next_s);
-        if (next <= best) break;
+        if (next <= best)
+            break;
         c = next_c;
         s = next_s;
         best = next;
@@ -145,7 +151,8 @@ double clipped_yaw(double angle, double limit, double speed, double forward, dou
 }
 
 ThrowMovement preserve_movement(ThrowMovement movement, double yaw_change) noexcept {
-    if (yaw_change == 0.0 || (movement.forward == 0 && movement.side == 0)) return movement;
+    if (yaw_change == 0.0 || (movement.forward == 0 && movement.side == 0))
+        return movement;
     const double c = std::cos(yaw_change);
     const double s = std::sin(yaw_change);
     const double forward = movement.forward * c - movement.side * s;
@@ -157,11 +164,12 @@ ThrowMovement preserve_movement(ThrowMovement movement, double yaw_change) noexc
 
 } // namespace
 
-StraightThrowInput::Velocity
-launch_velocity(const StraightThrowInput& input, ThrowAngles applied) noexcept {
+StraightThrowInput::Velocity launch_velocity(const StraightThrowInput& input,
+                                             ThrowAngles applied) noexcept {
     constexpr float nan = std::numeric_limits<float>::quiet_NaN();
     constexpr StraightThrowInput::Velocity invalid{nan, nan, nan};
-    if (!valid(input) || !valid(applied) || std::abs(applied.pitch) > 90.0f) return invalid;
+    if (!valid(input) || !valid(applied) || std::abs(applied.pitch) > 90.0f)
+        return invalid;
 
     const double speed = launch_speed(input);
     const double pitch = launch_pitch(applied.pitch);
@@ -172,13 +180,14 @@ launch_velocity(const StraightThrowInput& input, ThrowAngles applied) noexcept {
     const double y = horizontal * std::sin(yaw) + inherited_speed * v.y;
     const double z = -speed * std::sin(pitch) + inherited_speed * v.z;
     constexpr double limit = std::numeric_limits<float>::max();
-    if (std::abs(x) > limit || std::abs(y) > limit || std::abs(z) > limit) return invalid;
+    if (std::abs(x) > limit || std::abs(y) > limit || std::abs(z) > limit)
+        return invalid;
     return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)};
 }
 
-std::optional<StraightThrowResult>
-calculate_straight_throw(const StraightThrowInput& input) noexcept {
-    if (!valid(input)) return std::nullopt;
+std::optional<StraightThrowResult> calculate_straight_throw(const StraightThrowInput& input) noexcept {
+    if (!valid(input))
+        return std::nullopt;
     const auto& velocity = input.velocity;
 
     if (input.correction_percent <= 0)
@@ -205,8 +214,8 @@ calculate_straight_throw(const StraightThrowInput& input) noexcept {
             // Scale the angular correction in the launch plane. The grenade
             // still inherits the same velocity at every slider position.
             if (input.correction_percent < 100) {
-                const double turn = std::atan2(aim.across, aim.along) *
-                                    (input.correction_percent / 100.0);
+                const double turn =
+                    std::atan2(aim.across, aim.along) * (input.correction_percent / 100.0);
                 aim = {std::cos(turn), std::sin(turn)};
             }
             const double scale = aim.across / across;
@@ -219,7 +228,8 @@ calculate_straight_throw(const StraightThrowInput& input) noexcept {
             if (planar > 1e-6) {
                 double turn = std::atan2(y, x);
                 if (input.correction_percent >= 100 && std::abs(command.pitch) == 89.0f)
-                    turn = clipped_yaw(turn, launch_pitch(command.pitch), speed, forward, left, vertical, cp, sp);
+                    turn = clipped_yaw(turn, launch_pitch(command.pitch), speed, forward, left,
+                                       vertical, cp, sp);
                 command.yaw = static_cast<float>(input.command.yaw + turn / radians);
             }
         }
@@ -247,14 +257,15 @@ ThrowAngles HeldTrajectory::update(const StraightThrowInput& input, ThrowAngles 
     const double c = std::cos(yaw), s = std::sin(yaw);
     const double x = impulse * std::cos(pitch), z = -impulse * std::sin(pitch);
     const auto& v = input.velocity;
-    const double rx = x + inherited_speed * (v.x*c + v.y*s);
-    const double ry = inherited_speed * (v.y*c - v.x*s);
+    const double rx = x + inherited_speed * (v.x * c + v.y * s);
+    const double ry = inherited_speed * (v.y * c - v.x * s);
     const double rz = z + inherited_speed * v.z;
-    const double speed = std::sqrt(rx*rx + ry*ry + rz*rz);
+    const double speed = std::sqrt(rx * rx + ry * ry + rz * rz);
     const double dt = seconds - previous_.value_or(seconds);
-    const bool follow = previous_ && dt >= 0.0 && dt < 0.04 && speed > 1.0 &&
-        input.correction_percent == last_.correction_percent &&
-        input.strength == last_.strength && input.throw_velocity == last_.throw_velocity &&
+    const bool follow =
+        previous_ && dt >= 0.0 && dt < 0.04 && speed > 1.0 &&
+        input.correction_percent == last_.correction_percent && input.strength == last_.strength &&
+        input.throw_velocity == last_.throw_velocity &&
         std::abs(input.command.pitch - last_.command.pitch) < 1.0 &&
         std::abs(std::remainder(input.command.yaw - last_.command.yaw, 360.0)) < 1.0 &&
         std::hypot(v.x - last_.velocity.x, v.y - last_.velocity.y, v.z - last_.velocity.z) < 16.0;
@@ -262,21 +273,23 @@ ThrowAngles HeldTrajectory::update(const StraightThrowInput& input, ThrowAngles 
     last_ = input;
     const double previous_speed = speed_;
     speed_ = speed;
-    if (!follow) return exact;
+    if (!follow)
+        return exact;
 
     // Bound the offset in world units and relative to both the launch and
     // resultant speeds. Project back onto the fixed-speed launch sphere.
-    const double alignment = std::abs((x*rx + z*rz) / (impulse * speed));
-    const double limit = std::min({2.5, 0.012 * impulse, 0.04 * speed,
-                                   0.0045 * speed / (alignment + 0.012)});
-    const double offset = std::clamp((previous_speed - speed) * std::exp(-dt / 0.007),
-                                     -limit, limit);
-    if (std::abs(offset) < 0.0001) return exact;
+    const double alignment = std::abs((x * rx + z * rz) / (impulse * speed));
+    const double limit =
+        std::min({2.5, 0.012 * impulse, 0.04 * speed, 0.0045 * speed / (alignment + 0.012)});
+    const double offset = std::clamp((previous_speed - speed) * std::exp(-dt / 0.007), -limit, limit);
+    if (std::abs(offset) < 0.0001)
+        return exact;
     const double t = offset / speed;
-    const double px = x + t*rx, py = t*ry, pz = z + t*rz;
+    const double px = x + t * rx, py = t * ry, pz = z + t * rz;
     const double horizontal = std::hypot(px, py);
     const double elevation = std::atan2(-pz, horizontal);
-    if (elevation <= launch_pitch(-89.0) || elevation >= launch_pitch(89.0)) return exact;
+    if (elevation <= launch_pitch(-89.0) || elevation >= launch_pitch(89.0))
+        return exact;
     speed_ += offset;
     exact.pitch = static_cast<float>(command_pitch(elevation));
     exact.yaw = static_cast<float>(exact.yaw + std::atan2(py, px) / radians);
@@ -297,7 +310,8 @@ double StraightThrowPreview::visual_yaw(double yaw, double weight) noexcept {
     const double old_weight = previous_weight_;
     previous_weight_ = weight;
     raw_yaw_ = raw;
-    if (weight == 0.0 || weight == 1.0 || old_weight == 0.0) return raw * weight;
+    if (weight == 0.0 || weight == 1.0 || old_weight == 0.0)
+        return raw * weight;
 
     // Change pitch first. Take the short arc to neutral or full correction
     // from the previous visual target, even partway through a turn.
@@ -312,9 +326,11 @@ double StraightThrowPreview::visual_yaw(double yaw, double weight) noexcept {
     // as the bearing approaches the front, closing every revolution at zero.
     const double start = raw - std::remainder(raw - previous, 360.0);
     const double base = raw * weight;
-    if (start * raw <= 0.0) return base;
+    if (start * raw <= 0.0)
+        return base;
     const double residual = std::remainder(angle - start * weight, 360.0);
-    if (std::abs(raw) >= std::abs(start)) return base + residual;
+    if (std::abs(raw) >= std::abs(start))
+        return base + residual;
     const double remaining = smooth_step(std::abs(raw) / 180.0) / smooth_step(std::abs(start) / 180.0);
     return base + residual * remaining;
 }
@@ -342,8 +358,8 @@ void StraightThrowPreview::advance(Offset target, double elapsed) noexcept {
     // Exact integration for a linearly moving target. Its driver error stays
     // on the segment between these endpoints, so both speed checks suffice.
     if (initial_error.length() <= knee && final_error.length() <= knee) {
-        pose_ = target + (pose_ - last_target_ + initial_error * t) * decay
-                       + change * (decay - 2.0 * ramp);
+        pose_ =
+            target + (pose_ - last_target_ + initial_error * t) * decay + change * (decay - 2.0 * ramp);
         driver_ = target + final_error;
         return;
     }
@@ -388,7 +404,8 @@ void StraightThrowPreview::update(const StraightThrowInput& input, StraightThrow
         return;
     }
     const double elapsed = previous_ ? seconds - *previous_ : 0.0;
-    if (!std::isfinite(seconds) || elapsed < 0.0 || elapsed > 0.25) reset();
+    if (!std::isfinite(seconds) || elapsed < 0.0 || elapsed > 0.25)
+        reset();
 
     if (std::isfinite(seconds)) {
         const double pitch = static_cast<double>(result.command.pitch) - input.command.pitch;
@@ -404,7 +421,8 @@ void StraightThrowPreview::update(const StraightThrowInput& input, StraightThrow
 
         // Skip duplicate timestamps. Drop the backlog on a hitch so one frame
         // cannot apply a whole turn of motion accumulated while rendering stalled.
-        if (previous_ && elapsed > 0.0) advance(target, std::min(elapsed, 1.0 / 30.0));
+        if (previous_ && elapsed > 0.0)
+            advance(target, std::min(elapsed, 1.0 / 30.0));
         previous_ = seconds;
         last_target_ = target;
         // Rebase all three states together, away from the +/-180 degree seam.
@@ -415,9 +433,8 @@ void StraightThrowPreview::update(const StraightThrowInput& input, StraightThrow
             last_target_.yaw -= turn;
         }
     }
-    result.pre_render = {
-        static_cast<float>(std::clamp(input.command.pitch + pose_.pitch, -89.0, 89.0)),
-        static_cast<float>(input.command.yaw + pose_.yaw), 0.0f};
+    result.pre_render = {static_cast<float>(std::clamp(input.command.pitch + pose_.pitch, -89.0, 89.0)),
+                         static_cast<float>(input.command.yaw + pose_.yaw), 0.0f};
 }
 
 } // namespace fc

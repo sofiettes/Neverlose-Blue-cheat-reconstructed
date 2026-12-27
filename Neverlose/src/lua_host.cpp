@@ -23,7 +23,11 @@ constexpr LuaJitCandidateHost::Token max_lua_token = (std::uint64_t{1} << 53) - 
 struct StackGuard {
     lua_State* state;
     int top;
-    ~StackGuard() { if (state) lua_settop(state, top); }
+
+    ~StackGuard() {
+        if (state)
+            lua_settop(state, top);
+    }
 };
 
 int push_bridge_error(lua_State* state, const char* message) {
@@ -49,21 +53,27 @@ LuaJitCandidateHost* bridge_host(lua_State* state) noexcept {
 }
 } // namespace
 
-LuaJitCandidateHost::~LuaJitCandidateHost() { shutdown(); }
+LuaJitCandidateHost::~LuaJitCandidateHost() {
+    shutdown();
+}
 
-void LuaJitCandidateHost::fail_next_allocation_for_test(std::size_t allocations_before_failure) noexcept {
+void LuaJitCandidateHost::fail_next_allocation_for_test(
+    std::size_t allocations_before_failure) noexcept {
     fail_after_allocations_ = allocations_before_failure;
     persistent_allocation_failure_ = false;
 }
+
 void LuaJitCandidateHost::fail_allocations_for_test(std::size_t allocations_before_failure) noexcept {
     fail_after_allocations_ = allocations_before_failure;
     persistent_allocation_failure_ = true;
 }
 
-int LuaJitCandidateHost::last_event_stage_for_test() const noexcept { return last_event_stage_; }
+int LuaJitCandidateHost::last_event_stage_for_test() const noexcept {
+    return last_event_stage_;
+}
 
-void* LuaJitCandidateHost::allocator_trampoline(void* userdata, void* pointer,
-                                                 std::size_t old_size, std::size_t new_size) noexcept {
+void* LuaJitCandidateHost::allocator_trampoline(void* userdata, void* pointer, std::size_t old_size,
+                                                std::size_t new_size) noexcept {
     auto* host = static_cast<LuaJitCandidateHost*>(userdata);
     // Lua requires an allocator to honor frees and non-growing reallocations.
     // Fault injection applies only to a new allocation or an actual growth.
@@ -80,27 +90,36 @@ void* LuaJitCandidateHost::allocator_trampoline(void* userdata, void* pointer,
 }
 
 void LuaJitCandidateHost::bind(Core& core) {
-    if (lua_) throw std::logic_error("cannot rebind active Lua host");
+    if (lua_)
+        throw std::logic_error("cannot rebind active Lua host");
     core_ = &core;
 }
 
 void LuaJitCandidateHost::bind_voice_calls(LuaVoiceCallBackend& backend) {
-    if (lua_) throw std::logic_error("cannot rebind voice calls on an active Lua host");
+    if (lua_)
+        throw std::logic_error("cannot rebind voice calls on an active Lua host");
     voice_backend_ = &backend;
 }
 
 void LuaJitCandidateHost::initialize() {
-    if (!core_) throw std::logic_error("Lua host has no core binding");
-    if (lua_) throw std::logic_error("Lua host already initialized");
+    if (!core_)
+        throw std::logic_error("Lua host has no core binding");
+    if (lua_)
+        throw std::logic_error("Lua host already initialized");
     lua_State* state = luaL_newstate();
-    if (!state) throw std::bad_alloc();
+    if (!state)
+        throw std::bad_alloc();
     lua_ = state;
     original_allocator_ = lua_getallocf(state, &original_allocator_userdata_);
     lua_setallocf(state, &LuaJitCandidateHost::allocator_trampoline, this);
     if (lua_cpcall(state, &LuaJitCandidateHost::initialize_trampoline, this) != 0) {
         std::string message;
-        try { message = stack_error(state, "Lua initialization error: "); }
-        catch (...) { shutdown(); throw; }
+        try {
+            message = stack_error(state, "Lua initialization error: ");
+        } catch (...) {
+            shutdown();
+            throw;
+        }
         shutdown();
         throw std::runtime_error(message);
     }
@@ -127,8 +146,10 @@ int LuaJitCandidateHost::initialize_trampoline(lua_State* state) noexcept {
 }
 
 void LuaJitCandidateHost::load_research_script(std::string_view source) {
-    if (!lua_ || !core_ || !core_->active()) throw std::logic_error("Lua host is inactive");
-    if (lua_gettop(lua_) != 0) throw std::logic_error("Lua stack is not idle");
+    if (!lua_ || !core_ || !core_->active())
+        throw std::logic_error("Lua host is inactive");
+    if (lua_gettop(lua_) != 0)
+        throw std::logic_error("Lua stack is not idle");
     StackGuard stack{lua_, lua_gettop(lua_)};
     const Token first_new_token = next_token_;
     ChunkContext context{source.empty() ? "" : source.data(), source.size(), 1};
@@ -137,9 +158,11 @@ void LuaJitCandidateHost::load_research_script(std::string_view source) {
         for (;;) {
             int reference = LUA_NOREF;
             {
-                const auto found = std::find_if(callbacks_.begin(), callbacks_.end(),
+                const auto found = std::find_if(
+                    callbacks_.begin(), callbacks_.end(),
                     [first_new_token](const Callback& item) { return item.token >= first_new_token; });
-                if (found == callbacks_.end()) break;
+                if (found == callbacks_.end())
+                    break;
                 reference = found->registry_ref;
                 callbacks_.erase(found);
             }
@@ -151,13 +174,14 @@ void LuaJitCandidateHost::load_research_script(std::string_view source) {
             }
         }
         if (context.event_marker_ready &&
-            lua_cpcall(lua_, &LuaJitCandidateHost::event_rollback_trampoline, &context.event_marker) != 0) {
+            lua_cpcall(lua_, &LuaJitCandidateHost::event_rollback_trampoline, &context.event_marker) !=
+                0) {
             stack.state = nullptr;
             core_->shutdown();
             throw std::runtime_error("Lua candidate Event cleanup failed");
         }
-        throw std::runtime_error(stack_error(lua_, context.stage == 1 ?
-            "Lua compile error: " : "Lua script error: "));
+        throw std::runtime_error(
+            stack_error(lua_, context.stage == 1 ? "Lua compile error: " : "Lua script error: "));
     }
 }
 
@@ -185,22 +209,35 @@ int LuaJitCandidateHost::event_rollback_trampoline(lua_State* state) noexcept {
 }
 
 void LuaJitCandidateHost::event(const Event& event) {
-    if (!lua_) throw std::logic_error("Lua host is inactive");
-    if (dispatching_) throw std::logic_error("recursive Lua event dispatch is unsupported");
-    if (event.tick > max_lua_token) throw std::out_of_range("Lua event tick exceeds exact numeric range");
-    if (lua_gettop(lua_) != 0) throw std::logic_error("Lua stack is not idle");
+    if (!lua_)
+        throw std::logic_error("Lua host is inactive");
+    if (dispatching_)
+        throw std::logic_error("recursive Lua event dispatch is unsupported");
+    if (event.tick > max_lua_token)
+        throw std::out_of_range("Lua event tick exceeds exact numeric range");
+    if (lua_gettop(lua_) != 0)
+        throw std::logic_error("Lua stack is not idle");
     std::vector<Token> snapshot;
     snapshot.reserve(callbacks_.size());
-    for (const auto& callback : callbacks_) snapshot.push_back(callback.token);
+    for (const auto& callback : callbacks_)
+        snapshot.push_back(callback.token);
     StackGuard stack{lua_, lua_gettop(lua_)};
     dispatching_ = true;
-    struct DispatchGuard { bool& flag; ~DispatchGuard() { flag = false; } } dispatch_guard{dispatching_};
+
+    struct DispatchGuard {
+        bool& flag;
+
+        ~DispatchGuard() { flag = false; }
+    } dispatch_guard{dispatching_};
+
     for (const auto token : snapshot) {
         int reference = LUA_NOREF;
         {
-            const auto found = std::find_if(callbacks_.begin(), callbacks_.end(),
-                                            [token](const Callback& item) { return item.token == token; });
-            if (found == callbacks_.end()) continue;
+            const auto found =
+                std::find_if(callbacks_.begin(), callbacks_.end(),
+                             [token](const Callback& item) { return item.token == token; });
+            if (found == callbacks_.end())
+                continue;
             reference = found->registry_ref;
         }
         EventContext context{event.name.data(), event.name.size(), event.tick, reference, 0};
@@ -225,7 +262,8 @@ int LuaJitCandidateHost::event_trampoline(lua_State* state) noexcept {
 }
 
 void LuaJitCandidateHost::shutdown() noexcept {
-    if (!lua_) return;
+    if (!lua_)
+        return;
     lua_State* state = lua_;
     lua_ = nullptr; // Finalizers can call the bridge while lua_close runs.
     callbacks_.clear();
@@ -237,14 +275,17 @@ void LuaJitCandidateHost::shutdown() noexcept {
     dispatching_ = false;
 }
 
-std::size_t LuaJitCandidateHost::callback_count() const noexcept { return callbacks_.size(); }
+std::size_t LuaJitCandidateHost::callback_count() const noexcept {
+    return callbacks_.size();
+}
 
 bool LuaJitCandidateHost::cancel(Token token) noexcept {
     int reference = LUA_NOREF;
     {
         const auto found = std::find_if(callbacks_.begin(), callbacks_.end(),
                                         [token](const Callback& item) { return item.token == token; });
-        if (found == callbacks_.end()) return false;
+        if (found == callbacks_.end())
+            return false;
         reference = found->registry_ref;
         callbacks_.erase(found);
     }
@@ -254,9 +295,12 @@ bool LuaJitCandidateHost::cancel(Token token) noexcept {
 
 int LuaJitCandidateHost::lua_on_event(lua_State* state) noexcept {
     LuaJitCandidateHost* host = bridge_host(state);
-    if (!host || host->lua_ != state) return push_bridge_error(state, "Lua host is inactive");
-    if (lua_type(state, 1) != LUA_TFUNCTION) return push_bridge_error(state, "callback must be a function");
-    if (host->next_token_ > max_lua_token) return push_bridge_error(state, "Lua callback token exhausted");
+    if (!host || host->lua_ != state)
+        return push_bridge_error(state, "Lua host is inactive");
+    if (lua_type(state, 1) != LUA_TFUNCTION)
+        return push_bridge_error(state, "callback must be a function");
+    if (host->next_token_ > max_lua_token)
+        return push_bridge_error(state, "Lua callback token exhausted");
     const Token token = host->next_token_;
     lua_pushnumber(state, static_cast<lua_Number>(token));
     lua_pushvalue(state, 1);
@@ -278,8 +322,10 @@ int LuaJitCandidateHost::lua_on_event(lua_State* state) noexcept {
 
 int LuaJitCandidateHost::lua_cancel(lua_State* state) noexcept {
     LuaJitCandidateHost* host = bridge_host(state);
-    if (!host || host->lua_ != state) return push_bridge_error(state, "Lua host is inactive");
-    if (lua_type(state, 1) != LUA_TNUMBER) return push_bridge_error(state, "token must be a number");
+    if (!host || host->lua_ != state)
+        return push_bridge_error(state, "Lua host is inactive");
+    if (lua_type(state, 1) != LUA_TNUMBER)
+        return push_bridge_error(state, "token must be a number");
     const lua_Number number = lua_tonumber(state, 1);
     if (!std::isfinite(number) || number < 1 || number > static_cast<lua_Number>(max_lua_token) ||
         std::floor(number) != number)
@@ -291,8 +337,10 @@ int LuaJitCandidateHost::lua_cancel(lua_State* state) noexcept {
 
 int LuaJitCandidateHost::lua_set_text(lua_State* state) noexcept {
     LuaJitCandidateHost* host = bridge_host(state);
-    if (!host || host->lua_ != state || !host->core_) return push_bridge_error(state, "Lua host is inactive");
-    if (lua_type(state, 1) != LUA_TSTRING) return push_bridge_error(state, "text must be a string");
+    if (!host || host->lua_ != state || !host->core_)
+        return push_bridge_error(state, "Lua host is inactive");
+    if (lua_type(state, 1) != LUA_TSTRING)
+        return push_bridge_error(state, "text must be a string");
     std::size_t length{};
     const char* bytes = lua_tolstring(state, 1, &length);
     lua_pushboolean(state, 1); // Reserve the success result before changing Core state.

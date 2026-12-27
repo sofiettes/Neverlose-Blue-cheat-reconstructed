@@ -13,9 +13,17 @@ using neverlose::recovered::quantize_turn16;
 using neverlose::recovered::wrapped_angle_difference;
 
 // MINSS/MAXSS choose the second operand on ties and unordered comparisons.
-float lesser(float x, float y) { return x < y ? x : y; }
-float greater(float x, float y) { return x > y ? x : y; }
-float unit(float x) { return lesser(greater(x, 0.0f), 1.0f); }
+float lesser(float x, float y) {
+    return x < y ? x : y;
+}
+
+float greater(float x, float y) {
+    return x > y ? x : y;
+}
+
+float unit(float x) {
+    return lesser(greater(x, 0.0f), 1.0f);
+}
 
 // 41575490 quantizes the two inputs separately. The last addition is not
 // quantized or wrapped again. Crossing zero can therefore produce >360.
@@ -24,8 +32,10 @@ float approach(float target, float current, float rate) {
     const float start = quantize_turn16(current);
     const float distance = normalize_rotation_pass(end - start);
     const float step = greater(-rate, rate);
-    if (distance > step) return start + step;
-    if (!(distance >= -step)) return start - step;
+    if (distance > step)
+        return start + step;
+    if (!(distance >= -step))
+        return start - step;
     return end;
 }
 
@@ -57,10 +67,12 @@ float limited_speed(const AntiAimAnimation& a, float step) {
 
 bool anti_aim_use_near(float x, float y, std::span<const AntiAimUseTarget> targets) {
     for (const auto& target : targets) {
-        if (!target.present || !target.active) continue;
+        if (!target.present || !target.active)
+            continue;
         const float dx = x - target.x, dy = y - target.y;
         // JA continues only on an ordered, strictly greater squared distance.
-        if (!(dy * dy + dx * dx > 3844.0f)) return true;
+        if (!(dy * dy + dx * dx > 3844.0f))
+            return true;
     }
     return false;
 }
@@ -72,14 +84,16 @@ bool anti_aim_angle_mode(const AntiAimModeInputs& in) {
 }
 
 bool limit_anti_aim_angles(AntiAimCommand& command, AntiAimAngles reference, bool mode) {
-    if (!mode) return false;
+    if (!mode)
+        return false;
     auto& angles = command.angles;
     const float roll = lesser(greater(angles.roll - reference.roll, -45.0f), 45.0f);
     const float yaw = normalize_rotation_pass(angles.yaw - reference.yaw);
-    const float pitch = lesser(greater(normalize_rotation_pass(angles.pitch - reference.pitch),
-                                       -89.0f), 89.0f);
+    const float pitch =
+        lesser(greater(normalize_rotation_pass(angles.pitch - reference.pitch), -89.0f), 89.0f);
     const float length = std::sqrt(pitch * pitch + (yaw * yaw + roll * roll));
-    if (!(length > 29.0f)) return false;
+    if (!(length > 29.0f))
+        return false;
     const float inverse = 1.0f / length;
     angles.pitch = reference.pitch + (29.0f * pitch) * inverse;
     angles.yaw = reference.yaw + (29.0f * yaw) * inverse;
@@ -98,8 +112,10 @@ void update_anti_aim_body(AntiAimBody& body, const AntiAimAnimation& a, float in
     const float duck_step = interval * 6.0f;
     float duck = lesser(greater(0.0f, a.duck_extra + a.duck_amount), 1.0f);
     const float delta = duck - a.duck;
-    if (delta > duck_step) duck = duck_step + a.duck;
-    else if (!(delta >= -duck_step)) duck = a.duck - duck_step;
+    if (delta > duck_step)
+        duck = duck_step + a.duck;
+    else if (!(delta >= -duck_step))
+        duck = a.duck - duck_step;
     duck = unit(duck);
     const float run = unit(speed / (0.52f * maximum));
     const float adjustment = (a.walk_run * -0.3f + -0.19999998807907104f) * run;
@@ -113,25 +129,30 @@ void update_anti_aim_body(AntiAimBody& body, const AntiAimAnimation& a, float in
     body.speed = speed;
 
     float elapsed = a.time - body.time;
-    if (elapsed < interval || elapsed > 1.0f) elapsed = interval;
+    if (elapsed < interval || elapsed > 1.0f)
+        elapsed = interval;
     const float difference = wrapped_angle_difference(a.eye_yaw, body.reference);
-    if (difference > body.maximum) body.reference = a.eye_yaw - std::fabs(body.maximum);
-    else if (!(difference >= body.minimum)) body.reference = a.eye_yaw + std::fabs(body.minimum);
+    if (difference > body.maximum)
+        body.reference = a.eye_yaw - std::fabs(body.maximum);
+    else if (!(difference >= body.minimum))
+        body.reference = a.eye_yaw + std::fabs(body.minimum);
     body.reference = normalize_rotation_pass(body.reference);
     body.reference = speed > 0.1f
-        ? approach(a.eye_yaw, body.reference, (a.walk_run * 20.0f + 30.0f) * elapsed)
-        : approach(a.lower_body_yaw, body.reference, elapsed * 100.0f);
+                         ? approach(a.eye_yaw, body.reference, (a.walk_run * 20.0f + 30.0f) * elapsed)
+                         : approach(a.lower_body_yaw, body.reference, elapsed * 100.0f);
     body.time = a.time;
 }
 
-std::optional<float> anti_aim_duck_height(float& saved_amount, bool active,
-    float duck_amount, std::uint32_t window_bits, float origin_z) {
+std::optional<float> anti_aim_duck_height(float& saved_amount, bool active, float duck_amount,
+                                          std::uint32_t window_bits, float origin_z) {
     if (active) {
         saved_amount = duck_amount;
     } else {
-        if (!(saved_amount > 0)) return std::nullopt;
+        if (!(saved_amount > 0))
+            return std::nullopt;
         saved_amount = saved_amount < duck_amount ? 0.0f : duck_amount;
-        if (!(saved_amount > 0)) return std::nullopt;
+        if (!(saved_amount > 0))
+            return std::nullopt;
     }
     const float x = std::bit_cast<float>(window_bits);
     const float height = (x * 36.0f - 54.0f) * (x * x) + 64.0f;

@@ -35,8 +35,10 @@ struct PointCapsuleResult {
 // and short-delta quirks. Inputs and output are distinct valid storage; FP and
 // estimate/status limits are those documented for test_point_ray_ordinary.
 void calculate_point_capsule_fraction_ordinary(PointCapsuleResult& output,
-    const PointScalarBits3& start, const PointScalarBits3& delta,
-    const std::array<std::uint32_t, 6>& endpoints, std::uint32_t radius_bits);
+                                               const PointScalarBits3& start,
+                                               const PointScalarBits3& delta,
+                                               const std::array<std::uint32_t, 6>& endpoints,
+                                               std::uint32_t radius_bits);
 
 // Decoded immutable fields of one native0x40-byte entry. Metadata is the DWORD
 // at its referenced object's+4, not an inferred hitgroup/priority meaning.
@@ -53,6 +55,7 @@ struct PointRayDescriptor {
     CandidateStorageEffects& storage;
     std::uint32_t candidate_index;
 };
+
 using PointRayEntrySource = std::variant<std::span<const PointRayEntry>, PointRayDescriptor>;
 
 class UnsupportedPointRayPath final : public std::runtime_error {
@@ -74,18 +77,19 @@ public:
 // FP: x86 SSE2 nearest/even, masked exceptions, gradual underflow, strict compile
 // without reassociation/contraction. Host RSQRT estimates execute directly; full
 // cross-CPU estimate identity, status/NaN-payload and native unwind are unproved.
-bool test_point_ray_ordinary(const PointRayInput& ray,
-    std::span<const PointRayEntry> entries, std::span<const PointRayPrimitive> primitives,
-    PointRayResult& result, const PointScalarBits3& scale_origin, std::uint32_t scale_bits,
-    const PointRayThresholds& thresholds, std::uint32_t mode);
+bool test_point_ray_ordinary(const PointRayInput& ray, std::span<const PointRayEntry> entries,
+                             std::span<const PointRayPrimitive> primitives, PointRayResult& result,
+                             const PointScalarBits3& scale_origin, std::uint32_t scale_bits,
+                             const PointRayThresholds& thresholds, std::uint32_t mode);
 
 // Same calculation with either the decoded projection above or the original
 // descriptor layout. Requires a non-wrapping whole-row range, immutable for
 // this call. Descriptor reads are directional. A failed metadata read keeps
 // the already published fraction and index. Primitive storage remains typed.
-bool test_point_ray_from_source_ordinary(const PointRayInput& ray,
-    PointRayEntrySource entries, std::span<const PointRayPrimitive> primitives,
-    PointRayResult& result, const PointScalarBits3& scale_origin, std::uint32_t scale_bits,
-    const PointRayThresholds& thresholds, std::uint32_t mode);
+bool test_point_ray_from_source_ordinary(const PointRayInput& ray, PointRayEntrySource entries,
+                                         std::span<const PointRayPrimitive> primitives,
+                                         PointRayResult& result, const PointScalarBits3& scale_origin,
+                                         std::uint32_t scale_bits, const PointRayThresholds& thresholds,
+                                         std::uint32_t mode);
 
 } // namespace fc

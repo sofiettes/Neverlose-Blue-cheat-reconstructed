@@ -26,8 +26,9 @@ using ClientCapsuleResult = std::array<std::uint8_t, 0x21>;
 // Literal COMISS unordered branches, scalar SQRTSS and binary64 MAXSD/conversion
 // remain. Complete FP status, traps, NaN-payload identity, native access faults,
 // SEH/unwind and live game compatibility are not supplied. No original code runs.
-void trace_client_capsule_ordinary(ClientCapsuleResult& output,
-    const PointScalarBits3& start, const PointScalarBits3& delta,
-    const std::array<std::uint32_t, 6>& endpoints, std::uint32_t radius_bits);
+void trace_client_capsule_ordinary(ClientCapsuleResult& output, const PointScalarBits3& start,
+                                   const PointScalarBits3& delta,
+                                   const std::array<std::uint32_t, 6>& endpoints,
+                                   std::uint32_t radius_bits);
 
 } // namespace fc

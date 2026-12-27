@@ -21,6 +21,7 @@ struct ShotFeedbackRecord {
     ShotFeedbackTag tag{};
     std::array<std::uint32_t, 5> payload{};
 };
+
 static_assert(sizeof(ShotFeedbackRecord) == 24);
 static_assert(offsetof(ShotFeedbackRecord, payload) == 4);
 
@@ -38,7 +39,9 @@ enum class ShotFeedbackStage {
 class UnsupportedShotFeedbackPath : public std::runtime_error {
 public:
     explicit UnsupportedShotFeedbackPath(ShotFeedbackStage stage);
+
     ShotFeedbackStage stage() const noexcept { return stage_; }
+
 private:
     ShotFeedbackStage stage_;
 };
@@ -70,8 +73,7 @@ public:
     // Binary32 adapter domain only: native ST0/extended intermediates and other
     // x87 control-word modes are not reproduced by this float interface.
     virtual float event_floating(std::string_view key, float fallback) = 0;
-    virtual std::string_view event_string(std::string_view key,
-                                          std::string_view fallback) = 0;
+    virtual std::string_view event_string(std::string_view key, std::string_view fallback) = 0;
 
     // Copy initial into authored storage and return the inserted record. The
     // reference must remain valid through this invocation, including subsequent

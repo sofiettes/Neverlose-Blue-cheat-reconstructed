@@ -26,19 +26,24 @@ std::size_t checks{}, normal_runs{}, guard_runs{}, poison_runs{}, post_source_gp
 std::set<U> visited;
 std::string diagnostic_case, diagnostic_mode, diagnostic_detail;
 U diagnostic_pc{};
+
 struct AssertionFailure final : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+
 struct AuthoredLowerFailure final : std::exception {};
-void check(bool yes, const char *why) {
+
+void check(bool yes, const char* why) {
     ++checks;
     if (!yes)
         throw AssertionFailure(why);
 }
-U num(const J &value) {
+
+U num(const J& value) {
     return value.get<U>();
 }
-R reg(const std::string &name) {
+
+R reg(const std::string& name) {
     if (name == "eax")
         return R::Eax;
     if (name == "ebx")
@@ -57,7 +62,8 @@ R reg(const std::string &name) {
         return R::Esp;
     throw AssertionFailure("unrecognized fixture register");
 }
-const char *name(R value) {
+
+const char* name(R value) {
     switch (value) {
         case R::Eax:
             return "eax";
@@ -78,37 +84,43 @@ const char *name(R value) {
     }
     throw AssertionFailure("invalid register enum");
 }
+
 struct FlagBits {
     U mask{}, bits{};
 };
-FlagBits flags_of(CandidateNativeConditionState &state) {
+
+FlagBits flags_of(CandidateNativeConditionState& state) {
     (void)state.read(0);
     FlagBits f{};
     for (U bit : {1u, 4u, 0x10u, 0x40u, 0x80u, 0x800u})
         try {
             f.bits |= state.read(bit);
             f.mask |= bit;
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
     return f;
 }
-template <class Fn> void rejected(Fn &&fn, const char *why) {
+
+template <class Fn> void rejected(Fn&& fn, const char* why) {
     bool caught = false;
     try {
         fn();
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
         caught = true;
     }
     check(caught, why);
 }
 struct Case;
-Case *active{};
+Case* active{};
+
 struct Memory final : CandidateStorageEffects {
-    Case &c;
+    Case& c;
     std::map<U, std::uint8_t> cells;
     Bytes buffer;
     bool logging = false;
-    explicit Memory(Case &owner) : c(owner) {}
+
+    explicit Memory(Case& owner) : c(owner) {}
+
     U peek(U at) const {
         U value = 0;
         for (U n = 0; n < 4; ++n) {
@@ -117,65 +129,84 @@ struct Memory final : CandidateStorageEffects {
         }
         return value;
     }
+
     void put(U at, U value) {
         for (U n = 0; n < 4; ++n)
             cells[at + n] = static_cast<std::uint8_t>(value >> (8 * n));
     }
+
     std::span<std::uint8_t> bind_bytes(U, U) override {
         throw AssertionFailure("unexpected unchecked binding");
     }
+
     std::span<const std::uint8_t> read_bytes(U, U) override;
     void write_bytes(U, std::span<const std::uint8_t>) override;
+
     U allocate_41da7b7c(U) override { throw AssertionFailure("unexpected allocation primitive"); }
+
     void copy_4200c9a0(U, U, U) override { throw AssertionFailure("unexpected copy primitive"); }
+
     void dispose_41da7be5(U, U) override { throw AssertionFailure("unexpected disposal primitive"); }
+
     void dispose_aligned_41da7bf3(U, U, U) override {
         throw AssertionFailure("unexpected aligned disposal primitive");
     }
 };
+
 struct Packet {
     PhaseId identity;
-    const J *gp;
-    const J *words;
-    const J *fs0;
+    const J* gp;
+    const J* words;
+    const J* fs0;
     std::string label;
 };
+
 struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
-    Case &c;
+    Case& c;
     std::map<W, Packet> phases;
     Bytes buffer;
     U fs_queries{}, fp_queries{};
-    explicit Inputs(Case &owner) : c(owner) {}
+
+    explicit Inputs(Case& owner) : c(owner) {}
+
     U register_after_call(PhaseId, R) override;
     std::span<const std::uint8_t> stack_bytes_after_call(PhaseId, U, U) override;
     U fs0_reply(std::optional<PhaseId>);
+
     U exception_chain_head_at_entry() override { return fs0_reply(std::nullopt); }
+
     U exception_chain_head_after_call(PhaseId id) override { return fs0_reply(id); }
+
     std::span<const std::uint8_t> bytes_at_entry(CandidateNativeFpFieldKey, U, U) override {
         ++fp_queries;
         throw AssertionFailure("unexpected entry FP query");
     }
+
     std::span<const std::uint8_t> bytes_after_call(PhaseId, CandidateNativeFpFieldKey, U, U) override {
         ++fp_queries;
         throw AssertionFailure("unexpected returned FP query");
     }
 };
+
 struct ActualCalls final : RuntimeMathErrorContextComposedNativeUnresolvedCallBindings {
-    Case &c;
-    explicit ActualCalls(Case &x) : c(x) {}
-    void unresolved_direct_call(U, const CandidateNativeMathReporterContext &) override;
-    void unresolved_indirect_call(U, const CandidateNativeMathReporterContext &) override;
+    Case& c;
+
+    explicit ActualCalls(Case& x) : c(x) {}
+
+    void unresolved_direct_call(U, const CandidateNativeMathReporterContext&) override;
+    void unresolved_indirect_call(U, const CandidateNativeMathReporterContext&) override;
 };
+
 struct Case {
-    const J &data;
-    const J &cfg;
-    const J &oracle;
-    const J &initial;
+    const J& data;
+    const J& cfg;
+    const J& oracle;
+    const J& initial;
     bool observed, source_window = false, inspecting = false;
     W identity;
     U current_pc{};
     Call entered{};
-    const J *inspector_descriptor = nullptr;
+    const J* inspector_descriptor = nullptr;
     std::string inspector_destination;
     J post_queries = J::array(), post_effects = J::array();
     Memory memory;
@@ -190,25 +221,29 @@ struct Case {
     std::size_t ri{}, wi{}, qi{}, ei{}, ti{}, ci{}, typed_entries{}, opaque_seen{};
     std::map<U, U> occurrences, opaque_occ;
     std::vector<std::size_t> used_packets;
-    explicit Case(const J &value, bool trace_mode, W id)
+
+    explicit Case(const J& value, bool trace_mode, W id)
         : data(value), cfg(value.at("configuration")), oracle(value.at("oracle")),
-          initial(value.at("initial")), observed(trace_mode), identity(id), memory(*this), inputs(*this),
-          cpu(memory,
-              {initial.at("bounds")[0].get<W>(), initial.at("bounds")[1].get<W>(),
-               "explicit finite source746 fixture envelope"},
-              inputs, id),
+          initial(value.at("initial")), observed(trace_mode), identity(id), memory(*this),
+          inputs(*this), cpu(memory,
+                             {initial.at("bounds")[0].get<W>(), initial.at("bounds")[1].get<W>(),
+                              "explicit finite source746 fixture envelope"},
+                             inputs, id),
           fp(inputs, id), flags(id), actual_calls(*this), components{actual_calls} {}
-    const J &next(const char *key, std::size_t &index) {
-        const auto &a = oracle.at(key);
+
+    const J& next(const char* key, std::size_t& index) {
+        const auto& a = oracle.at(key);
         check(index < a.size(), "unexpected extra observable event");
         return a.at(index++);
     }
+
     void pc(U expected) {
         diagnostic_pc = expected;
         if (observed && source_window)
             check(current_pc == expected, "observable event belongs to reached source PC");
     }
-    Call boundary(const J &b) const {
+
+    Call boundary(const J& b) const {
         const U entry = num(b.at("entry_esp"));
         return {{identity, b.at("ordinal").get<W>()},
                 num(b.at("site")),
@@ -216,24 +251,28 @@ struct Case {
                 b.contains("pre_call_esp") ? num(b.at("pre_call_esp")) : entry + 4u,
                 entry};
     }
-    void same_call(const Call &actual, const J &expected) {
+
+    void same_call(const Call& actual, const J& expected) {
         const Call b = boundary(expected);
         check(actual.phase == b.phase && actual.instruction == b.instruction &&
                   actual.return_eip == b.return_eip && actual.pre_call_esp == b.pre_call_esp &&
                   actual.entry_esp == b.entry_esp,
               "actual issued CALL identity and physical geometry");
     }
-    bool match(const J &hook, U at, U occurrence) const {
+
+    bool match(const J& hook, U at, U occurrence) const {
         return !hook.is_null() && num(hook.at("pc")) == at && hook.value("occ", 1u) == occurrence;
     }
-    J hook(const char *key) const { return cfg.contains(key) ? cfg.at(key) : J(); }
-    void effect_gp(U at, const std::string &r, U value, const char *reason);
-    void effect_word(U at, U address, U value, const char *reason);
-    void callback(const J &hook_value, U at);
+
+    J hook(const char* key) const { return cfg.contains(key) ? cfg.at(key) : J(); }
+
+    void effect_gp(U at, const std::string& r, U value, const char* reason);
+    void effect_word(U at, U address, U value, const char* reason);
+    void callback(const J& hook_value, U at);
     void load_memory();
     void setup();
-    void on_trace(U, const Call &);
-    void lower(U, const CandidateNativeMathReporterContext &);
+    void on_trace(U, const Call&);
+    void lower(U, const CandidateNativeMathReporterContext&);
     void invoke();
     void finish(bool, bool);
     void inspect_retained();
@@ -241,29 +280,31 @@ struct Case {
     void run();
 };
 
-void Case::effect_gp(U at, const std::string &r, U value, const char *reason) {
+void Case::effect_gp(U at, const std::string& r, U value, const char* reason) {
     if (inspecting) {
         post_effects.push_back(
             J{{"kind", "define_GP"}, {"register", r}, {"value", value}, {"reason", reason}});
         cpu.define_register(reg(r), value);
         return;
     }
-    const auto &e = next("explicit_provider_backing_and_lower_effects", ei);
+    const auto& e = next("explicit_provider_backing_and_lower_effects", ei);
     check(num(e.at("pc")) == at && e.at("kind") == "define_GP" && e.at("register") == r &&
               num(e.at("value")) == value && e.at("reason") == reason,
           "literal GP callback effect order/value");
     cpu.define_register(reg(r), value);
 }
-void Case::effect_word(U at, U address, U value, const char *reason) {
-    const auto &e = next("explicit_provider_backing_and_lower_effects", ei);
+
+void Case::effect_word(U at, U address, U value, const char* reason) {
+    const auto& e = next("explicit_provider_backing_and_lower_effects", ei);
     check(num(e.at("pc")) == at && e.at("kind") == "backing_word" && num(e.at("address")) == address &&
               num(e.at("value")) == value && e.at("reason") == reason,
           "literal backing callback effect order/value");
     memory.put(address, value);
 }
-void Case::callback(const J &h, U at) {
+
+void Case::callback(const J& h, U at) {
     if (h.contains("define"))
-        for (const auto &item : h.at("define").items())
+        for (const auto& item : h.at("define").items())
             effect_gp(at, item.key(), num(item.value()), "physical source write after commit");
 }
 
@@ -271,7 +312,7 @@ std::span<const std::uint8_t> Memory::read_bytes(U address, U count) {
     check(W(address) + count <= W(1) << 32, "backing read stays inside flat32 extent");
     if (!logging)
         throw AssertionFailure("unexpected backing read during fixture setup");
-    const auto &e = c.next("source_directional_reads", c.ri);
+    const auto& e = c.next("source_directional_reads", c.ri);
     const U at = num(e.at("pc")), occ = num(e.at("occurrence"));
     c.pc(at);
     check(num(e.at("address")) == address && num(e.at("count")) == count,
@@ -293,16 +334,17 @@ std::span<const std::uint8_t> Memory::read_bytes(U address, U count) {
     const J h = c.hook("read_hook");
     if (c.match(h, at, occ)) {
         if (h.contains("define"))
-            for (const auto &item : h.at("define").items())
+            for (const auto& item : h.at("define").items())
                 c.effect_gp(at, item.key(), num(item.value()), "backing read after word capture");
         if (h.contains("words"))
-            for (const auto &item : h.at("words")) {
+            for (const auto& item : h.at("words")) {
                 const U target = item[0].is_string() ? address : num(item[0]);
                 c.effect_word(at, target, num(item[1]), "backing read after word capture");
             }
     }
     return buffer;
 }
+
 void Memory::write_bytes(U address, std::span<const std::uint8_t> bytes) {
     check(W(address) + bytes.size() <= W(1) << 32, "backing write stays inside flat32 extent");
     if (!logging) {
@@ -310,19 +352,20 @@ void Memory::write_bytes(U address, std::span<const std::uint8_t> bytes) {
             cells[address + static_cast<U>(n)] = bytes[n];
         return;
     }
-    const auto &e = c.next("source_and_import_writes", c.wi);
+    const auto& e = c.next("source_and_import_writes", c.wi);
     const U at = num(e.at("pc")), occ = num(e.at("occurrence")), width = e.value("width", 4u);
     c.pc(at);
     check(num(e.at("address")) == address && bytes.size() == width,
           "physical write address/width order");
     const U value = num(e.at("value"));
     for (U n = 0; n < width; ++n)
-        check(bytes[n] == static_cast<std::uint8_t>(value >> (8 * n)), "physical captured output bytes");
+        check(bytes[n] == static_cast<std::uint8_t>(value >> (8 * n)),
+              "physical captured output bytes");
     if (width == 4)
         check(num(e.at("before")) == peek(address), "physical DWORD write before bytes");
     else
         for (U n = 0; n < width; ++n) {
-            const auto &b = e.at("before_bytes")[n];
+            const auto& b = e.at("before_bytes")[n];
             check(b.is_null() ? !cells.contains(address + n)
                               : (cells.contains(address + n) && num(b) == cells.at(address + n)),
                   "physical WORD write before bytes");
@@ -336,7 +379,7 @@ void Memory::write_bytes(U address, std::span<const std::uint8_t> bytes) {
         check(num(e.at("after")) == peek(address), "physical DWORD prefix after bytes");
     else
         for (U n = 0; n < width; ++n) {
-            const auto &b = e.at("after_bytes")[n];
+            const auto& b = e.at("after_bytes")[n];
             check(b.is_null() ? !cells.contains(address + n)
                               : (cells.contains(address + n) && num(b) == cells.at(address + n)),
                   "physical WORD prefix after bytes");
@@ -344,31 +387,32 @@ void Memory::write_bytes(U address, std::span<const std::uint8_t> bytes) {
     if (amount != width)
         throw UnsupportedCandidateNativeAbiPath("authored physical write prefix");
     if (e.at("kind") == "CALL-return") {
-        const auto &call = c.next("actual_issued_CALL_boundaries", c.ci);
+        const auto& call = c.next("actual_issued_CALL_boundaries", c.ci);
         check(num(call.at("site")) == at && num(call.at("entry_esp")) == address &&
                   num(call.at("return_eip")) == value,
               "successful physical source CALL return store");
     }
     const J h = c.hook("write_hook");
     if (c.match(h, at, occ) && h.contains("define"))
-        for (const auto &item : h.at("define").items())
+        for (const auto& item : h.at("define").items())
             c.effect_gp(at, item.key(), num(item.value()),
                         width == 2 ? "physical source WORD write after commit"
                                    : "physical source write after commit");
 }
+
 U Inputs::register_after_call(PhaseId id, R r) {
     if (c.inspecting) {
         check(!c.source_window && c.inspector_descriptor != nullptr,
               "post-source query has a retained descriptor owner");
-        const auto &d = *c.inspector_descriptor;
+        const auto& d = *c.inspector_descriptor;
         check(d.at("kind") == "pending" && id.invocation == c.identity &&
                   id.ordinal == d.at("phase_ordinal").get<W>() && d.at("register_identity") == name(r),
               "post-source query retains exact original phase/register identity");
         check(phases.contains(id.ordinal) && phases.at(id.ordinal).identity == id,
               "post-source query uses installed full identity");
-        const Packet &p = phases.at(id.ordinal);
+        const Packet& p = phases.at(id.ordinal);
         check(d.at("phase_label") == p.label, "post-source query retains literal phase label");
-        const auto &item = p.gp->at(name(r));
+        const auto& item = p.gp->at(name(r));
         check((item.is_null() && d.at("provider_value").is_null()) ||
                   (!item.is_null() && !d.at("provider_value").is_null() &&
                    num(item) == num(d.at("provider_value"))),
@@ -384,11 +428,11 @@ U Inputs::register_after_call(PhaseId id, R r) {
         const J h = c.hook("GP_hook");
         if (!h.is_null() && h.at("label") == p.label && h.at("register") == name(r) &&
             h.contains("define"))
-            for (const auto &x : h.at("define").items())
+            for (const auto& x : h.at("define").items())
                 c.effect_gp(0, x.key(), num(x.value()), "post-source GP provider after reply capture");
         return captured;
     }
-    const auto &q = c.next("source_ABI_queries_before_inspectors", c.qi);
+    const auto& q = c.next("source_ABI_queries_before_inspectors", c.qi);
     const U at = num(q.at("pc"));
     c.pc(at);
     check(q.at("kind") == "GP" && q.at("register") == name(r) &&
@@ -396,20 +440,21 @@ U Inputs::register_after_call(PhaseId id, R r) {
           "actual GP query phase/register order");
     check(phases.contains(id.ordinal) && phases.at(id.ordinal).identity == id,
           "GP query uses installed full phase identity");
-    const Packet &p = phases.at(id.ordinal);
+    const Packet& p = phases.at(id.ordinal);
     check(q.at("phase_label") == p.label, "GP query uses original literal packet label");
-    const auto &item = p.gp->at(name(r));
+    const auto& item = p.gp->at(name(r));
     if (item.is_null())
         throw UnsupportedCandidateNativeAbiPath("authored unavailable GP input");
     const U captured = num(item);
     const J h = c.hook("GP_hook");
     if (!h.is_null() && h.at("label") == p.label && h.at("register") == name(r) && h.contains("define"))
-        for (const auto &x : h.at("define").items())
+        for (const auto& x : h.at("define").items())
             c.effect_gp(at, x.key(), num(x.value()), "current-GP-provider after reply capture");
     return captured;
 }
+
 std::span<const std::uint8_t> Inputs::stack_bytes_after_call(PhaseId id, U address, U count) {
-    const auto &q = c.next("source_ABI_queries_before_inspectors", c.qi);
+    const auto& q = c.next("source_ABI_queries_before_inspectors", c.qi);
     const U at = num(q.at("pc")), occ = num(q.at("occurrence"));
     c.pc(at);
     check(q.at("kind") == "Stack" && num(q.at("address")) == address && num(q.at("count")) == count &&
@@ -417,7 +462,7 @@ std::span<const std::uint8_t> Inputs::stack_bytes_after_call(PhaseId id, U addre
           "actual stack query phase/address/extent order");
     check(phases.contains(id.ordinal) && phases.at(id.ordinal).identity == id,
           "stack query uses installed full phase identity");
-    const Packet &p = phases.at(id.ordinal);
+    const Packet& p = phases.at(id.ordinal);
     check(q.at("phase_label") == p.label, "stack query uses literal packet label");
     if (c.match(c.hook("missing_word"), at, occ))
         throw UnsupportedCandidateNativeAbiPath("authored unavailable stack input");
@@ -434,20 +479,22 @@ std::span<const std::uint8_t> Inputs::stack_bytes_after_call(PhaseId id, U addre
               "current imported word matches literal input oracle");
     return buffer;
 }
-void Case::lower(U target, const CandidateNativeMathReporterContext &context) {
-    const Call &call = context.native.call;
-    const auto &calls = oracle.at("actual_issued_CALL_boundaries");
-    const auto i = std::find_if(calls.begin(), calls.end(), [&](const J &j) {
+
+void Case::lower(U target, const CandidateNativeMathReporterContext& context) {
+    const Call& call = context.native.call;
+    const auto& calls = oracle.at("actual_issued_CALL_boundaries");
+    const auto i = std::find_if(calls.begin(), calls.end(), [&](const J& j) {
         return j.at("ordinal").get<W>() == call.phase.ordinal;
     });
     check(i != calls.end() && i->at("kind") == "actual-opaque",
           "only actual opaque sites use lower bindings");
     same_call(call, *i);
-    check(num(i->at("target")) == target, "actual captured indirect target or direct evidence identity");
+    check(num(i->at("target")) == target,
+          "actual captured indirect target or direct evidence identity");
     check(memory.peek(call.entry_esp) == call.return_eip,
           "fixture inspection confirms source physical return bytes");
-    const auto &entries = oracle.at("actual_CALL_entry_state_ledger");
-    const auto e = std::find_if(entries.begin(), entries.end(), [&](const J &j) {
+    const auto& entries = oracle.at("actual_CALL_entry_state_ledger");
+    const auto e = std::find_if(entries.begin(), entries.end(), [&](const J& j) {
         return j.at("call").at("ordinal").get<W>() == call.phase.ordinal;
     });
     check(e != entries.end(), "actual opaque entry has literal state ledger");
@@ -456,16 +503,17 @@ void Case::lower(U target, const CandidateNativeMathReporterContext &context) {
               f.bits == (num(e->at("conditions_bits")) & f.mask),
           "conditions at actual opaque entry preserve source computation");
     const U occurrence = ++opaque_occ[call.instruction];
-    const auto &ps = cfg.at("normal_inputs");
-    const auto p = std::find_if(ps.begin(), ps.end(), [&](const J &j) {
+    const auto& ps = cfg.at("normal_inputs");
+    const auto p = std::find_if(ps.begin(), ps.end(), [&](const J& j) {
         return num(j.at("site")) == call.instruction && j.value("occurrence", 1u) == occurrence;
     });
     check(p != ps.end(), "opaque continuation has a literal configured packet");
     used_packets.push_back(static_cast<std::size_t>(p - ps.begin()));
     ++opaque_seen;
     if (p->contains("backing_effect_words"))
-        for (const auto &w : p->at("backing_effect_words"))
-            effect_word(call.instruction, num(w[0]), num(w[1]), "literal opaque binding backing effect");
+        for (const auto& w : p->at("backing_effect_words"))
+            effect_word(call.instruction, num(w[0]), num(w[1]),
+                        "literal opaque binding backing effect");
     if (p->value("throw", false))
         throw AuthoredLowerFailure();
     // Store only plain phase identity and pointers to immutable literal data.
@@ -476,15 +524,17 @@ void Case::lower(U target, const CandidateNativeMathReporterContext &context) {
               .second,
           "normal phase installed once");
 }
-void ActualCalls::unresolved_direct_call(U target, const CandidateNativeMathReporterContext &ctx) {
+
+void ActualCalls::unresolved_direct_call(U target, const CandidateNativeMathReporterContext& ctx) {
     c.lower(target, ctx);
 }
-void ActualCalls::unresolved_indirect_call(U target, const CandidateNativeMathReporterContext &ctx) {
+
+void ActualCalls::unresolved_indirect_call(U target, const CandidateNativeMathReporterContext& ctx) {
     c.lower(target, ctx);
 }
 
 U Inputs::fs0_reply(std::optional<PhaseId> phase) {
-    const J *literal = &c.cfg.at("entry_FS0");
+    const J* literal = &c.cfg.at("entry_FS0");
     if (phase) {
         check(phase->invocation == c.identity && phases.contains(phase->ordinal) &&
                   phases.at(phase->ordinal).identity == *phase,
@@ -493,7 +543,7 @@ U Inputs::fs0_reply(std::optional<PhaseId> phase) {
     }
     if (c.inspecting_fs0) {
         ++post_source_fs0_queries;
-        const auto &retained = c.oracle.at("retained_virtual_FS0");
+        const auto& retained = c.oracle.at("retained_virtual_FS0");
         check(retained.at("known").is_null(), "known retained FS0 never queries a provider");
         check(phase ? (!retained.at("phase_ordinal").is_null() &&
                        retained.at("phase_ordinal").get<W>() == phase->ordinal)
@@ -504,7 +554,7 @@ U Inputs::fs0_reply(std::optional<PhaseId> phase) {
         return num(*literal);
     }
     ++fs_queries;
-    const auto &q = c.next("source_virtual_FS0_queries_before_inspectors", c.fqi);
+    const auto& q = c.next("source_virtual_FS0_queries_before_inspectors", c.fqi);
     const U at = num(q.at("pc"));
     c.pc(at);
     check(phase ? (!q.at("phase_ordinal").is_null() && q.at("phase_ordinal").get<W>() == phase->ordinal)
@@ -518,15 +568,15 @@ U Inputs::fs0_reply(std::optional<PhaseId> phase) {
     if (!hook.is_null()) {
         // The admitted callback profiles have one reached FS0 query at their
         // unique hook row. This is a finite fixture condition, not a source cap.
-        const auto &queries = c.oracle.at("source_virtual_FS0_queries_before_inspectors");
-        const auto &path = c.oracle.at("source_PC_trace");
+        const auto& queries = c.oracle.at("source_virtual_FS0_queries_before_inspectors");
+        const auto& path = c.oracle.at("source_PC_trace");
         check(queries.size() == 1 && std::count(path.begin(), path.end(), hook.at("pc")) == 1,
               "bounded FS0 callback profile has one unique reached hook");
         if (c.match(hook, at, 1)) {
             if (hook.contains("define_FS0"))
                 c.cpu.define_exception_chain_head(num(hook.at("define_FS0")));
             if (hook.contains("define_GP"))
-                for (const auto &item : hook.at("define_GP").items())
+                for (const auto& item : hook.at("define_GP").items())
                     c.effect_gp(at, item.key(), num(item.value()), "FS0 provider after captured reply");
             if (hook.value("throw", false))
                 throw UnsupportedCandidateNativeAbiPath("authored FS0 provider failure");
@@ -539,56 +589,59 @@ U Inputs::fs0_reply(std::optional<PhaseId> phase) {
 
 void Case::load_memory() {
     memory.cells.clear();
-    for (const auto &block : initial.at("memory_blocks")) {
+    for (const auto& block : initial.at("memory_blocks")) {
         const U address = num(block.at("address"));
-        const auto &bytes = block.at("bytes");
+        const auto& bytes = block.at("bytes");
         check(W(address) + bytes.size() <= W(1) << 32, "literal setup block has flat32 extent");
         for (std::size_t n = 0; n < bytes.size(); ++n)
             memory.cells[address + static_cast<U>(n)] = bytes[n].get<std::uint8_t>();
     }
 }
+
 void Case::setup() {
     load_memory();
     const U S = num(initial.at("S"));
     check(initial.at("seed_packet").is_null(),
           "all admitted746 profiles use explicit unbound/known entry data");
-    for (const auto &x : initial.at("source_initial_GP_descriptors").items()) {
+    for (const auto& x : initial.at("source_initial_GP_descriptors").items()) {
         if (x.key() == "esp")
             continue;
-        const auto &d = x.value();
+        const auto& d = x.value();
         if (d[0] == "known")
             cpu.define_register(reg(x.key()), num(d[1]));
         else
             check(d[0] == "unavailable", "entry has no inferred pending register");
     }
     cpu.define_register(R::Esp, S + 4u);
-    const auto &f = cfg.at("literal_entry_conditions");
+    const auto& f = cfg.at("literal_entry_conditions");
     const U mask = num(f.at("known_mask"));
     flags.apply({mask, num(f.at("bits")), 0x8D5u & ~mask});
     current_pc = 0x42100000u;
-    entered = cpu.begin_call(num(initial.at("driver").at("site")), num(initial.at("driver").at("size")));
+    entered =
+        cpu.begin_call(num(initial.at("driver").at("site")), num(initial.at("driver").at("size")));
     same_call(entered, initial.at("driver"));
     check(entered.entry_esp == S, "source entry has real driver CALL stack geometry");
     memory.logging = true;
     source_window = true;
 }
-void Case::on_trace(U at, const Call &source_call) {
+
+void Case::on_trace(U at, const Call& source_call) {
     check(observed && source_window, "ordinary source never calls an observer");
     current_pc = at;
     diagnostic_pc = at;
     ++occurrences[at];
-    const auto &path = oracle.at("source_PC_trace");
+    const auto& path = oracle.at("source_PC_trace");
     check(ti < path.size() && num(path[ti]) == at, "exact original source row trace");
-    const auto &h = oracle.at("source_row_flag_headers")[ti];
+    const auto& h = oracle.at("source_row_flag_headers")[ti];
     const FlagBits f = flags_of(flags);
     check(num(h.at("pc")) == at && num(h.at("known_mask")) == f.mask &&
               (num(h.at("bits")) & f.mask) == f.bits,
           "condition masks and bits before actual instruction");
-    const auto &entries = oracle.at("source_frame_entry_ledger");
+    const auto& entries = oracle.at("source_frame_entry_ledger");
     if (source_call.phase == entered.phase) {
         same_call(source_call, initial.at("driver"));
     } else {
-        const auto owner = std::find_if(entries.begin(), entries.end(), [&](const J &e) {
+        const auto owner = std::find_if(entries.begin(), entries.end(), [&](const J& e) {
             return e.at("call").at("ordinal").get<W>() == source_call.phase.ordinal;
         });
         check(owner != entries.end(), "trace forwards a real selected child ticket");
@@ -606,13 +659,15 @@ void Case::on_trace(U at, const Call &source_call) {
     ++ti;
     visited.insert(at);
 }
-void observe(U at, CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-             CandidateNativeConditionState &flags, const Call &source_call) {
+
+void observe(U at, CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+             CandidateNativeConditionState& flags, const Call& source_call) {
     check(active != nullptr, "observer has a live invocation owner");
     check(&cpu == &active->cpu && &fp == &active->fp && &flags == &active->flags,
           "all source descendants share the same state objects");
     active->on_trace(at, source_call);
 }
+
 void Case::invoke() {
     switch (num(cfg.at("entry"))) {
         case 0x4204D016u:
@@ -671,7 +726,8 @@ void Case::invoke() {
             if (observed)
                 observed_composed_4203de01(entered, cpu, fp, flags, components);
             else
-                apply_runtime_math_context_fields_4203de01_ordinary(entered, cpu, fp, flags, components);
+                apply_runtime_math_context_fields_4203de01_ordinary(entered, cpu, fp, flags,
+                                                                    components);
             break;
         case 0x42040C56u:
             if (observed)
@@ -715,7 +771,8 @@ void Case::invoke() {
             if (observed)
                 observed_composed_4203dfb9(entered, cpu, fp, flags, components);
             else
-                apply_runtime_math_context_record_4203dfb9_ordinary(entered, cpu, fp, flags, components);
+                apply_runtime_math_context_record_4203dfb9_ordinary(entered, cpu, fp, flags,
+                                                                    components);
             break;
         case 0x4203DDB6u:
             if (observed)
@@ -772,6 +829,7 @@ void Case::invoke() {
             throw AssertionFailure("fixture root outside selected24 entries");
     }
 }
+
 void Case::finish(bool returned, bool lower_threw) {
     source_window = false;
     memory.logging = false;
@@ -787,7 +845,7 @@ void Case::finish(bool returned, bool lower_threw) {
     check(ci == oracle.at("actual_issued_CALL_boundaries").size(),
           "all source CALL physical returns consumed exactly");
     std::size_t expected_opaque = 0;
-    for (const auto &x : oracle.at("actual_issued_CALL_boundaries"))
+    for (const auto& x : oracle.at("actual_issued_CALL_boundaries"))
         if (x.at("kind") == "actual-opaque")
             ++expected_opaque;
     check(opaque_seen == expected_opaque &&
@@ -812,11 +870,11 @@ void Case::finish(bool returned, bool lower_threw) {
         check(fp.read_field({CandidateNativeFpField::X87ControlWord, 0}, 0, 0).size == 0,
               "zero-extent FP guard remains valid without acquisition");
         const FlagBits f = flags_of(flags);
-        const auto &e = oracle.at("retained_conditions");
+        const auto& e = oracle.at("retained_conditions");
         check(f.mask == num(e.at("known_mask")) && f.bits == (num(e.at("bits")) & f.mask),
               "retained source condition masks/bits");
         if (!expected_normal) {
-            const auto &frames = oracle.at("remaining_call_frames");
+            const auto& frames = oracle.at("remaining_call_frames");
             check(!frames.empty(), "source guard retains its current source frame");
             (void)cpu.primitive_context(boundary(frames.back()));
             ++guard_runs;
@@ -829,7 +887,7 @@ void Case::finish(bool returned, bool lower_threw) {
           "source FP remains unused and every FS0 demand is consumed exactly");
     check(memory.peek(0x00300000u) == num(oracle.at("slot_DWORD_after_source")),
           "literal watched slot backing after source");
-    for (const auto &x : oracle.at("watched_backing_words").items())
+    for (const auto& x : oracle.at("watched_backing_words").items())
         check(memory.peek(static_cast<U>(std::stoull(x.key()))) == num(x.value()),
               "literal watched backing output");
     // All source observations, final flags/backing and guard ownership are
@@ -841,12 +899,13 @@ void Case::finish(bool returned, bool lower_threw) {
         rejected([&] { (void)cpu.exception_chain_head(); },
                  "actual lower throw poisons FS0 before any input query");
 }
+
 void Case::inspect_fs0() {
     check(!source_window && !memory.logging && !inspecting,
           "FS0 endpoint inspection starts after frozen source observations");
-    const auto &retained = oracle.at("retained_virtual_FS0");
+    const auto& retained = oracle.at("retained_virtual_FS0");
     const std::size_t source_fqi = fqi, source_qi = qi, before = post_source_fs0_queries;
-    const J *literal = &cfg.at("entry_FS0");
+    const J* literal = &cfg.at("entry_FS0");
     if (!retained.at("phase_ordinal").is_null())
         literal = inputs.phases.at(retained.at("phase_ordinal").get<W>()).fs0;
     inspecting_fs0 = true;
@@ -864,24 +923,26 @@ void Case::inspect_fs0() {
     check(fqi == source_fqi && qi == source_qi && inputs.fs_queries == fqi,
           "FS0 inspectors do not change source observation cursors");
 }
+
 void Case::inspect_retained() {
     check(!source_window && !memory.logging,
           "retained inspection starts after source observations are frozen");
-    const auto &descriptors = oracle.at("retained_GP_before_inspectors");
+    const auto& descriptors = oracle.at("retained_GP_before_inspectors");
     std::map<std::string, std::unique_ptr<CandidateNativeDeferredWord>> snapshots;
-    for (const auto &x : descriptors.items())
-        snapshots.emplace(x.key(), std::make_unique<CandidateNativeDeferredWord>(cpu.reg(reg(x.key()))));
+    for (const auto& x : descriptors.items())
+        snapshots.emplace(x.key(),
+                          std::make_unique<CandidateNativeDeferredWord>(cpu.reg(reg(x.key()))));
     std::set<std::pair<W, std::string>> acquired;
-    for (const auto &x : descriptors.items()) {
-        const auto &d = x.value();
+    for (const auto& x : descriptors.items()) {
+        const auto& d = x.value();
         if (d.at("kind") == "pending" && d.at("already_acquired").get<bool>())
             acquired.emplace(d.at("phase_ordinal").get<W>(),
                              d.at("register_identity").get<std::string>());
     }
     const auto source_q = qi, source_r = ri, source_w = wi, source_e = ei;
     inspecting = true;
-    for (const auto &x : descriptors.items()) {
-        const auto &d = x.value();
+    for (const auto& x : descriptors.items()) {
+        const auto& d = x.value();
         inspector_descriptor = &d;
         inspector_destination = x.key();
         diagnostic_detail = "post-source:" + x.key();
@@ -919,27 +980,31 @@ void Case::inspect_retained() {
               inputs.fp_queries == 0 && inputs.fs_queries == fqi,
           "retained GP inspection preserves source FS0 counters and FP guard");
 }
+
 void Case::run() {
     check(active == nullptr, "one active fixture invocation");
     active = this;
+
     struct Reset {
         ~Reset() { active = nullptr; }
     } reset;
+
     setup();
     bool returned = false, lower_threw = false;
     try {
         invoke();
         returned = true;
-    } catch (const AuthoredLowerFailure &) {
+    } catch (const AuthoredLowerFailure&) {
         lower_threw = true;
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
     }
     finish(returned, lower_threw);
 }
+
 constexpr std::size_t case_count = 346;
 constexpr std::size_t selected_rows = 746;
 
-J read_fixture(const char *path) {
+J read_fixture(const char* path) {
     std::ifstream input(path);
     check(bool(input), "fixture data opens");
     J data = J::parse(input);
@@ -948,11 +1013,11 @@ J read_fixture(const char *path) {
     return data;
 }
 
-void run_paired_cases(const J &cases) {
+void run_paired_cases(const J& cases) {
     // Use consecutive, distinct identities so the observer cannot reuse a
     // register or memory binding from the ordinary invocation.
     std::size_t identity = 700000;
-    for (const auto &record : cases) {
+    for (const auto& record : cases) {
         diagnostic_case = record.at("id").get<std::string>();
         for (bool observed : {false, true}) {
             diagnostic_mode = observed ? "observer" : "ordinary";
@@ -963,7 +1028,7 @@ void run_paired_cases(const J &cases) {
     }
 }
 
-void verify_totals(const J &expected) {
+void verify_totals(const J& expected) {
     check(normal_runs == expected.at("normal_runs").get<std::size_t>() &&
               guard_runs == expected.at("guard_runs").get<std::size_t>() &&
               poison_runs == expected.at("poison_runs").get<std::size_t>(),
@@ -977,7 +1042,7 @@ void verify_totals(const J &expected) {
 }
 } // namespace context611_test
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
     using namespace context611_test;
     try {
         check(argc == 2, "one fixture path required");
@@ -989,7 +1054,7 @@ int main(int argc, char **argv) {
                   << post_source_gp_queries << " post-source GP queries / " << post_source_fs0_queries
                   << " post-source FS0 queries\n";
         return 0;
-    } catch (const std::exception &e) {
+    } catch (const std::exception& e) {
         std::cerr << "FAIL " << diagnostic_case << ' ' << diagnostic_mode << " pc=" << std::hex
                   << diagnostic_pc << std::dec << " inspector=" << diagnostic_detail << " after "
                   << checks << " checks: " << e.what() << '\n';

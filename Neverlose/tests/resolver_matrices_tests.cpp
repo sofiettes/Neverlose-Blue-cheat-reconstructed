@@ -19,17 +19,22 @@ using Q = std::array<float, 4>;
 using Bytes = std::vector<std::byte>;
 
 int checks = 0;
+
 void check(bool value, const char* message) {
-    if (!value) throw std::runtime_error(message);
+    if (!value)
+        throw std::runtime_error(message);
     ++checks;
 }
+
 void near(float a, float b, const char* message) {
     check(std::abs(a - b) < 0.00002f, message);
 }
-template<class T> void put(Bytes& image, U at, const T& v) {
+
+template <class T> void put(Bytes& image, U at, const T& v) {
     std::memcpy(&image.at(at), &v, sizeof(v));
 }
-template<class T> T get(const Bytes& image, U at) {
+
+template <class T> T get(const Bytes& image, U at) {
     T v;
     std::memcpy(&v, &image.at(at), sizeof(v));
     return v;
@@ -37,6 +42,7 @@ template<class T> T get(const Bytes& image, U at) {
 
 constexpr Q identity{0, 0, 0, 1};
 constexpr U bones = 0x200, seq = 0x600, anim = 0xA00, links = 0x1000;
+
 struct Case {
     Bytes studio = Bytes(0x2000), job = Bytes(0xFC), layers = Bytes(13 * 0x38);
     Bytes bank = Bytes(3 * 48 + 2, std::byte{0xCD});
@@ -92,13 +98,15 @@ struct Case {
         put(studio, r, 0x100);
         put(studio, r + 4, x);
     }
+
     void run(I index = 0, float cycle = 0, float weight = 1) {
         initialize_resolver_bones(model, 0x7FF00, pose);
-        accumulate_resolver_sequence_ordinary(model, 0x7FF00, params, index, cycle, weight, 0.25f, pose);
+        accumulate_resolver_sequence_ordinary(model, 0x7FF00, params, index, cycle, weight, 0.25f,
+                                              pose);
     }
-    void build() {
-        build_resolver_matrices_ordinary(job, model, pose, std::span(bank).subspan(1));
-    }
+
+    void build() { build_resolver_matrices_ordinary(job, model, pose, std::span(bank).subspan(1)); }
+
     float cell(U bone, U row, U col) const {
         return get<float>(bank, 1 + bone * 48 + row * 16 + col * 4);
     }
@@ -118,8 +126,9 @@ void jobs() {
     check(get<U>(c.job, 0x1C) == 0x4321 && get<U>(c.job, 0x30) == 0x10000, "job refresh");
     ResolverMatrixCache cache{0, 2, 8, 17};
     finish_resolver_matrix_job(c.job, cache, 18);
-    check(cache.readable == 0x7FF02 && cache.writable == 0x7FF08 &&
-        cache.counter == 18 && cache.time == 0.25f, "cache publication");
+    check(cache.readable == 0x7FF02 && cache.writable == 0x7FF08 && cache.counter == 18 &&
+              cache.time == 0.25f,
+          "cache publication");
 }
 
 void studio_math() {
@@ -131,9 +140,9 @@ void studio_math() {
     check(bits(studio_acos(f(0x3F1640D7))) == 0x3F718BBC, "10AFF392 cosine inverse");
     check(bits(studio_asin(f(0x3E046267))) == 0x3E04C186, "10AFF76F sine inverse");
     check(bits(studio_sin(f(0x3EAF7A6F))) == 0x3EAC101F, "10B018EE sine");
-    const Q other{f(0x3F4F4490),0,0,f(0x3F1640D7)};
+    const Q other{f(0x3F4F4490), 0, 0, f(0x3F1640D7)};
     const Q q = slerp(identity, other, 0.375f);
-    check(q == Q{f(0x3EB16728),0,0,f(0x3F702446)}, "1086B510 spherical interpolation");
+    check(q == Q{f(0x3EB16728), 0, 0, f(0x3F702446)}, "1086B510 spherical interpolation");
 }
 
 void transforms() {
@@ -162,10 +171,14 @@ void transforms() {
     c.q[1] = {0.01f, 0.75f, 0.3f, 0.2f};
     c.build();
     const double y = c.q[1][1], z = c.q[1][2];
-    check(c.cell(1, 0, 0) == static_cast<float>(1 - 2 * (z*z + y*y)), "binary64 first column");
+    check(c.cell(1, 0, 0) == static_cast<float>(1 - 2 * (z * z + y * y)), "binary64 first column");
     c.parents[2] = 128;
     bool caught = false;
-    try { c.build(); } catch (const std::out_of_range&) { caught = true; }
+    try {
+        c.build();
+    } catch (const std::out_of_range&) {
+        caught = true;
+    }
     check(caught, "parent bound");
 }
 
@@ -227,7 +240,11 @@ void channels() {
     near(c.q[0][2], 8192.0f / 16384.5f, "quaternion48");
     put(c.studio, anim + 0x34, 1);
     bool rejected = false;
-    try { c.run(); } catch (const std::domain_error&) { rejected = true; }
+    try {
+        c.run();
+    } catch (const std::domain_error&) {
+        rejected = true;
+    }
     check(rejected, "external block explicit");
 }
 
@@ -239,9 +256,9 @@ void blending() {
     c.raw(3, 0x4900);
     put(c.studio, 0xD00, std::array<std::int16_t, 4>{0, 1, 2, 3});
     for (U i = 0; i < 2; ++i) {
-        put(c.studio, seq + 0x44 + 4*i, 2);
-        put(c.studio, seq + 0x4C + 4*i, i);
-        put(c.studio, seq + 0x5C + 4*i, 1.0f);
+        put(c.studio, seq + 0x44 + 4 * i, 2);
+        put(c.studio, seq + 0x4C + 4 * i, i);
+        put(c.studio, seq + 0x5C + 4 * i, 1.0f);
     }
     c.params[0] = 0.75f;
     c.params[1] = 0.25f;
@@ -275,9 +292,8 @@ void included() {
     Case root, group;
     group.raw(0, 0x4600);
     const std::array<I, 1> identity_map{0};
-    const std::array<ResolverStudioGroup, 2> groups{{
-        {root.studio, {}, {}, {}},
-        {group.studio, identity_map, identity_map, {}}}};
+    const std::array<ResolverStudioGroup, 2> groups{
+        {{root.studio, {}, {}, {}}, {group.studio, identity_map, identity_map, {}}}};
     const std::array<ResolverStudioIndex, 1> indices{{{1, 0}}};
     const std::array<I, 3> local{1, -1, 0};
     const std::array<std::span<const I>, 2> maps{{{}, local}};
@@ -313,7 +329,7 @@ void pivot_and_world() {
     c.run();
     const float z = 8192.0f / 16384.5f;
     near(c.p[0][0], 3.0f + 1.0f - 2.0f * z * z, "pivot translated and rotated root x");
-    near(c.p[0][1], 2.0f * z * std::sqrt(1.0f - z*z), "pivot translated and rotated root y");
+    near(c.p[0][1], 2.0f * z * std::sqrt(1.0f - z * z), "pivot translated and rotated root y");
     near(c.q[0][2], z, "pivot orientation");
     put(c.studio, seq + 12, 0x4000);
     c.run(0, 0, 0.5f);
@@ -329,9 +345,9 @@ void pipeline() {
     c.raw(2, 0x4600);
     put(c.layers, 0x14, 2);
     put(c.layers, 0x20, 1.0f);
-    put(c.layers, 2*0x38 + 0x14, 0xFF);
-    put(c.layers, 2*0x38 + 0x18, 1);
-    put(c.layers, 2*0x38 + 0x20, 1.0f);
+    put(c.layers, 2 * 0x38 + 0x14, 0xFF);
+    put(c.layers, 2 * 0x38 + 0x18, 1);
+    put(c.layers, 2 * 0x38 + 0x20, 1.0f);
     animate_resolver_bones_ordinary(c.job, c.model, c.animation, c.pose);
     c.build();
     near(c.cell(2, 0, 3), 6, "order occupancy uses physical row at selected order");
@@ -362,8 +378,8 @@ void merged() {
     put(primary.layers, 12 * 0x38 + 0x18, 2);
     put(primary.layers, 12 * 0x38 + 0x20, 1.0f);
     const auto run = [&] {
-        animate_resolver_merged_bones_ordinary(primary.job, primary.model,
-            primary.animation, merge, primary.pose);
+        animate_resolver_merged_bones_ordinary(primary.job, primary.model, primary.animation, merge,
+                                               primary.pose);
     };
     run();
     near(primary.p[1][0], 4.5f, "merged secondary bone with incoming pose");
@@ -399,11 +415,11 @@ void cache() {
     put(primary.studio, 0x1800, std::array<std::uint8_t, 3>{2, 1, 0});
     for (U i = 0; i < 3; ++i) {
         const auto b = bones + i * 0xD8;
-        put(primary.studio, b, 0x1810 + 2*i - b);
-        put(other.studio, b, 0x1810 + 2*i - b);
+        put(primary.studio, b, 0x1810 + 2 * i - b);
+        put(other.studio, b, 0x1810 + 2 * i - b);
     }
     put(primary.studio, 0x1810, "C\0B\0A");
-    put(other.studio,   0x1810, "x\0a\0b");
+    put(other.studio, 0x1810, "x\0a\0b");
     put(primary.studio, 0xE00, 0x18);
     put(primary.studio, 0xE18, "p");
     put(other.studio, 0xE00, 0x18);
@@ -412,12 +428,13 @@ void cache() {
     put(other.studio, 0xE38, "p");
     const auto built = build_resolver_merge_cache(primary.model, other.model);
     const auto view = built.view(other.model);
-    check(view.pairs.size() == 2 && view.pairs[0] == std::array<std::uint16_t, 2>{1, 2}
-        && view.pairs[1] == std::array<std::uint16_t, 2>{2, 1}, "sorted case-insensitive bone names");
+    check(view.pairs.size() == 2 && view.pairs[0] == std::array<std::uint16_t, 2>{1, 2} &&
+              view.pairs[1] == std::array<std::uint16_t, 2>{2, 1},
+          "sorted case-insensitive bone names");
     check(view.pose_indices[0] == 1, "pose names use exact case");
     check(view.ik_bones[0] == 65535 && view.ik_bones[1] == 2, "IK remapping");
     check(view.secondary.flags[0] == 0x40100 && built.primary(primary.model).flags[0] == 0x40100,
-        "both parent chains marked");
+          "both parent chains marked");
 }
 
 void packed_and_sections() {

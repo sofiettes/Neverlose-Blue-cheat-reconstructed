@@ -15,23 +15,28 @@
 namespace {
 
 unsigned checks{};
+
 void check(bool value, const char* message) {
     ++checks;
-    if (!value) throw std::runtime_error(message);
+    if (!value)
+        throw std::runtime_error(message);
 }
-template<std::size_t Size>
+
+template <std::size_t Size>
 void set(std::array<std::uint8_t, Size>& bytes, std::size_t offset, std::uint32_t value) {
     for (unsigned index = 0; index < 4; ++index)
         bytes[offset + index] = static_cast<std::uint8_t>(value >> (index * 8));
 }
-template<std::size_t Size>
+
+template <std::size_t Size>
 std::uint32_t get(const std::array<std::uint8_t, Size>& bytes, std::size_t offset) {
     return static_cast<std::uint32_t>(bytes[offset]) |
            (static_cast<std::uint32_t>(bytes[offset + 1]) << 8) |
            (static_cast<std::uint32_t>(bytes[offset + 2]) << 16) |
            (static_cast<std::uint32_t>(bytes[offset + 3]) << 24);
 }
-template<std::size_t Size>
+
+template <std::size_t Size>
 void real(std::array<std::uint8_t, Size>& bytes, std::size_t offset, float value) {
     set(bytes, offset, std::bit_cast<std::uint32_t>(value));
 }
@@ -45,11 +50,14 @@ public:
     std::uint32_t received_index{0xffffffffu};
     const std::uint32_t* counter{};
     std::uint32_t counter_during_read{};
+
     std::uint32_t read_index() noexcept override {
         ++index_reads;
-        if (counter) counter_during_read = *counter;
+        if (counter)
+            counter_during_read = *counter;
         return index;
     }
+
     std::uint32_t read_flags(std::uint32_t supplied) noexcept override {
         ++flag_reads;
         received_index = supplied;
@@ -70,12 +78,15 @@ struct Fixture {
         set(candidate, 0x8c, 4);
         profile.counter = &counter;
     }
+
     void active() { candidate[0xc0] = 1; }
+
     fc::CandidateResultOutcome run() {
-        return fc::reduce_candidate_result(counter, accumulator, candidate, point,
-                                           entry_flags, profile);
+        return fc::reduce_candidate_result(counter, accumulator, candidate, point, entry_flags,
+                                           profile);
     }
 };
+
 using Outcome = fc::CandidateResultOutcome;
 
 class LiveInputs final : public fc::CandidateResultLiveInputs {
@@ -104,37 +115,47 @@ public:
         set(alternate_accumulator, 0, 0x31);
         set(point, 0x1c, 2);
     }
+
     fc::CandidateResultCounterView counter_view() override {
         events[event_count++] = 1;
         return counter_bytes;
     }
+
     fc::CandidateResultAccumulatorView accumulator_view() override {
         events[event_count++] = 2;
         seen_accumulator_token = get(context, 4);
-        if (missing_accumulator) throw std::runtime_error("missing accumulator");
-        if (seen_accumulator_token == 0x11) return alternate_accumulator;
+        if (missing_accumulator)
+            throw std::runtime_error("missing accumulator");
+        if (seen_accumulator_token == 0x11)
+            return alternate_accumulator;
         return accumulator_bytes;
     }
+
     fc::CandidateResultRecord& candidate_for_token(std::uint32_t token) override {
         events[event_count++] = 3;
         ++candidate_reads;
         seen_candidate_token = token;
-        if (token == 0x30) return candidate;
-        if (token == 0x31) return alternate_candidate;
+        if (token == 0x30)
+            return candidate;
+        if (token == 0x31)
+            return alternate_candidate;
         throw std::runtime_error("missing candidate");
     }
+
     std::uint32_t entry_flags(fc::CandidateResultRecord& supplied) override {
         events[event_count++] = 4;
         ++flag_reads;
         check(&supplied == &candidate || &supplied == &alternate_candidate,
               "entry lookup did not receive the resolved candidate");
         aggregate_at_flags = static_cast<std::uint32_t>(accumulator_bytes[0x18]) |
-            (static_cast<std::uint32_t>(accumulator_bytes[0x19]) << 8) |
-            (static_cast<std::uint32_t>(accumulator_bytes[0x1a]) << 16) |
-            (static_cast<std::uint32_t>(accumulator_bytes[0x1b]) << 24);
-        if (missing_flags) throw std::runtime_error("missing entry");
+                             (static_cast<std::uint32_t>(accumulator_bytes[0x19]) << 8) |
+                             (static_cast<std::uint32_t>(accumulator_bytes[0x1a]) << 16) |
+                             (static_cast<std::uint32_t>(accumulator_bytes[0x1b]) << 24);
+        if (missing_flags)
+            throw std::runtime_error("missing entry");
         return change_flags && flag_reads > 1 ? later_flags : flags;
     }
+
     Outcome run() {
         return fc::reduce_candidate_result(*this, fc::CandidatePointConstView{point}, profile);
     }
@@ -146,28 +167,33 @@ void live_context_aliases_and_acquisition_order() {
     check(redirected.run() == Outcome::FirstSelected && get(redirected.context, 4) == 0x11,
           "counter alias did not change the later accumulator token");
     check(redirected.seen_accumulator_token == 0x11 && redirected.seen_candidate_token == 0x31 &&
-          redirected.candidate[0xc0] == 0 && redirected.alternate_candidate[0xc0] == 1,
+              redirected.candidate[0xc0] == 0 && redirected.alternate_candidate[0xc0] == 1,
           "changed context token did not select the actual alternate live storage");
-    check(redirected.event_count == 3 && redirected.events[0] == 1 &&
-          redirected.events[1] == 2 && redirected.events[2] == 3,
+    check(redirected.event_count == 3 && redirected.events[0] == 1 && redirected.events[1] == 2 &&
+              redirected.events[2] == 3,
           "live counter/accumulator/candidate acquisition order differs");
     check(get(redirected.accumulator, 0) == 0x30 && get(redirected.counter, 0) == 0,
           "redirected reduction changed the original counter or accumulator");
 
     LiveInputs candidate_token;
-    candidate_token.counter_bytes = fc::CandidateResultCounterView{candidate_token.accumulator.data(), 4};
+    candidate_token.counter_bytes =
+        fc::CandidateResultCounterView{candidate_token.accumulator.data(), 4};
     set(candidate_token.point, 0x1c, 4);
     check(candidate_token.run() == Outcome::FirstSelected &&
-          candidate_token.seen_candidate_token == 0x31 && candidate_token.candidate_reads == 2 &&
-          candidate_token.alternate_candidate[0xc0] == 1,
+              candidate_token.seen_candidate_token == 0x31 && candidate_token.candidate_reads == 2 &&
+              candidate_token.alternate_candidate[0xc0] == 1,
           "counter alias of accumulator0 was ignored by candidate binding");
 
     LiveInputs absent_accumulator;
     absent_accumulator.missing_accumulator = true;
     bool threw{};
-    try { (void)absent_accumulator.run(); } catch (const std::runtime_error&) { threw = true; }
-    check(threw && get(absent_accumulator.counter, 0) == 1 &&
-          absent_accumulator.event_count == 2 && absent_accumulator.candidate_reads == 0,
+    try {
+        (void)absent_accumulator.run();
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    check(threw && get(absent_accumulator.counter, 0) == 1 && absent_accumulator.event_count == 2 &&
+              absent_accumulator.candidate_reads == 0,
           "unavailable accumulator lost counter increment or consumed later input");
 
     for (bool group : {false, true}) {
@@ -177,9 +203,13 @@ void live_context_aliases_and_acquisition_order() {
         real(absent_candidate.point, 0x34, 0.5f);
         real(absent_candidate.point, 0x3c, 100);
         threw = false;
-        try { (void)absent_candidate.run(); } catch (const std::runtime_error&) { threw = true; }
-        check(threw && get(absent_candidate.counter, 0) == 1 &&
-              absent_candidate.candidate_reads == 1 && absent_candidate.flag_reads == 0,
+        try {
+            (void)absent_candidate.run();
+        } catch (const std::runtime_error&) {
+            threw = true;
+        }
+        check(threw && get(absent_candidate.counter, 0) == 1 && absent_candidate.candidate_reads == 1 &&
+                  absent_candidate.flag_reads == 0,
               "unavailable candidate binding acquisition prefix differs");
         check(get(absent_candidate.accumulator, 0x18) ==
                   (group ? std::bit_cast<std::uint32_t>(0.5f) : 0u),
@@ -197,7 +227,7 @@ void live_lazy_entry_flags_and_partial_writes() {
     rejected.accumulator[6] = 1;
     rejected.missing_flags = true;
     check(rejected.run() == Outcome::Retained && rejected.flag_reads == 0 &&
-          rejected.candidate_reads == 1,
+              rejected.candidate_reads == 1,
           "early profile rejection consumed later candidate or entry inputs");
 
     for (bool policy : {false, true}) {
@@ -215,11 +245,15 @@ void live_lazy_entry_flags_and_partial_writes() {
     real(absent_flags.point, 0x3c, 100);
     const auto before = absent_flags.candidate;
     bool threw{};
-    try { (void)absent_flags.run(); } catch (const std::runtime_error&) { threw = true; }
+    try {
+        (void)absent_flags.run();
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
     check(threw && absent_flags.flag_reads == 1 && absent_flags.candidate == before &&
-          get(absent_flags.counter, 0) == 1 && absent_flags.aggregate_at_flags == 0x3f000000u &&
-          get(absent_flags.accumulator, 0x14) == 0x3f000000u &&
-          get(absent_flags.accumulator, 0x10) == 0x42c80000u,
+              get(absent_flags.counter, 0) == 1 && absent_flags.aggregate_at_flags == 0x3f000000u &&
+              get(absent_flags.accumulator, 0x14) == 0x3f000000u &&
+              get(absent_flags.accumulator, 0x10) == 0x42c80000u,
           "unavailable entry input did not preserve the completed aggregate prefix");
 }
 
@@ -232,7 +266,8 @@ void live_accumulator_overlap_rereads() {
     real(shared.point, 0x34, 1);
     real(shared.point, 0x3C, 100);
     check(shared.run() == Outcome::FirstSelected && get(shared.point, 0x24) == 0x3F800000u &&
-          shared.candidate[0x95] == 0 && shared.candidate[0x96] == 0x80 && shared.candidate[0x97] == 0x3F,
+              shared.candidate[0x95] == 0 && shared.candidate[0x96] == 0x80 &&
+              shared.candidate[0x97] == 0x3F,
           "overlapping aggregate write was absent from the subsequently copied result");
 
     LiveInputs active;
@@ -250,7 +285,7 @@ void live_accumulator_overlap_rereads() {
     kind.candidate[0xc0] = 1;
     set(kind.candidate, 0x8c, 2);
     check(kind.run() == Outcome::Retained && get(kind.point, 0x1c) == 0x3f800000u &&
-          kind.flag_reads == 0,
+              kind.flag_reads == 0,
           "kind policy used its pre-aggregation value after an aliased store");
 
     LiveInputs metric;
@@ -285,13 +320,14 @@ void copies_counter_and_untouched_fields() {
     check(f.candidate[0xc0] == 1 && f.profile.index_reads == 0,
           "first point publication or group23 profile bypass differs");
     for (std::size_t index = 0; index < f.candidate.size(); ++index) {
-        if ((index >= 0x70 && index < 0xc0) || index == 0xc0 || index == 0x138) continue;
+        if ((index >= 0x70 && index < 0xc0) || index == 0xc0 || index == 0x138)
+            continue;
         check(f.candidate[index] == 0x91, "reducer changed unrelated candidate storage");
     }
     check(get(f.accumulator, 0x18) == 0x4610b102u,
           "weighted accumulation binary32 multiply/multiply/add order differs");
     check(get(f.accumulator, 0x14) == std::bit_cast<std::uint32_t>(0.75f) &&
-          get(f.accumulator, 0x10) == std::bit_cast<std::uint32_t>(1234567.0f),
+              get(f.accumulator, 0x10) == std::bit_cast<std::uint32_t>(1234567.0f),
           "conditional accumulator maxima differ");
 
     Fixture replace;
@@ -300,12 +336,12 @@ void copies_counter_and_untouched_fields() {
     replace.point[0x21] = 2;
     check(replace.run() == Outcome::Replaced && replace.candidate[0xc0] == 2,
           "replacement overwrote the existing nonzero active byte");
-    check(std::equal(replace.point.begin(), replace.point.end(),
-                     replace.candidate.begin() + 0x70), "replacement point copy is incomplete");
+    check(std::equal(replace.point.begin(), replace.point.end(), replace.candidate.begin() + 0x70),
+          "replacement point copy is incomplete");
 }
 
 void unsupported_and_profile_timing() {
-    for (std::uint32_t invalid : {16u,0x80000000u,0xffffffffu}) {
+    for (std::uint32_t invalid : {16u, 0x80000000u, 0xffffffffu}) {
         Fixture f;
         f.counter = 10;
         f.accumulator[6] = 1;
@@ -314,8 +350,8 @@ void unsupported_and_profile_timing() {
         const auto original_candidate = f.candidate;
         check(f.run() == Outcome::UnsupportedProfileIndex,
               "terminal profile boundary became ordinary rejection");
-        check(f.counter == 11 && f.profile.counter_during_read == 11 &&
-              f.profile.index_reads == 1 && f.profile.flag_reads == 0,
+        check(f.counter == 11 && f.profile.counter_during_read == 11 && f.profile.index_reads == 1 &&
+                  f.profile.flag_reads == 0,
               "counter/index/flags effect ordering differs at unsupported boundary");
         check(f.accumulator == original_accumulator && f.candidate == original_candidate,
               "unsupported profile changed accumulator or candidate");
@@ -325,10 +361,23 @@ void unsupported_and_profile_timing() {
         f.active();
         f.profile.index = 16;
         f.accumulator[7] = 1;
-        if (branch == 0) { set(f.point, 0x1c, 2); f.accumulator[6] = 1; }
-        if (branch == 1) { f.candidate[0xc0] = 0; f.accumulator[6] = 0; }
-        if (branch == 2) { set(f.candidate, 0x8c, 4); f.accumulator[6] = 1; }
-        if (branch == 3) { set(f.candidate, 0x8c, 2); f.accumulator[6] = 0; f.accumulator[7] = 0; }
+        if (branch == 0) {
+            set(f.point, 0x1c, 2);
+            f.accumulator[6] = 1;
+        }
+        if (branch == 1) {
+            f.candidate[0xc0] = 0;
+            f.accumulator[6] = 0;
+        }
+        if (branch == 2) {
+            set(f.candidate, 0x8c, 4);
+            f.accumulator[6] = 1;
+        }
+        if (branch == 3) {
+            set(f.candidate, 0x8c, 2);
+            f.accumulator[6] = 0;
+            f.accumulator[7] = 0;
+        }
         check(f.run() != Outcome::UnsupportedProfileIndex && f.profile.index_reads == 0,
               "profile was queried on a native bypass branch");
     }
@@ -337,15 +386,21 @@ void unsupported_and_profile_timing() {
     queried.profile.index = 15;
     queried.profile.flags = 8;
     check(queried.run() == Outcome::FirstSelected && queried.profile.flag_reads == 1 &&
-          queried.profile.received_index == 15, "valid profile read ordering/index differs");
+              queried.profile.received_index == 15,
+          "valid profile read ordering/index differs");
 }
 
 void initial_profile_gates() {
-    struct Case { std::uint32_t kind, flags, rank; std::uint8_t point25, policy138; bool allowed; };
+    struct Case {
+        std::uint32_t kind, flags, rank;
+        std::uint8_t point25, policy138;
+        bool allowed;
+    };
+
     const std::array cases{
-        Case{4,0,0,0,0,false}, Case{4,8,0,0,1,true}, Case{1,0,3,1,0,false},
-        Case{1,4,3,0,0,false}, Case{1,4,2,1,1,false}, Case{1,4,3,1,1,true},
-        Case{1,4,0xffffffffu,1,0,true}, Case{2,0,0,0,1,true}, Case{3,0,0,0,1,true},
+        Case{4, 0, 0, 0, 0, false},          Case{4, 8, 0, 0, 1, true},  Case{1, 0, 3, 1, 0, false},
+        Case{1, 4, 3, 0, 0, false},          Case{1, 4, 2, 1, 1, false}, Case{1, 4, 3, 1, 1, true},
+        Case{1, 4, 0xffffffffu, 1, 0, true}, Case{2, 0, 0, 0, 1, true},  Case{3, 0, 0, 0, 1, true},
     };
     for (const auto& item : cases) {
         Fixture f;
@@ -359,8 +414,7 @@ void initial_profile_gates() {
         real(f.point, 0x3c, 100);
         check(f.run() == (item.allowed ? Outcome::FirstSelected : Outcome::Retained),
               "initial profile-kind/flag/rank gating differs");
-        check(f.counter == 1 &&
-              (item.allowed || get(f.accumulator, 0x18) == 0),
+        check(f.counter == 1 && (item.allowed || get(f.accumulator, 0x18) == 0),
               "pre-aggregation rejection still aggregated a result");
     }
     Fixture old_group;
@@ -388,7 +442,7 @@ void initial_profile_gates() {
 }
 
 void profile_priority_and_raw_flags() {
-    for (std::uint32_t entry_flags : {0u,4u}) {
+    for (std::uint32_t entry_flags : {0u, 4u}) {
         Fixture f;
         f.active();
         f.accumulator[8] = 1;
@@ -411,8 +465,7 @@ void profile_priority_and_raw_flags() {
     group.active();
     group.accumulator[7] = 2;
     set(group.point, 0x1c, 3);
-    check(group.run() == Outcome::Replaced,
-          "nonzero priority byte did not prefer group23 result");
+    check(group.run() == Outcome::Replaced, "nonzero priority byte did not prefer group23 result");
     Fixture reverse;
     reverse.active();
     reverse.accumulator[7] = 1;
@@ -448,12 +501,13 @@ void profile_priority_and_raw_flags() {
         set(f.point, 0x30, 2);
         set(f.point, 0x28, policy == 2 ? 3u : 2u);
         f.candidate[0x138] = policy == 0 ? 0 : 1;
-        if (policy == 3) f.point[0x25] = 0;
+        if (policy == 3)
+            f.point[0x25] = 0;
         real(f.point, 0x3c, 10);
         check(f.run() == ((policy == 0 || policy == 2) ? Outcome::Replaced : Outcome::Retained),
               "profile-bit4 did not compute the native conditional group priority");
     }
-    for (std::uint32_t old30 : {9u,10u}) {
+    for (std::uint32_t old30 : {9u, 10u}) {
         Fixture f;
         f.active();
         set(f.candidate, 0x8c, 2);
@@ -471,51 +525,56 @@ void profile_priority_and_raw_flags() {
 void special_class_and_later_count_order() {
     // Both counts stay below three, or both reach it. The early class
     // comparison ties. The later exact count ordering reads flags again.
-    for (const auto base : {1u, 3u}) for (const auto first : {0u, 4u}) {
-        LiveInputs f;
-        f.candidate[0xc0] = 1;
-        f.accumulator[8] = 1;
-        f.flags = first;
-        f.change_flags = true;
-        f.later_flags = first ^ 4;
-        set(f.point, 0x28, base + 1);
-        set(f.candidate, 0x98, base);
-        set(f.point, 0x2c, 1);
-        set(f.candidate, 0x9c, 2);
-        const auto expected = f.later_flags ? Outcome::Replaced : Outcome::Retained;
-        check(f.run() == expected && f.flag_reads == 2,
-              "tied policy classes must use the second flag read for exact count order");
-    }
+    for (const auto base : {1u, 3u})
+        for (const auto first : {0u, 4u}) {
+            LiveInputs f;
+            f.candidate[0xc0] = 1;
+            f.accumulator[8] = 1;
+            f.flags = first;
+            f.change_flags = true;
+            f.later_flags = first ^ 4;
+            set(f.point, 0x28, base + 1);
+            set(f.candidate, 0x98, base);
+            set(f.point, 0x2c, 1);
+            set(f.candidate, 0x9c, 2);
+            const auto expected = f.later_flags ? Outcome::Replaced : Outcome::Retained;
+            check(f.run() == expected && f.flag_reads == 2,
+                  "tied policy classes must use the second flag read for exact count order");
+        }
 
     // The full signed domain is broader than counts produced by four
     // banks. Exercise boundary words separately from the geometry cases.
-    constexpr std::array<std::uint32_t, 8> counts{0,1,2,3,4,0x7fffffffu,0x80000000u,0xffffffffu};
-    constexpr std::array<std::uint8_t, 4> pose_flags{0,1,2,255};
-    for (const auto mask : {0u,4u}) for (const auto n : counts) for (const auto o : counts)
-    for (const auto next : pose_flags) for (const auto old : pose_flags) {
-        LiveInputs f;
-        f.accumulator[8] = 1;
-        f.candidate[0xc0] = 1;
-        f.flags = mask;
-        f.point[0x25] = next;
-        f.candidate[0x95] = old;
-        set(f.point, 0x28, n);
-        set(f.candidate, 0x98, o);
-        const auto newer = std::bit_cast<std::int32_t>(n);
-        const auto prior = std::bit_cast<std::int32_t>(o);
-        const bool different_class = (newer >= 3) != (prior >= 3);
-        const bool immediate = next != old || different_class;
-        const bool replace = different_class && (mask || next == old) ? newer >= 3 :
-                             next != old ? next != 0 : newer > prior;
-        const auto outcome = f.run();
-        check(outcome == (replace ? Outcome::Replaced : Outcome::Retained) &&
-              f.flag_reads == (immediate ? 1u : 2u),
-              "special-mode class, raw pose byte or continuation differs");
-    }
+    constexpr std::array<std::uint32_t, 8> counts{0, 1, 2, 3, 4, 0x7fffffffu, 0x80000000u, 0xffffffffu};
+    constexpr std::array<std::uint8_t, 4> pose_flags{0, 1, 2, 255};
+    for (const auto mask : {0u, 4u})
+        for (const auto n : counts)
+            for (const auto o : counts)
+                for (const auto next : pose_flags)
+                    for (const auto old : pose_flags) {
+                        LiveInputs f;
+                        f.accumulator[8] = 1;
+                        f.candidate[0xc0] = 1;
+                        f.flags = mask;
+                        f.point[0x25] = next;
+                        f.candidate[0x95] = old;
+                        set(f.point, 0x28, n);
+                        set(f.candidate, 0x98, o);
+                        const auto newer = std::bit_cast<std::int32_t>(n);
+                        const auto prior = std::bit_cast<std::int32_t>(o);
+                        const bool different_class = (newer >= 3) != (prior >= 3);
+                        const bool immediate = next != old || different_class;
+                        const bool replace = different_class && (mask || next == old) ? newer >= 3
+                                             : next != old                            ? next != 0
+                                                                                      : newer > prior;
+                        const auto outcome = f.run();
+                        check(outcome == (replace ? Outcome::Replaced : Outcome::Retained) &&
+                                  f.flag_reads == (immediate ? 1u : 2u),
+                              "special-mode class, raw pose byte or continuation differs");
+                    }
 }
 
 void gaps_integer_order_and_ties() {
-    for (bool close_gap : {false,true}) {
+    for (bool close_gap : {false, true}) {
         Fixture f;
         f.active();
         f.accumulator[5] = close_gap ? 1 : 0;
@@ -541,7 +600,7 @@ void gaps_integer_order_and_ties() {
     check(int_min.run() == Outcome::Replaced,
           "INT_MIN gap became negative/small instead of unsigned magnitude");
 
-    for (float delta : {5.0f,6.0f}) {
+    for (float delta : {5.0f, 6.0f}) {
         Fixture f;
         f.active();
         real(f.point, 0x34, delta);
@@ -549,24 +608,29 @@ void gaps_integer_order_and_ties() {
         check(f.run() == (delta == 5 ? Outcome::Retained : Outcome::Replaced),
               "strict float difference threshold5 or signed integer tie-break differs");
     }
-    for (std::uint32_t flags : {0u,4u}) {
+    for (std::uint32_t flags : {0u, 4u}) {
         Fixture f;
         f.active();
         f.entry_flags = flags;
-        set(f.point, 0x28, 4); set(f.candidate, 0x98, 3);
-        set(f.point, 0x2c, 1); set(f.candidate, 0x9c, 2);
+        set(f.point, 0x28, 4);
+        set(f.candidate, 0x98, 3);
+        set(f.point, 0x2c, 1);
+        set(f.candidate, 0x9c, 2);
         check(f.run() == (flags == 0 ? Outcome::Retained : Outcome::Replaced),
               "entry-bit4 did not reverse signed integer tie-break fields");
     }
     Fixture flag21;
-    flag21.active(); flag21.point[0x21] = 1;
+    flag21.active();
+    flag21.point[0x21] = 1;
     check(flag21.run() == Outcome::Replaced, "point+21 tie-break missing");
     Fixture flag22;
-    flag22.active(); flag22.point[0x22] = 2;
+    flag22.active();
+    flag22.point[0x22] = 2;
     check(flag22.run() == Outcome::Replaced, "point+22 tie-break missing");
     Fixture last;
     last.active();
-    real(last.point, 0x38, 1); real(last.point, 0x3c, 2);
+    real(last.point, 0x38, 1);
+    real(last.point, 0x3c, 2);
     check(last.run() == Outcome::Replaced, "final float38/3C fallback differs");
 }
 
@@ -582,11 +646,14 @@ void sample_count_precedence() {
                 f.entry_flags = (mode & 1u) * 4u;
                 real(f.point, 0x34, static_cast<float>(hits) * (100.0f / 128));
                 real(f.candidate, 0xa4, static_cast<float>(old_hits) * (100.0f / 128));
-                set(f.point, 0x28, 2); set(f.candidate, 0x98, mode < 2 ? 1 : 2);
-                set(f.point, 0x2c, 1); set(f.candidate, 0x9c, mode < 2 ? 2 : 1);
+                set(f.point, 0x28, 2);
+                set(f.candidate, 0x98, mode < 2 ? 1 : 2);
+                set(f.point, 0x2c, 1);
+                set(f.candidate, 0x9c, mode < 2 ? 2 : 1);
                 f.point[0x21] = 1;
-                const bool expected = gap > 6 ? hits > old_hits :
-                    mode < 2 ? f.entry_flags != 0 : hits >= old_hits;
+                const bool expected = gap > 6    ? hits > old_hits
+                                      : mode < 2 ? f.entry_flags != 0
+                                                 : hits >= old_hits;
                 check(f.run() == (expected ? Outcome::Replaced : Outcome::Retained),
                       "sample gap, count precedence or exact tie resolved incorrectly");
             }
@@ -600,7 +667,7 @@ void unordered_maxima_and_signed_zero() {
     zero.point[0x25] = 1;
     real(zero.point, 0x3c, -0.0f);
     check(zero.run() == Outcome::Retained && get(zero.accumulator, 0x10) == 0x80000000u &&
-          get(zero.accumulator, 0xc) == 0,
+              get(zero.accumulator, 0xc) == 0,
           "MAXSS equality selection or ordered conditional maximum erased signed zero");
 
     Fixture nan_max;
@@ -617,7 +684,7 @@ void unordered_maxima_and_signed_zero() {
     real(old_nan.point, 0x34, 10);
     (void)old_nan.run();
     check(get(old_nan.accumulator, 0x14) == 0x7fc12345u &&
-          get(old_nan.accumulator, 0x10) == std::bit_cast<std::uint32_t>(9.0f),
+              get(old_nan.accumulator, 0x10) == std::bit_cast<std::uint32_t>(9.0f),
           "unordered float34 comparison incorrectly updated maxima");
 
     Fixture nan_delta;
@@ -643,8 +710,8 @@ void unordered_maxima_and_signed_zero() {
     real(aggregate.accumulator, 0x18, 0.1f);
     const auto old_candidate = aggregate.candidate;
     check(aggregate.run() == Outcome::Retained && aggregate.candidate == old_candidate &&
-          get(aggregate.accumulator, 0x18) == 0x3dd119ceu &&
-          get(aggregate.accumulator, 0xc) == std::bit_cast<std::uint32_t>(0.3f),
+              get(aggregate.accumulator, 0x18) == 0x3dd119ceu &&
+              get(aggregate.accumulator, 0xc) == std::bit_cast<std::uint32_t>(0.3f),
           "retained result failed to aggregate before final selection or changed incumbent storage");
 }
 

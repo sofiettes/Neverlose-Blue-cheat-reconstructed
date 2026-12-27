@@ -54,14 +54,13 @@ struct ResolverEntityBox {
 // Friction entries are unscaled and slot zero is the default material.
 class ResolverBrushWorld final : public ResolverHistoryWorld {
 public:
-    ResolverBrushWorld(std::span<const ResolverWorldBrush> brushes,
-                       std::span<const float> friction,
-                       std::span<const ResolverEntityBox> entities = {},
-                       std::uint32_t actor_owner = 0)
+    ResolverBrushWorld(std::span<const ResolverWorldBrush> brushes, std::span<const float> friction,
+                       std::span<const ResolverEntityBox> entities = {}, std::uint32_t actor_owner = 0)
         : brushes_(brushes), friction_(friction), entities_(entities), actor_owner_(actor_owner) {}
 
     ResolverHullHit sweep_virtual14(const ResolverHullSweep& request) override;
     float friction_virtual10(std::int16_t surface) override;
+
 private:
     std::span<const ResolverWorldBrush> brushes_;
     std::span<const float> friction_;

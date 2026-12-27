@@ -7,9 +7,9 @@ namespace fc {
 
 // Selected context bytes/words, not the native context's complete layout.
 struct AntiAimPrepareState {
-    std::uint8_t phase_byte{};       // +0x0D, toggled with XOR 1.
-    std::uint8_t eligible_byte{};    // +0x0E, set before prediction.
-    std::uint8_t applied_byte{};     // +0x2CC, set after the velocity gate.
+    std::uint8_t phase_byte{};    // +0x0D, toggled with XOR 1.
+    std::uint8_t eligible_byte{}; // +0x0E, set before prediction.
+    std::uint8_t applied_byte{};  // +0x2CC, set after the velocity gate.
     std::uint16_t clear_word28{};
     std::array<std::uint32_t, 4> clear_words30{};
 };
@@ -51,11 +51,11 @@ public:
     // 0x41362A50. The caller can use prepare_anti_aim_nested with this state.
     virtual void nested_prepare(AntiAimPrepareState& state) = 0;
     virtual std::uint8_t nested_active_byte() = 0; // 0x425009E9.
-    virtual bool body_yaw_enabled() = 0; // Selected setting, not a UI backend.
-    virtual bool mode_blocked() = 0; // AL from 0x414134A0, see anti_aim_angle_mode.
+    virtual bool body_yaw_enabled() = 0;           // Selected setting, not a UI backend.
+    virtual bool mode_blocked() = 0;               // AL from 0x414134A0, see anti_aim_angle_mode.
     virtual PrepareEntity current_entity() = 0;
     virtual std::uint32_t entity_flags(PrepareEntity entity) = 0;
-    virtual bool freeze_period() = 0; // Normal m_bFreezePeriod helper result.
+    virtual bool freeze_period() = 0;                   // Normal m_bFreezePeriod helper result.
     virtual std::uint8_t published_state_blocker() = 0; // State +0x30.
     virtual std::uint32_t command_buttons() = 0;
     // Byte at (entity|1)+resolved m_nRenderMode offset; no method-name inference.
@@ -75,7 +75,7 @@ public:
     virtual std::uint8_t entity_ducking(PrepareEntity entity) = 0;
     virtual std::uint32_t prediction_duck_amount_bits() = 0;
     virtual void write_command_forward_bits(std::uint32_t value) = 0;
-    virtual std::uint32_t tail_counter() = 0; // 0x424F4B7C.
+    virtual std::uint32_t tail_counter() = 0;                 // 0x424F4B7C.
     virtual void write_tail_counter(std::uint32_t value) = 0; // 0x424FDDA8.
 };
 
@@ -84,7 +84,7 @@ public:
 // no fast-math/contraction; native FP status/exception delivery is not reproduced.
 // Effects normally return. If an effect throws, it propagates and earlier writes
 // remain; in particular predict() failure does not fabricate angle restoration.
-AntiAimPrepareOutcome prepare_anti_aim_ordinary(
-    AntiAimPrepareState& state, AntiAimPrepareEffects& effects);
+AntiAimPrepareOutcome prepare_anti_aim_ordinary(AntiAimPrepareState& state,
+                                                AntiAimPrepareEffects& effects);
 
 } // namespace fc

@@ -10,16 +10,20 @@ namespace {
 using U = std::uint32_t;
 using R = CandidateNativeRegister;
 constexpr U CF = 1, PF = 4, AF = 0x10, ZF = 0x40, SF = 0x80, OF = 0x800, All = 0x8D5;
-[[noreturn]] void unsupported(const char *why) {
+
+[[noreturn]] void unsupported(const char* why) {
     throw UnsupportedCandidateNativeAbiPath(why);
 }
+
 class ComposedReferenceBlockCleanupSource {
     const CandidateNativeCallBoundary entered;
-    CandidateNativeAbiState &cpu;
-    CandidateNativeFpState &fp;
-    CandidateNativeConditionState &conditions;
-    const RuntimeMathErrorContextComposedSourceNativeComponents &components;
+    CandidateNativeAbiState& cpu;
+    CandidateNativeFpState& fp;
+    CandidateNativeConditionState& conditions;
+    const RuntimeMathErrorContextComposedSourceNativeComponents& components;
+
     void set(R reg, U value) { cpu.define_register(reg, value); }
+
     U word(U address, bool stack) {
         const auto bytes =
             stack ? cpu.read_stack_bytes(address, 4) : cpu.storage().read_bytes(address, 4);
@@ -30,11 +34,13 @@ class ComposedReferenceBlockCleanupSource {
             value |= U(bytes[i]) << (8 * i);
         return value;
     }
+
     void load(R destination, R base, U displacement, bool stack) {
         const CandidateNativeDeferredWord saved_base(cpu.reg(base));
         const U address = saved_base.read() + displacement;
         set(destination, word(address, stack));
     }
+
     void store(R base, U displacement, R source, bool stack) {
         const CandidateNativeDeferredWord saved_base(cpu.reg(base)), saved_value(cpu.reg(source));
         const U address = saved_base.read() + displacement, value = saved_value.read();
@@ -46,25 +52,30 @@ class ComposedReferenceBlockCleanupSource {
         else
             cpu.storage().write_bytes(address, bytes);
     }
+
     void lea(R destination, R base, U displacement) {
         const CandidateNativeDeferredWord saved_base(cpu.reg(base));
         set(destination, saved_base.read() + displacement);
     }
+
     void push_literal(U value) {
         const CandidateNativeDeferredWord saved_sp(cpu.reg(R::Esp));
         cpu.push_word_with_captured_esp(saved_sp.read(), value);
     }
+
     void push_register(R source) {
         const CandidateNativeDeferredWord saved_sp(cpu.reg(R::Esp)), saved_value(cpu.reg(source));
         const U sp = saved_sp.read(), value = saved_value.read();
         cpu.push_word_with_captured_esp(sp, value);
     }
+
     void push_memory(R base, U displacement, bool stack) {
         const CandidateNativeDeferredWord saved_sp(cpu.reg(R::Esp)), saved_base(cpu.reg(base));
         const U sp = saved_sp.read(), address = saved_base.read() + displacement,
                 value = word(address, stack);
         cpu.push_word_with_captured_esp(sp, value);
     }
+
     void arithmetic_flags(U left, U right, U result, bool addition) {
         const bool carry = addition ? result < left : left < right;
         const bool overflow = addition ? ((~(left ^ right) & (left ^ result) & 0x80000000u) != 0)
@@ -75,29 +86,35 @@ class ComposedReferenceBlockCleanupSource {
                               ((std::popcount(result & 0xFFu) % 2 == 0) ? PF : 0),
                           0});
     }
+
     void arithmetic(R destination, U right, bool addition) {
         const CandidateNativeDeferredWord saved_left(cpu.reg(destination));
         const U left = saved_left.read(), result = addition ? left + right : left - right;
         set(destination, result);
         arithmetic_flags(left, right, result, addition);
     }
+
     void arithmetic(R destination, R source, bool addition) {
-        const CandidateNativeDeferredWord saved_left(cpu.reg(destination)), saved_right(cpu.reg(source));
+        const CandidateNativeDeferredWord saved_left(cpu.reg(destination)),
+            saved_right(cpu.reg(source));
         const U left = saved_left.read(), right = saved_right.read(),
                 result = addition ? left + right : left - right;
         set(destination, result);
         arithmetic_flags(left, right, result, addition);
     }
+
     void compare_register(R source, U right) {
         const CandidateNativeDeferredWord saved_left(cpu.reg(source));
         const U left = saved_left.read();
         arithmetic_flags(left, right, left - right, false);
     }
+
     void compare_memory(R base, U displacement, U right, bool stack) {
         const CandidateNativeDeferredWord saved_base(cpu.reg(base));
         const U address = saved_base.read() + displacement, left = word(address, stack);
         arithmetic_flags(left, right, left - right, false);
     }
+
     void test_register(R source) {
         const CandidateNativeDeferredWord saved_value(cpu.reg(source));
         const U value = saved_value.read();
@@ -106,18 +123,20 @@ class ComposedReferenceBlockCleanupSource {
                               ((std::popcount(value & 0xFFu) % 2 == 0) ? PF : 0),
                           AF});
     }
+
     bool zero() { return (conditions.read(ZF) & ZF) != 0; }
 
-  public:
+public:
     ComposedReferenceBlockCleanupSource(
-        const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu,
-        CandidateNativeFpState &fp, CandidateNativeConditionState &conditions,
-        const RuntimeMathErrorContextComposedSourceNativeComponents &components)
+        const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu,
+        CandidateNativeFpState& fp, CandidateNativeConditionState& conditions,
+        const RuntimeMathErrorContextComposedSourceNativeComponents& components)
         : entered(call), cpu(cpu), fp(fp), conditions(conditions), components(components) {
         (void)cpu.primitive_context(entered);
         if (cpu.reg(R::Esp).read() != entered.entry_esp)
             unsupported("cleanup entry ESP differs from issued CALL");
     }
+
     void run() {
         U pc = 0x4204CBB3u;
         for (;;) {
@@ -237,10 +256,11 @@ class ComposedReferenceBlockCleanupSource {
     }
 };
 } // namespace
+
 void apply_runtime_math_reference_block_cleanup_4204cbb3_ordinary(
-    const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-    CandidateNativeConditionState &conditions,
-    const RuntimeMathErrorContextComposedSourceNativeComponents &components) {
+    const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+    CandidateNativeConditionState& conditions,
+    const RuntimeMathErrorContextComposedSourceNativeComponents& components) {
     ComposedReferenceBlockCleanupSource(call, cpu, fp, conditions, components).run();
 }
 } // namespace fc

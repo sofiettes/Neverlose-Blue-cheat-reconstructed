@@ -59,8 +59,8 @@ public:
     virtual PointScalarBits2 sample_pair(std::uint32_t index) = 0;
     // Four distinct fixed descriptors13C/148/154/160, not the F8+pose*12 bank
     // used by pose_primitives. Descriptor begin/end equality skips geometry.
-    virtual std::span<const PointRayPrimitive> policy_primitives(
-        const CandidateResultRecord& candidate, std::uint32_t bank) = 0;
+    virtual std::span<const PointRayPrimitive> policy_primitives(const CandidateResultRecord& candidate,
+                                                                 std::uint32_t bank) = 0;
     // These methods only acquire immutable data, preserving calculation inputs
     // and FP controls. Undefined pointers/cells/views must raise unsupported.
     // Acquisition can throw; earlier stores remain. No success callback exists.
@@ -77,10 +77,8 @@ public:
 // identity, complete FPU status/NaN payload parity, pointer ABI/native faults,
 // cookie failure and unwind behavior are not supplied. Geometry limits are
 // those of test_point_ray_ordinary; this is not a live engine binding.
-void adjust_point_policy_ordinary(PointPolicyAdjustState state,
-    PointPolicyAdjustEffects& effects);
+void adjust_point_policy_ordinary(PointPolicyAdjustState state, PointPolicyAdjustEffects& effects);
 
-void adjust_point_policy_ordinary(PointPolicyAdjustViewState state,
-    PointPolicyAdjustEffects& effects);
+void adjust_point_policy_ordinary(PointPolicyAdjustViewState state, PointPolicyAdjustEffects& effects);
 
 } // namespace fc

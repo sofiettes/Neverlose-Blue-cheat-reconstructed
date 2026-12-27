@@ -14,26 +14,33 @@ bool valid_role(HookRole role) noexcept {
 HookTransactions::~HookTransactions() noexcept {
     // A live or indeterminate backend may still retain &slot.target_word.
     // Never let a continuing process silently free that storage.
-    if (!active_.empty() || !retained_.empty() || poisoned_) std::terminate();
+    if (!active_.empty() || !retained_.empty() || poisoned_)
+        std::terminate();
 }
 
 void HookTransactions::release(std::vector<Record>& records) noexcept {
-    for (const auto& record : records) backend_.release_slot(*record.slot);
+    for (const auto& record : records)
+        backend_.release_slot(*record.slot);
     records.clear();
 }
 
 HookStatus HookTransactions::install(const std::vector<HookSpec>& specs) {
-    if (poisoned_) return HookStatus::Poisoned;
-    if (specs.empty()) return HookStatus::NoChange;
-    if (specs.size() > max_hooks - active_.size()) return HookStatus::CapacityExceeded;
+    if (poisoned_)
+        return HookStatus::Poisoned;
+    if (specs.empty())
+        return HookStatus::NoChange;
+    if (specs.size() > max_hooks - active_.size())
+        return HookStatus::CapacityExceeded;
     for (std::size_t i = 0; i < specs.size(); ++i) {
         const auto& spec = specs[i];
         if (!valid_role(spec.role) || !spec.target || !spec.replacement)
             return HookStatus::InvalidSpec;
-        if (std::any_of(active_.begin(), active_.end(), [&](const Record& r) { return r.role == spec.role; }))
+        if (std::any_of(active_.begin(), active_.end(),
+                        [&](const Record& r) { return r.role == spec.role; }))
             return HookStatus::DuplicateRole;
         for (std::size_t j = 0; j < i; ++j)
-            if (specs[j].role == spec.role) return HookStatus::DuplicateRole;
+            if (specs[j].role == spec.role)
+                return HookStatus::DuplicateRole;
     }
 
     // Every allocation happens before begin. Slot objects remain at stable
@@ -60,9 +67,11 @@ HookStatus HookTransactions::install(const std::vector<HookSpec>& specs) {
         release(staged);
         return HookStatus::BeginRejected;
     }
-    if (begin != HookBegin::Ready) std::terminate();
+    if (begin != HookBegin::Ready)
+        std::terminate();
     for (const auto& record : staged) {
-        if (backend_.attach(*record.slot, record.replacement)) continue;
+        if (backend_.attach(*record.slot, record.replacement))
+            continue;
         if (!backend_.abort()) {
             poisoned_ = true;
             retained_.insert(retained_.end(), staged.begin(), staged.end());
@@ -73,34 +82,39 @@ HookStatus HookTransactions::install(const std::vector<HookSpec>& specs) {
         return HookStatus::OperationRejected;
     }
     switch (backend_.commit()) {
-    case HookCommit::Applied:
-        active_.insert(active_.end(), staged.begin(), staged.end());
-        staged.clear();
-        return HookStatus::Applied;
-    case HookCommit::Reverted:
-        release(staged);
-        return HookStatus::CommitReverted;
-    case HookCommit::Uncertain:
-        poisoned_ = true;
-        retained_.insert(retained_.end(), staged.begin(), staged.end());
-        staged.clear();
-        return HookStatus::Uncertain;
+        case HookCommit::Applied:
+            active_.insert(active_.end(), staged.begin(), staged.end());
+            staged.clear();
+            return HookStatus::Applied;
+        case HookCommit::Reverted:
+            release(staged);
+            return HookStatus::CommitReverted;
+        case HookCommit::Uncertain:
+            poisoned_ = true;
+            retained_.insert(retained_.end(), staged.begin(), staged.end());
+            staged.clear();
+            return HookStatus::Uncertain;
     }
     std::terminate();
 }
 
 HookStatus HookTransactions::detach_all() noexcept {
-    if (poisoned_) return HookStatus::Poisoned;
-    if (active_.empty()) return HookStatus::NoChange;
+    if (poisoned_)
+        return HookStatus::Poisoned;
+    if (active_.empty())
+        return HookStatus::NoChange;
     const auto begin = backend_.begin();
     if (begin == HookBegin::Uncertain) {
         poisoned_ = true;
         return HookStatus::Uncertain;
     }
-    if (begin == HookBegin::Rejected) return HookStatus::BeginRejected;
-    if (begin != HookBegin::Ready) std::terminate();
+    if (begin == HookBegin::Rejected)
+        return HookStatus::BeginRejected;
+    if (begin != HookBegin::Ready)
+        std::terminate();
     for (auto it = active_.rbegin(); it != active_.rend(); ++it) {
-        if (backend_.detach(*it->slot, it->replacement)) continue;
+        if (backend_.detach(*it->slot, it->replacement))
+            continue;
         if (!backend_.abort()) {
             poisoned_ = true;
             return HookStatus::Uncertain;
@@ -108,14 +122,14 @@ HookStatus HookTransactions::detach_all() noexcept {
         return HookStatus::OperationRejected;
     }
     switch (backend_.commit()) {
-    case HookCommit::Applied:
-        release(active_);
-        return HookStatus::Applied;
-    case HookCommit::Reverted:
-        return HookStatus::CommitReverted;
-    case HookCommit::Uncertain:
-        poisoned_ = true;
-        return HookStatus::Uncertain;
+        case HookCommit::Applied:
+            release(active_);
+            return HookStatus::Applied;
+        case HookCommit::Reverted:
+            return HookStatus::CommitReverted;
+        case HookCommit::Uncertain:
+            poisoned_ = true;
+            return HookStatus::Uncertain;
     }
     std::terminate();
 }
@@ -140,16 +154,22 @@ HookSlot& MockDeferredHookBackend::reserve_slot(HookEndpoint target) {
 
 void MockDeferredHookBackend::release_slot(HookSlot& slot) noexcept {
     for (std::size_t i = 0; i < pending_count_; ++i)
-        if (pending_[i].target_word == &slot.target_word) std::terminate();
+        if (pending_[i].target_word == &slot.target_word)
+            std::terminate();
     const auto it = std::find_if(slots_.begin(), slots_.end(),
-        [&slot](const auto& item) { return item.get() == &slot; });
-    if (it == slots_.end()) std::terminate();
+                                 [&slot](const auto& item) { return item.get() == &slot; });
+    if (it == slots_.end())
+        std::terminate();
     slots_.erase(it);
 }
 
 HookBegin MockDeferredHookBackend::begin() noexcept {
-    if (transaction_open_) return HookBegin::Uncertain;
-    if (reject_begin_) { reject_begin_ = false; return HookBegin::Rejected; }
+    if (transaction_open_)
+        return HookBegin::Uncertain;
+    if (reject_begin_) {
+        reject_begin_ = false;
+        return HookBegin::Rejected;
+    }
     transaction_open_ = true;
     pending_count_ = 0;
     attach_calls_ = 0;
@@ -158,9 +178,13 @@ HookBegin MockDeferredHookBackend::begin() noexcept {
 }
 
 bool MockDeferredHookBackend::attach(HookSlot& slot, HookEndpoint replacement) noexcept {
-    if (!transaction_open_ || !replacement || pending_count_ == pending_.size()) return false;
+    if (!transaction_open_ || !replacement || pending_count_ == pending_.size())
+        return false;
     ++attach_calls_;
-    if (reject_attach_at_ == attach_calls_) { reject_attach_at_ = 0; return false; }
+    if (reject_attach_at_ == attach_calls_) {
+        reject_attach_at_ = 0;
+        return false;
+    }
     // Match the relevant DetourAttachEx timing: optional output is written
     // now, while ppPointer (&target_word) is retained for commit.
     slot.trampoline_word = next_trampoline_++;
@@ -169,15 +193,20 @@ bool MockDeferredHookBackend::attach(HookSlot& slot, HookEndpoint replacement) n
 }
 
 bool MockDeferredHookBackend::detach(HookSlot& slot, HookEndpoint replacement) noexcept {
-    if (!transaction_open_ || !replacement || pending_count_ == pending_.size()) return false;
+    if (!transaction_open_ || !replacement || pending_count_ == pending_.size())
+        return false;
     ++detach_calls_;
-    if (reject_detach_at_ == detach_calls_) { reject_detach_at_ = 0; return false; }
+    if (reject_detach_at_ == detach_calls_) {
+        reject_detach_at_ = 0;
+        return false;
+    }
     pending_[pending_count_++] = Pending{&slot.target_word, slot.original};
     return true;
 }
 
 HookCommit MockDeferredHookBackend::commit() noexcept {
-    if (!transaction_open_) return HookCommit::Uncertain;
+    if (!transaction_open_)
+        return HookCommit::Uncertain;
     transaction_open_ = false;
     if (revert_commit_) {
         revert_commit_ = false;
@@ -197,7 +226,8 @@ HookCommit MockDeferredHookBackend::commit() noexcept {
 }
 
 bool MockDeferredHookBackend::abort() noexcept {
-    if (!transaction_open_) return true;
+    if (!transaction_open_)
+        return true;
     pending_count_ = 0;
     transaction_open_ = false;
     return true;

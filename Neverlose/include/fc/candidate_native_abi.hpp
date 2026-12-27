@@ -41,9 +41,7 @@ struct CandidateNativeCallBoundary {
     std::uint32_t entry_esp; // source-owned pre_call_esp-4 CALL store
 };
 
-enum class CandidateNativeRegister {
-    Ebx, Esi, Edi, Ebp, Esp, Eax, Ecx, Edx
-};
+enum class CandidateNativeRegister { Ebx, Esi, Edi, Ebp, Esp, Eax, Ecx, Edx };
 
 // These are actual captured ABI words/bytes, never child algorithm results.
 // Every phase query means immediately after that exact actual opaque primitive
@@ -52,14 +50,13 @@ enum class CandidateNativeRegister {
 class CandidateNativeAbiInputs {
 public:
     virtual ~CandidateNativeAbiInputs() = default;
-    virtual std::span<const std::uint8_t> stack_bytes_after_call(
-        CandidateNativeCallPhase phase, std::uint32_t token,
-        std::uint32_t count) = 0;
+    virtual std::span<const std::uint8_t> stack_bytes_after_call(CandidateNativeCallPhase phase,
+                                                                 std::uint32_t token,
+                                                                 std::uint32_t count) = 0;
     virtual std::uint32_t register_after_call(CandidateNativeCallPhase phase,
-        CandidateNativeRegister reg) = 0;
+                                              CandidateNativeRegister reg) = 0;
     virtual std::uint32_t exception_chain_head_at_entry() = 0;
-    virtual std::uint32_t exception_chain_head_after_call(
-        CandidateNativeCallPhase phase) = 0;
+    virtual std::uint32_t exception_chain_head_after_call(CandidateNativeCallPhase phase) = 0;
 };
 
 class CandidateNativeAbiState;
@@ -84,7 +81,9 @@ public:
     // Source AL/AX/AH and SETcc writes preserve all other known, deferred or
     // unbound bits without reading them. Bits outside mask are ignored.
     void write_masked(std::uint32_t mask, std::uint32_t captured_bits);
+
     operator std::uint32_t() const { return read(); }
+
     CandidateNativeDeferredWord& operator=(std::uint32_t known);
     CandidateNativeDeferredWord& operator=(const CandidateNativeDeferredWord&);
     CandidateNativeDeferredWord& operator+=(std::uint32_t right);
@@ -97,6 +96,7 @@ public:
     ~CandidateNativeDeferredWord();
     CandidateNativeDeferredWord(CandidateNativeDeferredWord&&) = delete;
     CandidateNativeDeferredWord& operator=(CandidateNativeDeferredWord&&) = delete;
+
 private:
     friend class CandidateNativeAbiState;
     struct Impl;
@@ -119,28 +119,26 @@ struct CandidateNativePrimitiveCallContext {
 // primitive returns. Nested calls may use the same ABI while this entry lives.
 class CandidateNativePrimitiveEntry final {
 public:
-    CandidateNativePrimitiveEntry(const CandidateNativeCallBoundary&,
-        CandidateNativeAbiState&);
+    CandidateNativePrimitiveEntry(const CandidateNativeCallBoundary&, CandidateNativeAbiState&);
     const CandidateNativePrimitiveCallContext& native() const;
     const CandidateNativeDeferredWord& reg(CandidateNativeRegister) const;
-    std::span<const std::uint8_t> stack_bytes(std::uint32_t token,
-        std::uint32_t count) const;
+    std::span<const std::uint8_t> stack_bytes(std::uint32_t token, std::uint32_t count) const;
     CandidateNativePrimitiveEntry(const CandidateNativePrimitiveEntry&) = delete;
     CandidateNativePrimitiveEntry& operator=(const CandidateNativePrimitiveEntry&) = delete;
     CandidateNativePrimitiveEntry(CandidateNativePrimitiveEntry&&) = delete;
     CandidateNativePrimitiveEntry& operator=(CandidateNativePrimitiveEntry&&) = delete;
+
 private:
     void require_live() const;
     CandidateNativePrimitiveCallContext native_;
     CandidateNativeAbiState& abi_;
-    CandidateNativeDeferredWord eax_,ebx_,ecx_,edx_,esi_,edi_,ebp_,esp_;
+    CandidateNativeDeferredWord eax_, ebx_, ecx_, edx_, esi_, edi_, ebp_, esp_;
 };
 
 class CandidateNativeAbiState final {
 public:
-    CandidateNativeAbiState(CandidateStorageEffects& backing,
-        CandidateNativeStackBounds actual_stack, CandidateNativeAbiInputs& inputs,
-        std::uint64_t invocation_identity);
+    CandidateNativeAbiState(CandidateStorageEffects& backing, CandidateNativeStackBounds actual_stack,
+                            CandidateNativeAbiInputs& inputs, std::uint64_t invocation_identity);
     ~CandidateNativeAbiState();
     CandidateNativeAbiState(const CandidateNativeAbiState&) = delete;
     CandidateNativeAbiState& operator=(const CandidateNativeAbiState&) = delete;
@@ -159,10 +157,8 @@ public:
     // Every native CPU-stack operand uses these methods (including a frame
     // redirected outside its initial allocation). A miss fails at use rather
     // than treating bytes outside an insufficient envelope as fresh objects.
-    std::span<const std::uint8_t> read_stack_bytes(std::uint32_t token,
-        std::uint32_t count);
-    void write_stack_bytes(std::uint32_t token,
-        std::span<const std::uint8_t> captured_bytes);
+    std::span<const std::uint8_t> read_stack_bytes(std::uint32_t token, std::uint32_t count);
+    void write_stack_bytes(std::uint32_t token, std::span<const std::uint8_t> captured_bytes);
 
     // Initial registers are unbound, not zero. Required entry words are set
     // from actual source/frame inputs before their first native consumption.
@@ -172,20 +168,18 @@ public:
     // already pushed arguments BEFORE this method writes its own return word.
     // instruction_size is the exact corroborated CALL size, not guessed5.
     // This writes [ESP-4], updates physical ESP and creates a unique phase.
-    CandidateNativeCallBoundary begin_call(std::uint32_t instruction,
-        std::uint32_t instruction_size);
+    CandidateNativeCallBoundary begin_call(std::uint32_t instruction, std::uint32_t instruction_size);
     // FC_CAPTURED_STACK_CALL_ADDITIVE_DECLARE_BEGIN
     // Row-entry ESP and all other instruction operands must be captured by
     // source before callback-backed operand acquisition. Never reacquires or
     // temporarily replaces live ESP. The checked return-word store precedes
     // ESP/call-ticket publication. Allocation is preflighted; structural call
     // registry changes during the checked write reject before that publication.
-    CandidateNativeCallBoundary begin_call_with_captured_esp(
-        std::uint32_t instruction, std::uint32_t instruction_size,
-        std::uint32_t captured_esp);
+    CandidateNativeCallBoundary begin_call_with_captured_esp(std::uint32_t instruction,
+                                                             std::uint32_t instruction_size,
+                                                             std::uint32_t captured_esp);
     // FC_CAPTURED_STACK_CALL_ADDITIVE_DECLARE_END
-    CandidateNativePrimitiveCallContext primitive_context(
-        const CandidateNativeCallBoundary& call);
+    CandidateNativePrimitiveCallContext primitive_context(const CandidateNativeCallBoundary& call);
 
     // Actual opaque method returned normally, establishing reached caller EIP.
     // Invalidate ALL actual stack knowledge, including old CALL/saved cells;
@@ -206,17 +200,16 @@ public:
     // lookups. Failure leaves completed backing prefixes and explicit callback
     // mutations; no temporary ESP replacement or rollback is performed. A
     // structural call-registry change rejects before ESP publication.
-    void push_word_with_captured_esp(std::uint32_t captured_esp,
-        std::uint32_t captured_value);
+    void push_word_with_captured_esp(std::uint32_t captured_esp, std::uint32_t captured_value);
     // FC_CAPTURED_STACK_PUSH_ADDITIVE_DECLARE_END
     std::uint32_t pop_word();
-    void return_from_closed(std::uint32_t expected_eip,
-        std::uint32_t callee_argument_bytes);
+    void return_from_closed(std::uint32_t expected_eip, std::uint32_t callee_argument_bytes);
 
     // Virtual FS0 data state only. Source installs/restores known words;
     // opaque normal returns invalidate it until its next reached read.
     std::uint32_t exception_chain_head();
     void define_exception_chain_head(std::uint32_t known);
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

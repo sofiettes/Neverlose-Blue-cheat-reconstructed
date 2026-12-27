@@ -10,11 +10,12 @@
 #include <vector>
 
 namespace fc {
-void clear_runtime_math_status_42044924_observed(const CandidateNativeCallBoundary &,
-                                                 CandidateNativeAbiState &, CandidateNativeFpState &,
-                                                 CandidateNativeConditionState &,
-                                                 CandidateNativeFpInstructionBackend &);
+void clear_runtime_math_status_42044924_observed(const CandidateNativeCallBoundary&,
+                                                 CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                 CandidateNativeConditionState&,
+                                                 CandidateNativeFpInstructionBackend&);
 }
+
 // Original-row ABI expectations and software single-instruction packets only.
 // The raw undefined FNCLEX C-bit outcome is an explicit authored input.
 namespace status_clear_test {
@@ -32,25 +33,28 @@ constexpr K sw{F::X87StatusWord, 0}, cw{F::X87ControlWord, 0};
 constexpr U Store = 0x4204492Au, Clear = 0x4204492Du, Reload = 0x4204492Fu, Leave = 0x42044933u,
             Ret = 0x42044934u, All = 0x8D5u;
 std::size_t checks{};
-const char *stage = "initial";
+const char* stage = "initial";
 bool constructed = false;
 std::array<std::size_t, 2> normal_modes{}, constructed_modes{};
 std::set<U> normal_rows, constructed_rows;
 std::function<void(U)> active_trace;
-void check(bool yes, const char *why) {
+
+void check(bool yes, const char* why) {
     ++checks;
     if (!yes)
         throw std::runtime_error(why);
 }
-template <class Fn> void rejected(Fn &&fn, const char *why) {
+
+template <class Fn> void rejected(Fn&& fn, const char* why) {
     bool hit = false;
     try {
         fn();
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
         hit = true;
     }
     check(hit, why);
 }
+
 B bits(W value, U count = 2) {
     B b{};
     b.size = std::uint8_t(count);
@@ -58,36 +62,43 @@ B bits(W value, U count = 2) {
         b.bytes[n] = n < 8 ? std::uint8_t(value >> (8u * n)) : std::uint8_t{0};
     return b;
 }
-std::span<const std::uint8_t> bytes(const B &b) {
+
+std::span<const std::uint8_t> bytes(const B& b) {
     return {b.bytes.data(), b.size};
 }
-W number(const B &b) {
+
+W number(const B& b) {
     W v = 0;
     for (U n = 0; n < b.size && n < 8; ++n)
         v |= W(b.bytes[n]) << (8u * n);
     return v;
 }
-bool same(const B &a, const B &b) {
+
+bool same(const B& a, const B& b) {
     return a.size == b.size && std::equal(a.bytes.begin(), a.bytes.begin() + a.size, b.bytes.begin());
 }
+
 struct Flags {
     U known{}, value{};
-    bool operator==(const Flags &) const = default;
+    bool operator==(const Flags&) const = default;
 };
-Flags flag_bits(CandidateNativeConditionState &flags) {
+
+Flags flag_bits(CandidateNativeConditionState& flags) {
     Flags out{};
     for (U bit : {1u, 4u, 0x10u, 0x40u, 0x80u, 0x800u})
         try {
             out.value |= flags.read(bit);
             out.known |= bit;
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
     return out;
 }
+
 struct Event {
     U site, at, count;
     bool write;
 };
+
 struct Memory final : CandidateStorageEffects {
     std::map<U, std::uint8_t> cells;
     std::vector<std::uint8_t> buffer;
@@ -95,9 +106,11 @@ struct Memory final : CandidateStorageEffects {
     U site{}, prefix{};
     std::optional<U> failed_site, short_site, long_site;
     std::function<void(U, U)> after_write;
+
     std::span<std::uint8_t> bind_bytes(U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no unchecked status-clear alias");
     }
+
     std::span<const std::uint8_t> read_bytes(U at, U count) override {
         events.push_back({site, at, count, false});
         buffer.clear();
@@ -112,6 +125,7 @@ struct Memory final : CandidateStorageEffects {
             buffer.push_back(0xCC);
         return buffer;
     }
+
     void write_bytes(U at, std::span<const std::uint8_t> value) override {
         events.push_back({site, at, U(value.size()), true});
         for (U n = 0; n < value.size(); ++n) {
@@ -123,37 +137,47 @@ struct Memory final : CandidateStorageEffects {
         if (action)
             action(at, U(value.size()));
     }
+
     void put(U at, W value, U count = 4) {
         const auto b = bits(value, count);
         for (U n = 0; n < count; ++n)
             cells[at + n] = b.bytes[n];
     }
+
     W peek(U at, U count = 4) const {
         W v = 0;
         for (U n = 0; n < count; ++n)
             v |= W(cells.at(at + n)) << (8u * n);
         return v;
     }
+
     void erase(U at, U count) {
         for (U n = 0; n < count; ++n)
             cells.erase(at + n);
     }
+
     U allocate_41da7b7c(U) override { throw UnsupportedCandidateNativeAbiPath("unused allocator"); }
+
     void copy_4200c9a0(U, U, U) override { throw UnsupportedCandidateNativeAbiPath("unused copy"); }
+
     void dispose_41da7be5(U, U) override { throw UnsupportedCandidateNativeAbiPath("unused disposal"); }
+
     void dispose_aligned_41da7bf3(U, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("unused aligned disposal");
     }
 };
+
 struct AbiInputs final : CandidateNativeAbiInputs {
     U queries{};
     CandidateNativeCallPhase phase{};
     std::map<R, U> values;
     std::function<void(R)> action;
+
     std::span<const std::uint8_t> stack_bytes_after_call(CandidateNativeCallPhase, U, U) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no returned stack packet");
     }
+
     U register_after_call(CandidateNativeCallPhase actual, R reg) override {
         ++queries;
         if (actual != phase || !values.contains(reg))
@@ -163,45 +187,54 @@ struct AbiInputs final : CandidateNativeAbiInputs {
             callback(reg);
         return values.at(reg);
     }
+
     U exception_chain_head_at_entry() override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("unused FS0");
     }
+
     U exception_chain_head_after_call(CandidateNativeCallPhase) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("unused returned FS0");
     }
 };
+
 struct FpInputs final : CandidateNativeFpInputs {
     std::optional<std::uint8_t> low, high;
     std::array<std::uint8_t, 16> buffer{};
+
     struct Read {
         K key;
         U offset, count;
     };
+
     std::vector<Read> reads;
+
     std::span<const std::uint8_t> bytes_at_entry(K key, U at, U count) override {
         reads.push_back({key, at, count});
         if (key != sw || at + count > 2)
             throw UnsupportedCandidateNativeAbiPath("unavailable unrelated FP input");
         for (U n = 0; n < count; ++n) {
-            const auto &value = at + n == 0 ? low : high;
+            const auto& value = at + n == 0 ? low : high;
             if (!value)
                 throw UnsupportedCandidateNativeAbiPath("missing pre-clear status byte");
             buffer[n] = *value;
         }
         return {buffer.data(), count};
     }
+
     std::span<const std::uint8_t> bytes_after_call(CandidateNativeCallPhase, K, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no opaque FP outcome");
     }
 };
+
 struct Backend final : CandidateNativeFpInstructionBackend {
     std::vector<I> requests;
     U cleared_status = 0x5A00u;
     bool malformed_store = false, malformed_clear = false;
-    std::function<void(const I &, const CandidateNativeFpReadView &)> action;
-    E prepare_instruction(const I &i, const CandidateNativeFpReadView &before) override {
+    std::function<void(const I&, const CandidateNativeFpReadView&)> action;
+
+    E prepare_instruction(const I& i, const CandidateNativeFpReadView& before) override {
         requests.push_back(i);
         check(i.opcode == O::FnstswMemory16 || i.opcode == O::Fnclex,
               "exact no-wait forms only; no WAIT or numerical opcode");
@@ -227,7 +260,8 @@ struct Backend final : CandidateNativeFpInstructionBackend {
         return e;
     }
 };
-const std::array<K, 25> &fields() {
+
+const std::array<K, 25>& fields() {
     static const auto out = [] {
         std::array<K, 25> keys{};
         U n = 0;
@@ -239,13 +273,14 @@ const std::array<K, 25> &fields() {
         for (U p = 0; p < 8; ++p)
             keys[n++] = {F::XmmRegister, std::uint8_t(p)};
         keys[n++] = {F::Mxcsr, 0};
-        for (F f : {F::X87Opcode, F::X87InstructionPointer, F::X87InstructionSelector, F::X87DataPointer,
-                    F::X87DataSelector})
+        for (F f : {F::X87Opcode, F::X87InstructionPointer, F::X87InstructionSelector,
+                    F::X87DataPointer, F::X87DataSelector})
             keys[n++] = {f, 0};
         return keys;
     }();
     return out;
 }
+
 U width(K key) {
     return key.field == F::X87PhysicalRegister ? 10u
            : key.field == F::XmmRegister       ? 16u
@@ -254,6 +289,7 @@ U width(K key) {
                ? 4u
                : 2u;
 }
+
 struct Case {
     Memory memory;
     AbiInputs abi;
@@ -267,6 +303,7 @@ struct Case {
     std::optional<U> stored_token;
     CandidateNativeCallBoundary call{};
     std::function<void(U)> on_row;
+
     explicit Case(U old = 0x9FE1u, U after = 0x5A00u, U residue = 0, Flags initial = {All, 0x895u})
         : cpu(memory, {0xE0000, 0x120000, "authored status-clear CPU-stack envelope"}, abi, 44924),
           fp(input, 44924), flags(44924), unavailable(cpu.reg(R::Edi)), pre(0x100000u + residue),
@@ -279,7 +316,7 @@ struct Case {
         backend.cleared_status = after;
         if (initial.known)
             flags.apply({initial.known, initial.value, 0});
-        backend.action = [&](const I &i, const CandidateNativeFpReadView &before) {
+        backend.action = [&](const I& i, const CandidateNativeFpReadView& before) {
             memory.site = i.origin.evidence_instruction;
             check(!i.origin.virtual_instruction && !i.origin.code_selector && !i.origin.data_selector &&
                       !i.origin.x87_opcode,
@@ -299,10 +336,12 @@ struct Case {
             }
         };
     }
+
     void enter() {
         call = cpu.begin_call(0x420277E8u, 5);
         memory.events.clear();
     }
+
     void run(bool observed) {
         ++(constructed ? constructed_modes : normal_modes)[observed ? 1u : 0u];
         active_trace = [&](U pc) {
@@ -321,10 +360,12 @@ struct Case {
         }
         active_trace = {};
     }
+
     void set(K key, U value) {
         const auto b = bits(value);
         fp.write_field(key, 0, bytes(b));
     }
+
     void full() {
         for (K key : fields())
             if (key != sw) {
@@ -334,21 +375,25 @@ struct Case {
                 fp.write_field(key, 0, bytes(b));
             }
     }
+
     std::array<B, 25> snapshot() {
         std::array<B, 25> out{};
         for (U n = 0; n < out.size(); ++n)
             out[n] = fp.read_field(fields()[n], 0, width(fields()[n]));
         return out;
     }
+
     void no_unused_inputs() {
         check(std::all_of(input.reads.begin(), input.reads.end(),
-                          [](const auto &r) { return r.key == sw && r.offset + r.count <= 2; }),
+                          [](const auto& r) { return r.key == sw && r.offset + r.count <= 2; }),
               "only actual status bytes are acquired, never CW/tag/raw/XMM/MXCSR/environment");
     }
+
     void status_is(U value) {
         check(number(fp.read_field(sw, 0, 2)) == value,
               "live FP status matches the declared separately supplied clear outcome");
     }
+
     void normal(U expected_eax, Flags expected_flags = {All, 0x895u}) {
         check(cpu.reg(R::Eax).read() == expected_eax,
               "full signed EAX comes from the current saved WORD, not post-clear SW");
@@ -368,7 +413,8 @@ struct Case {
         no_unused_inputs();
     }
 };
-void trace(U pc, CandidateNativeAbiState &, CandidateNativeFpState &, CandidateNativeConditionState &) {
+
+void trace(U pc, CandidateNativeAbiState&, CandidateNativeFpState&, CandidateNativeConditionState&) {
     (constructed ? constructed_rows : normal_rows).insert(pc);
     if (active_trace)
         active_trace(pc);
@@ -387,9 +433,11 @@ void anchors() {
             rejected([&] { (void)c.fp.read_field(cw, 0, 2); },
                      "both no-wait forms execute with unavailable CW even for pending pre-status");
         }
+
     struct Anchor {
         U before, after, eax;
     };
+
     for (Anchor a : std::array<Anchor, 3>{{{0x0000u, 0x4700u, 0x00000000u},
                                            {0xFFFFu, 0x3800u, 0xFFFFFFFFu},
                                            {0x4841u, 0x4F00u, 0x00004841u}}})
@@ -500,7 +548,7 @@ void current_state() {
         c.run(true);
         c.normal(0xFFFF9FE1u);
         check(std::none_of(c.memory.events.begin(), c.memory.events.end(),
-                           [](const Event &e) { return e.site == Store && !e.write; }),
+                           [](const Event& e) { return e.site == Store && !e.write; }),
               "status publication never reads old destination WORD bytes");
     }
     {
@@ -541,7 +589,8 @@ void failed_publication_and_clear() {
             c.memory.failed_site = Store;
             c.memory.prefix = prefix;
             c.enter();
-            rejected([&] { c.run(observed); }, "failed pre-clear status publication stops before clear");
+            rejected([&] { c.run(observed); },
+                     "failed pre-clear status publication stops before clear");
             check(c.backend.requests.size() == 1 && c.backend.requests[0].opcode == O::FnstswMemory16,
                   "a failed status store never issues FNCLEX");
             check(c.memory.peek(c.call.entry_esp - 8u) == (prefix == 0 ? 0xA1B2C3D4u : 0xA1B2C3E1u),
@@ -624,7 +673,7 @@ void failed_publication_and_clear() {
     {
         Case c;
         const auto original = c.backend.action;
-        c.backend.action = [&](const I &i, const CandidateNativeFpReadView &before) {
+        c.backend.action = [&](const I& i, const CandidateNativeFpReadView& before) {
             original(i, before);
             if (i.opcode == O::Fnclex)
                 c.flags.apply({1, 1, 0});
@@ -739,11 +788,11 @@ int main() {
         std::cout << "Status clear: " << checks << " checks passed; normal invocations "
                   << normal_modes[0] + normal_modes[1] << " (ordinary " << normal_modes[0]
                   << ", observed " << normal_modes[1] << "); constructed invocations "
-                  << constructed_modes[0] + constructed_modes[1] << " (ordinary " << constructed_modes[0]
-                  << ", observed " << constructed_modes[1] << "); original rows " << normal_rows.size()
-                  << "; native execution 0\n";
+                  << constructed_modes[0] + constructed_modes[1] << " (ordinary "
+                  << constructed_modes[0] << ", observed " << constructed_modes[1]
+                  << "); original rows " << normal_rows.size() << "; native execution 0\n";
         return 0;
-    } catch (const std::exception &error) {
+    } catch (const std::exception& error) {
         std::cerr << "Status clear " << stage << " after " << checks << ": " << error.what() << '\n';
         return 1;
     }

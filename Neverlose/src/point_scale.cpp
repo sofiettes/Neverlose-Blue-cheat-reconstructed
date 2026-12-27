@@ -7,18 +7,18 @@ std::uint32_t point_scale_fstp32_bits_ordinary(std::uint32_t value) noexcept {
     return value;
 }
 
-UnsupportedPointScalePath::UnsupportedPointScalePath(const char* reason)
-    : std::runtime_error(reason) {}
+UnsupportedPointScalePath::UnsupportedPointScalePath(const char* reason) : std::runtime_error(reason) {
+}
 
-std::uint32_t point_scale_load_bits_ordinary(PointScalarToken actor,
-    PointScaleEffects& effects) {
+std::uint32_t point_scale_load_bits_ordinary(PointScalarToken actor, PointScaleEffects& effects) {
     const auto state_offset = effects.state_offset();
     if (effects.read_word(actor, state_offset) != 0) {
         const auto metadata_offset = effects.metadata_offset();
         if (metadata_offset == 0)
             throw UnsupportedPointScalePath("uninitialized native point-scale metadata cache");
         const auto cell = effects.read_word(actor, metadata_offset);
-        if (cell == 0) return 0x3F800000u;
+        if (cell == 0)
+            return 0x3F800000u;
         const auto metadata = effects.read_word(cell, 0);
         if (metadata == 0 || effects.read_word(metadata, 0x9C) != 1)
             return 0x3F800000u;
@@ -27,8 +27,7 @@ std::uint32_t point_scale_load_bits_ordinary(PointScalarToken actor,
     return effects.read_word(actor, scale_offset);
 }
 
-std::uint32_t point_scale_return_bits_ordinary(PointScalarToken actor,
-    PointScaleEffects& effects) {
+std::uint32_t point_scale_return_bits_ordinary(PointScalarToken actor, PointScaleEffects& effects) {
     return point_scale_fstp32_bits_ordinary(point_scale_load_bits_ordinary(actor, effects));
 }
 

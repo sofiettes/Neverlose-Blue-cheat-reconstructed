@@ -8,11 +8,11 @@ namespace fc {
 // CALL site/length/phase/stack/GP/FP identity remains in actual_call.
 class RuntimeMathErrorContextComposedNativeUnresolvedCallBindings {
 public:
-    virtual ~RuntimeMathErrorContextComposedNativeUnresolvedCallBindings()=default;
+    virtual ~RuntimeMathErrorContextComposedNativeUnresolvedCallBindings() = default;
     virtual void unresolved_direct_call(std::uint32_t evidence_callee_entry,
-        const CandidateNativeMathReporterContext& actual_call)=0;
+                                        const CandidateNativeMathReporterContext& actual_call) = 0;
     virtual void unresolved_indirect_call(std::uint32_t captured_target,
-        const CandidateNativeMathReporterContext& actual_call)=0;
+                                          const CandidateNativeMathReporterContext& actual_call) = 0;
 };
 
 // One required, caller-owned actual-lower binding for the complete composed

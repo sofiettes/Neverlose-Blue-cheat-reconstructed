@@ -9,19 +9,22 @@ namespace {
 using U = std::uint32_t;
 using R = CandidateNativeRegister;
 using Op = CandidateNativeFpOpcode;
-[[noreturn]] void reject(const char *reason) {
+
+[[noreturn]] void reject(const char* reason) {
     throw UnsupportedCandidateNativeAbiPath(reason);
 }
-void push_register(CandidateNativeAbiState &cpu, R source) {
+
+void push_register(CandidateNativeAbiState& cpu, R source) {
     const auto stack = cpu.reg(R::Esp);
     const auto value = cpu.reg(source);
     const U token = stack.read();
     const U captured = value.read();
     cpu.push_word_with_captured_esp(token, captured);
 }
-void instruction(U site, Op opcode, CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-                 CandidateNativeConditionState &conditions,
-                 CandidateNativeFpInstructionBackend &backend) {
+
+void instruction(U site, Op opcode, CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                 CandidateNativeConditionState& conditions,
+                 CandidateNativeFpInstructionBackend& backend) {
     CandidateNativeFpInstruction request{};
     request.opcode = opcode;
     request.origin.evidence_instruction = site;
@@ -39,11 +42,11 @@ void instruction(U site, Op opcode, CandidateNativeAbiState &cpu, CandidateNativ
 }
 } // namespace
 
-void clear_runtime_math_status_42044924_ordinary(const CandidateNativeCallBoundary &call,
-                                                 CandidateNativeAbiState &cpu,
-                                                 CandidateNativeFpState &fp,
-                                                 CandidateNativeConditionState &conditions,
-                                                 CandidateNativeFpInstructionBackend &backend) {
+void clear_runtime_math_status_42044924_ordinary(const CandidateNativeCallBoundary& call,
+                                                 CandidateNativeAbiState& cpu,
+                                                 CandidateNativeFpState& fp,
+                                                 CandidateNativeConditionState& conditions,
+                                                 CandidateNativeFpInstructionBackend& backend) {
     (void)cpu.primitive_context(call);
     if (cpu.reg(R::Esp).read() != call.entry_esp)
         reject("status clear entry ESP differs from its issued CALL");

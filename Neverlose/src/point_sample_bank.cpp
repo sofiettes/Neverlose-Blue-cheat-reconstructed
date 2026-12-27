@@ -6,22 +6,25 @@
 namespace fc {
 namespace {
 using Lane = __m128;
+
 Lane scalar(std::uint32_t value) noexcept {
     return _mm_castsi128_ps(_mm_cvtsi32_si128(std::bit_cast<std::int32_t>(value)));
 }
+
 std::uint32_t bits(Lane value) noexcept {
     return std::bit_cast<std::uint32_t>(_mm_cvtsi128_si32(_mm_castps_si128(value)));
 }
+
 double widen(std::uint32_t value) noexcept {
     return _mm_cvtsd_f64(_mm_cvtss_sd(_mm_setzero_pd(), scalar(value)));
 }
 }
 
 UnsupportedPointSamplePath::UnsupportedPointSamplePath(const char* reason)
-    : std::runtime_error(reason) {}
+    : std::runtime_error(reason) {
+}
 
-void initialize_point_sample_bank_ordinary(PointSampleBank& bank,
-    PointSampleInitEffects& effects) {
+void initialize_point_sample_bank_ordinary(PointSampleBank& bank, PointSampleInitEffects& effects) {
     const auto observed = static_cast<std::uint8_t>(effects.query_mode() != 0);
     if (bank.cached_mode != observed) {
         bank.cached_mode = static_cast<std::uint8_t>(effects.query_mode() != 0);
@@ -52,9 +55,9 @@ void initialize_point_sample_bank_ordinary(PointSampleBank& bank,
     }
 }
 
-PointScalarBits2 calculate_point_sample_ordinary(const PointSampleRows& rows,
-    PointScalarToken actor, std::uint32_t index, std::uint32_t argument_bits,
-    PointSampleValueEffects& effects) {
+PointScalarBits2 calculate_point_sample_ordinary(const PointSampleRows& rows, PointScalarToken actor,
+                                                 std::uint32_t index, std::uint32_t argument_bits,
+                                                 PointSampleValueEffects& effects) {
     if (index >= rows.size())
         throw UnsupportedPointSamplePath("unsupported native sample row");
     auto first = scalar(rows[index][0]);
@@ -81,8 +84,8 @@ PointScalarBits2 calculate_point_sample_ordinary(const PointSampleRows& rows,
     return {bits(_mm_add_ss(second_x, first_x)), bits(_mm_add_ss(second_y, first_y))};
 }
 
-void build_point_sample_pairs_ordinary(const PointSampleRows& rows,
-    PointSamplePairs& output, PointSampleWriterEffects& effects) {
+void build_point_sample_pairs_ordinary(const PointSampleRows& rows, PointSamplePairs& output,
+                                       PointSampleWriterEffects& effects) {
     for (std::uint32_t sample = 0; sample != 128; ++sample) {
         const auto index = effects.seed_index(sample);
         const auto actor = effects.current_actor();

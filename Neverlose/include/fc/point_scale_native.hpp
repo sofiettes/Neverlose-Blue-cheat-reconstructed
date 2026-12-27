@@ -8,8 +8,7 @@ namespace fc {
 class PointScaleNativeData {
 public:
     virtual ~PointScaleNativeData() = default;
-    virtual std::uint32_t tls_array_word_for_fs2c_load(
-        std::uint32_t instruction) = 0;
+    virtual std::uint32_t tls_array_word_for_fs2c_load(std::uint32_t instruction) = 0;
 };
 
 // Complete selected64-row initialized-cache source413F77E0, including its
@@ -21,8 +20,8 @@ public:
 // full x87 status/traps, unwind and other ST0 consumers remain unrepresented.
 // Missing initialized successors fail at their reached branch with the source
 // prefix intact. No implicit cleanup, logical getter or property binding runs.
-std::uint32_t point_scale_fstp32_with_abi_ordinary(
-    const CandidateNativeCallBoundary& entered_call,
-    CandidateNativeAbiState& abi, PointScaleNativeData& data);
+std::uint32_t point_scale_fstp32_with_abi_ordinary(const CandidateNativeCallBoundary& entered_call,
+                                                   CandidateNativeAbiState& abi,
+                                                   PointScaleNativeData& data);
 
 } // namespace fc

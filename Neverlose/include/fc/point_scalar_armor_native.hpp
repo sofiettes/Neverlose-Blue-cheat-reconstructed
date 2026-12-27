@@ -2,6 +2,7 @@
 #include "fc/candidate_native_abi.hpp"
 #include "fc/candidate_native_fp.hpp"
 #include "fc/candidate_resource_native.hpp"
+
 namespace fc {
 class CandidateEntryStateNativeData;
 class WrapperInstructionOperands;
@@ -15,18 +16,20 @@ class PointScalarArmorNativeEffects {
 public:
     virtual ~PointScalarArmorNativeEffects() = default;
     virtual void actor_virtual24_from_target(const CandidateNativePrimitiveEntry&,
-        const CandidateNativeFpReadView& immutable_entry_fp,
-        std::uint32_t captured_table,std::uint32_t captured_target) = 0;
+                                             const CandidateNativeFpReadView& immutable_entry_fp,
+                                             std::uint32_t captured_table,
+                                             std::uint32_t captured_target) = 0;
     virtual void actor_virtual28_from_target(const CandidateNativePrimitiveEntry&,
-        const CandidateNativeFpReadView& immutable_entry_fp,
-        std::uint32_t captured_table,std::uint32_t captured_target) = 0;
+                                             const CandidateNativeFpReadView& immutable_entry_fp,
+                                             std::uint32_t captured_table,
+                                             std::uint32_t captured_target) = 0;
     virtual void register_atexit_41da7e9b(const CandidateNativePrimitiveEntry&,
-        const CandidateNativeFpReadView& immutable_entry_fp) = 0;
+                                          const CandidateNativeFpReadView& immutable_entry_fp) = 0;
     // Exact41BC0660 diagnostic algorithm remains explicitly unreconstructed.
     // Four actual PUSH arguments and all referenced buffers are physical cells;
     // no typed string/status/result, nonzero-result assumption or blanket core call.
     virtual void diagnostic_formatter_41bc0660(const CandidateNativePrimitiveEntry&,
-        const CandidateNativeFpReadView& immutable_entry_fp) = 0;
+                                               const CandidateNativeFpReadView& immutable_entry_fp) = 0;
 };
 
 // Complete selected779 cold+warm41 36CC20 source on the exact eight offset-guard
@@ -37,8 +40,7 @@ public:
 // enter their actual default SOURCE bodies, with no outer opaque completion.
 // Header/footer reuse the resource's two actual void CRT methods.
 void armor_predicate_4136cc20_with_abi_ordinary(
-    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
-    CandidateNativeFpState&,CandidateNativeConditionState&,
-    CandidateEntryStateNativeData&,CandidateResourceCrtNativeEffects&,
-    PointScalarArmorNativeEffects&,WrapperInstructionOperands&);
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
+    PointScalarArmorNativeEffects&, WrapperInstructionOperands&);
 }

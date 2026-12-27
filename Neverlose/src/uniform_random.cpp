@@ -11,39 +11,49 @@ void ProfileUniformRandom::seed(std::int32_t value) noexcept {
     state_.state = std::bit_cast<std::int32_t>(0u - magnitude);
     state_.output = 0;
 }
+
 std::int32_t ProfileUniformRandom::step(std::int32_t value) noexcept {
     const auto quotient = value / 127773;
     auto next = 16807 * (value - quotient * 127773) - 2836 * quotient;
-    if (next < 0) next += 2147483647;
+    if (next < 0)
+        next += 2147483647;
     return next;
 }
+
 std::uint32_t ProfileUniformRandom::generate() {
     ++state_.generation_calls;
     if (state_.state <= 0 || state_.output == 0) {
         auto candidate = std::bit_cast<std::int32_t>(0u - std::bit_cast<std::uint32_t>(state_.state));
-        if (candidate < 1) candidate = 1;
+        if (candidate < 1)
+            candidate = 1;
         state_.state = candidate;
         for (int slot = 39; slot >= 0; --slot) {
             state_.state = step(state_.state);
-            if (slot < 32) state_.shuffle[static_cast<unsigned>(slot)] = static_cast<std::uint32_t>(state_.state);
+            if (slot < 32)
+                state_.shuffle[static_cast<unsigned>(slot)] = static_cast<std::uint32_t>(state_.state);
         }
         state_.output = state_.shuffle[0];
     }
     state_.state = step(state_.state);
     const auto index = state_.output / 0x4000000u;
-    if (index >= state_.shuffle.size()) throw std::logic_error("default-stream shuffle invariant failed");
+    if (index >= state_.shuffle.size())
+        throw std::logic_error("default-stream shuffle invariant failed");
     state_.output = state_.shuffle[index];
     state_.shuffle[index] = static_cast<std::uint32_t>(state_.state);
     return state_.output;
 }
+
 std::int32_t ProfileUniformRandom::integer(std::int32_t low, std::int32_t high) {
     const auto low_word = std::bit_cast<std::uint32_t>(low);
     const auto delta = std::bit_cast<std::uint32_t>(high) - low_word;
     const auto range = delta + 1u;
-    if (range <= 1u || delta > 0x7fffffffu) return low;
+    if (range <= 1u || delta > 0x7fffffffu)
+        return low;
     const auto limit = 0x7fffffffu - (0x80000000u % range);
     std::uint32_t value;
-    do { value = generate(); } while (value > limit);
+    do {
+        value = generate();
+    } while (value > limit);
     return std::bit_cast<std::int32_t>(low_word + value % range);
 }
 

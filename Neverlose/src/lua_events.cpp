@@ -20,7 +20,12 @@ constexpr char voice_context_metatable[] = "fc.candidate.VoiceCallContext";
 constexpr std::uint32_t voice_context_magic = 0x56433230u;
 // Exact UTF-8 global name read by the native protected-function constructor.
 constexpr char voice_error_handler_key[] = "sol.\xF0\x9F\x94\xA9";
-struct Name { std::uint32_t hash; std::uint32_t length; };
+
+struct Name {
+    std::uint32_t hash;
+    std::uint32_t length;
+};
+
 struct VoiceSetupFailure {};
 
 struct VoiceLuaContext {
@@ -30,6 +35,7 @@ struct VoiceLuaContext {
     bool active{};
     bool callback_completed{};
 };
+
 static_assert(std::is_trivially_destructible_v<VoiceLuaContext>);
 
 // Allocating Lua calls run before C++ owners exist or inside a protected Lua
@@ -68,7 +74,8 @@ int find_function(lua_State* state, int vector, int count) {
         lua_rawgeti(state, -1, 1);
         const bool equal = lua_rawequal(state, -1, 2) != 0;
         lua_pop(state, 2);
-        if (equal) return index;
+        if (equal)
+            return index;
     }
     return 0;
 }
@@ -97,16 +104,19 @@ int edit(lua_State* state, int mode) {
     const auto* name = event_name(state);
     function_argument(state);
     const int vector = vector_for(state, name->hash, mode != 0);
-    if (lua_isnil(state, vector)) return 0;
+    if (lua_isnil(state, vector))
+        return 0;
     const int count = callback_count(state, vector);
     const int index = find_function(state, vector, count);
     if (index != 0) {
-        if (mode != 1) erase_function(state, vector, index, count);
+        if (mode != 1)
+            erase_function(state, vector, index, count);
     } else if (mode != 0) {
         lua_getfield(state, lua_upvalueindex(1), "next_entry");
         const auto token = static_cast<std::uint64_t>(lua_tonumber(state, -1));
         lua_pop(state, 1);
-        if (token > max_entry) return luaL_error(state, "candidate Event registration IDs exhausted");
+        if (token > max_entry)
+            return luaL_error(state, "candidate Event registration IDs exhausted");
         // Reserve the ID before publishing an entry; failed allocation leaves a gap.
         lua_pushnumber(state, static_cast<lua_Number>(token + 1));
         lua_setfield(state, lua_upvalueindex(1), "next_entry");
@@ -121,8 +131,14 @@ int edit(lua_State* state, int mode) {
     }
     return 0;
 }
-int set(lua_State* state) { return edit(state, 1); }
-int unset(lua_State* state) { return edit(state, 0); }
+
+int set(lua_State* state) {
+    return edit(state, 1);
+}
+
+int unset(lua_State* state) {
+    return edit(state, 0);
+}
 
 int callable(lua_State* state) {
     const auto* name = event_name(state);
@@ -132,7 +148,8 @@ int callable(lua_State* state) {
         lua_pushinteger(state, lua_isnil(state, vector) ? 0 : callback_count(state, vector));
         return 1;
     }
-    if (arguments == 2) return edit(state, 2);
+    if (arguments == 2)
+        return edit(state, 2);
     if (arguments == 3) {
         if (lua_type(state, 3) != LUA_TBOOLEAN)
             return luaL_error(state, "candidate Event explicit toggle requires a boolean");
@@ -142,13 +159,13 @@ int callable(lua_State* state) {
 }
 
 bool manual_skip(std::uint32_t hash) noexcept {
-    constexpr std::uint32_t hashes[] = {
-        0x987aff41u, 0x9c62a07fu, 0xb1db03abu, 0xd3793758u, 0xd7e8e984u,
-        0xdc09e123u, 0xfc460361u, 0x03b7c8c4u, 0x087391cau, 0x16422f92u,
-        0x192ccfe5u, 0x1a0e622eu, 0x1bf01450u, 0x2b687d4au, 0x2ecdb4b7u,
-        0x3647f691u, 0x76c9fe3bu
-    };
-    for (const auto value : hashes) if (hash == value) return true;
+    constexpr std::uint32_t hashes[] = {0x987aff41u, 0x9c62a07fu, 0xb1db03abu, 0xd3793758u, 0xd7e8e984u,
+                                        0xdc09e123u, 0xfc460361u, 0x03b7c8c4u, 0x087391cau, 0x16422f92u,
+                                        0x192ccfe5u, 0x1a0e622eu, 0x1bf01450u, 0x2b687d4au, 0x2ecdb4b7u,
+                                        0x3647f691u, 0x76c9fe3bu};
+    for (const auto value : hashes)
+        if (hash == value)
+            return true;
     return false;
 }
 
@@ -176,8 +193,7 @@ int voice_callback_trampoline(lua_State* state) noexcept {
     lua_pushvalue(state, 1);
     lua_pushvalue(state, writer);
     const int error_handler = lua_isnil(state, 2) ? 0 : 2;
-    context->status = static_cast<std::uint32_t>(
-        lua_pcall(state, 1, LUA_MULTRET, error_handler));
+    context->status = static_cast<std::uint32_t>(lua_pcall(state, 1, LUA_MULTRET, error_handler));
     context->callback_completed = true;
     // Keep all callback returns (or its error object) until the send/result cleanup.
     return lua_gettop(state) - writer;
@@ -185,15 +201,18 @@ int voice_callback_trampoline(lua_State* state) noexcept {
 
 class LuaVoiceEffects final : public VoiceCallEffects {
 public:
-    LuaVoiceEffects(lua_State* state, VoiceCallTransport& transport,
-                    VoiceLuaContext& context, int writer, int closure,
-                    int lookup, int callback, int setup_error, int top) noexcept
-        : state_(state), transport_(transport), context_(context),
-          writer_(writer), closure_(closure), lookup_(lookup), callback_(callback),
-          setup_error_(setup_error), top_(top) {}
+    LuaVoiceEffects(lua_State* state, VoiceCallTransport& transport, VoiceLuaContext& context,
+                    int writer, int closure, int lookup, int callback, int setup_error,
+                    int top) noexcept
+        : state_(state), transport_(transport), context_(context), writer_(writer), closure_(closure),
+          lookup_(lookup), callback_(callback), setup_error_(setup_error), top_(top) {}
+
     bool engine_present() override { return transport_.engine_present(); }
+
     bool engine_ready() override { return transport_.engine_ready(); }
+
     bool acquire_channel() override { return transport_.acquire_channel(); }
+
     std::uint32_t invoke_callback(ResearchBitWriter20& writer) override {
         context_.writer = &writer;
         context_.active = true;
@@ -202,35 +221,43 @@ public:
         // Handler lookup can invoke a globals-table metamethod; protect it and
         // preserve native timing rather than capturing it before the gates.
         lua_pushvalue(state_, lookup_);
-        if (lua_pcall(state_, 0, 1, 0) != 0) setup_failed();
+        if (lua_pcall(state_, 0, 1, 0) != 0)
+            setup_failed();
         const int handler = lua_gettop(state_);
         lua_pushvalue(state_, closure_);
-        if (callback_) lua_pushvalue(state_, callback_);
-        else lua_pushnil(state_);
+        if (callback_)
+            lua_pushvalue(state_, callback_);
+        else
+            lua_pushnil(state_);
         lua_pushvalue(state_, handler);
         const int status = lua_pcall(state_, 2, LUA_MULTRET, 0);
-        if (status != 0) setup_failed();
+        if (status != 0)
+            setup_failed();
         lua_remove(state_, handler);
         context_.active = false;
         context_.writer = nullptr;
         return context_.status;
     }
-    void log_callback_error(std::uint32_t status) override {
-        transport_.log_callback_error(status);
-    }
+
+    void log_callback_error(std::uint32_t status) override { transport_.log_callback_error(status); }
+
     void cleanup_callback_result() noexcept override {
         // The native writer is stack-backed through message handling. End the
         // candidate lease here, immediately before the controller's writer dies.
         retire_borrowed_bit_writer_candidate(state_, writer_);
         lua_settop(state_, top_);
     }
+
     void construct_message(const ResearchVoiceMessage20& value) noexcept override {
         transport_.construct_message(value);
     }
+
     void send_message(bool reliable, bool voice) noexcept override {
         transport_.send_message(reliable, voice);
     }
+
     void destroy_message() noexcept override { transport_.destroy_message(); }
+
 private:
     [[noreturn]] void setup_failed() {
         // Keep the Lua error object rooted until the session owner has gone.
@@ -240,6 +267,7 @@ private:
         context_.writer = nullptr;
         throw VoiceSetupFailure{};
     }
+
     lua_State* state_;
     VoiceCallTransport& transport_;
     VoiceLuaContext& context_;
@@ -258,7 +286,8 @@ int voice_call(lua_State* state) {
     auto* backend = static_cast<LuaVoiceCallBackend*>(lua_touserdata(state, -1));
     lua_pop(state, 1);
     if (!backend)
-        return luaL_error(state, "special native Event call path is not reconstructed without a voice backend");
+        return luaL_error(
+            state, "special native Event call path is not reconstructed without a voice backend");
     if (!lua_checkstack(state, 16))
         return luaL_error(state, "candidate voice call stack exhausted");
 
@@ -282,14 +311,19 @@ int voice_call(lua_State* state) {
     {
         try {
             auto session = backend->create_session();
-            if (!session) failure = "candidate voice backend returned no session";
+            if (!session)
+                failure = "candidate voice backend returned no session";
             else {
-                LuaVoiceEffects effects{state, *session, *context, writer, closure,
-                    lookup, original_top >= 2 ? 2 : 0, setup_error, lookup};
+                LuaVoiceEffects effects{
+                    state,       *session, *context, writer, closure, lookup, original_top >= 2 ? 2 : 0,
+                    setup_error, lookup};
                 (void)invoke_voice_call(effects);
             }
-        } catch (const VoiceSetupFailure&) { setup_failed = true; }
-          catch (...) { failure = "candidate voice adapter failed"; }
+        } catch (const VoiceSetupFailure&) {
+            setup_failed = true;
+        } catch (...) {
+            failure = "candidate voice adapter failed";
+        }
     }
     context->active = false;
     context->writer = nullptr;
@@ -301,18 +335,21 @@ int voice_call(lua_State* state) {
         return lua_error(state);
     }
     lua_settop(state, original_top);
-    if (failure) return luaL_error(state, "%s", failure);
+    if (failure)
+        return luaL_error(state, "%s", failure);
     return 0;
 }
 
 int call(lua_State* state) {
     const auto* name = event_name(state);
     const int arguments = lua_gettop(state);
-    if (manual_skip(name->hash)) return 0;
+    if (manual_skip(name->hash))
+        return 0;
     if (name->hash == 0xdb78e17fu)
         return voice_call(state);
     const int vector = vector_for(state, name->hash, false);
-    if (lua_isnil(state, vector)) return 0;
+    if (lua_isnil(state, vector))
+        return 0;
     const int count = callback_count(state, vector);
     lua_createtable(state, count, 0);
     const int snapshot = lua_gettop(state);
@@ -332,7 +369,8 @@ int call(lua_State* state) {
             lua_rawgeti(state, entry, 1);
             for (int argument = 2; argument <= arguments; ++argument)
                 lua_pushvalue(state, argument);
-            if (lua_pcall(state, arguments - 1, 0, 0) != 0) return lua_error(state);
+            if (lua_pcall(state, arguments - 1, 0, 0) != 0)
+                return lua_error(state);
         }
         lua_pop(state, 1);
     }
@@ -357,7 +395,8 @@ int lookup(lua_State* state) {
     for (std::size_t index = 0; index < length; ++index) {
         const auto byte = static_cast<std::uint8_t>(bytes[index]);
         const auto signed_byte = std::bit_cast<std::int8_t>(byte);
-        name->hash = name->hash * 33u + static_cast<std::uint32_t>(static_cast<std::int32_t>(signed_byte));
+        name->hash =
+            name->hash * 33u + static_cast<std::uint32_t>(static_cast<std::int32_t>(signed_byte));
     }
     luaL_getmetatable(state, metatable_name);
     lua_setmetatable(state, -2);
@@ -376,8 +415,10 @@ void install_event_candidate(lua_State* state, LuaVoiceCallBackend* voice_backen
     luaL_newmetatable(state, voice_context_metatable);
     lua_pop(state, 1);
     lua_pushlightuserdata(state, &voice_backend_registry_key);
-    if (voice_backend) lua_pushlightuserdata(state, voice_backend);
-    else lua_pushnil(state);
+    if (voice_backend)
+        lua_pushlightuserdata(state, voice_backend);
+    else
+        lua_pushnil(state);
     lua_rawset(state, LUA_REGISTRYINDEX);
     lua_newtable(state);
     const int map = lua_gettop(state);
@@ -426,7 +467,8 @@ void rollback_event_candidate(lua_State* state, std::uint64_t first_new) noexcep
                 lua_rawgeti(state, -1, 3);
                 const auto token = static_cast<std::uint64_t>(lua_tonumber(state, -1));
                 lua_pop(state, 2);
-                if (token >= first_new) erase_function(state, vector, index, count--);
+                if (token >= first_new)
+                    erase_function(state, vector, index, count--);
             }
         }
         lua_pop(state, 1);

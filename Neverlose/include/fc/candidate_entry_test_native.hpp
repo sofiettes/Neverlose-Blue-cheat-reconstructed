@@ -30,8 +30,9 @@ struct CandidateEntryTestNativeComponents {
 // true MOVAL1 preserves upper24 metadata and false XOREAX defines all32.
 // Caller owns its actual argument stores and issued CALL. No typed overlays,
 // whole-controller/process callback, supplied post-frame or frame reset.
-void candidate_entry_test_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateEntryCollectionEffects&, CandidateEntryTestNativeComponents&,
-    WrapperInstructionOperands&);
+void candidate_entry_test_with_abi_baseline_ordinary(const CandidateNativeCallBoundary&,
+                                                     CandidateNativeAbiState&,
+                                                     CandidateEntryCollectionEffects&,
+                                                     CandidateEntryTestNativeComponents&,
+                                                     WrapperInstructionOperands&);
 } // namespace fc

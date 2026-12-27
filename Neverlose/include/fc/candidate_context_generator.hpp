@@ -30,45 +30,57 @@ public:
     virtual void fill_4200cf20_with_abi(const CandidateContextGeneratorPrimitiveEntry&);
     virtual void copy_4200c9a0_with_abi(const CandidateContextGeneratorPrimitiveEntry&);
     virtual void dispose_41da7be5_with_abi(const CandidateContextGeneratorPrimitiveEntry&);
-    virtual std::uint32_t entity_list_virtual0c_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,std::uint32_t table,std::uint32_t target);
-    virtual std::uint32_t entity_list_virtual10_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,std::uint32_t table,std::uint32_t target);
-    virtual std::uint8_t actor_virtual278_al_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,std::uint32_t table,std::uint32_t target);
-    virtual std::uint32_t actor_index_virtual28_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,std::uint32_t table,std::uint32_t target);
-    virtual std::uint32_t resource_virtual08_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,std::uint32_t table,std::uint32_t target);
-    virtual void surface_virtual10_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,std::uint32_t table,std::uint32_t target);
-    virtual void trace_virtual14_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,std::uint32_t table,std::uint32_t target);
+    virtual std::uint32_t
+    entity_list_virtual0c_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,
+                                               std::uint32_t table, std::uint32_t target);
+    virtual std::uint32_t
+    entity_list_virtual10_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,
+                                               std::uint32_t table, std::uint32_t target);
+    virtual std::uint8_t
+    actor_virtual278_al_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,
+                                             std::uint32_t table, std::uint32_t target);
+    virtual std::uint32_t
+    actor_index_virtual28_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,
+                                               std::uint32_t table, std::uint32_t target);
+    virtual std::uint32_t
+    resource_virtual08_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,
+                                            std::uint32_t table, std::uint32_t target);
+    virtual void surface_virtual10_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,
+                                                        std::uint32_t table, std::uint32_t target);
+    virtual void trace_virtual14_from_target_with_abi(const CandidateContextGeneratorPrimitiveEntry&,
+                                                      std::uint32_t table, std::uint32_t target);
     // Historical ST0->FSTP32 bits; does not assign native EAX.
-    virtual std::uint32_t fmod_42031040_binary32_with_abi(const CandidateContextGeneratorPrimitiveEntry&);
+    virtual std::uint32_t
+    fmod_42031040_binary32_with_abi(const CandidateContextGeneratorPrimitiveEntry&);
     // Actual DWORD from each reached FS:[2C] load. Bind this Calls instance to
     // the containing invocation. Repeated sites consume their next occurrence;
     // no site cache, logical epoch result or later/current host-value fallback.
     virtual std::uint32_t tls_array_word_for_fs2c_load(std::uint32_t instruction);
 
-    virtual std::uint32_t entity_list_virtual0c_from_target(
-        std::uint32_t receiver, std::uint32_t table, std::uint32_t target,
-        std::uint32_t index) = 0;
-    virtual std::uint32_t entity_list_virtual10_from_target(
-        std::uint32_t receiver, std::uint32_t table, std::uint32_t target,
-        std::uint32_t handle) = 0;
-    virtual std::uint8_t actor_virtual278_al_from_target(
-        std::uint32_t receiver, std::uint32_t table, std::uint32_t target) = 0;
-    virtual std::uint32_t actor_index_virtual28_from_target(
-        std::uint32_t receiver, std::uint32_t table, std::uint32_t target) = 0;
-    virtual std::uint32_t resource_virtual08_from_target(
-        std::uint32_t receiver, std::uint32_t table, std::uint32_t target,
-        std::uint32_t signed_index) = 0;
-    virtual void surface_virtual10_from_target(std::uint32_t receiver,
-        std::uint32_t table, std::uint32_t target, std::uint32_t signed_index,
-        std::uint32_t word1, std::uint32_t word2, std::uint32_t word3,
-        std::uint32_t word4) = 0;
-    virtual void trace_virtual14_from_target(std::uint32_t receiver,
-        std::uint32_t table, std::uint32_t target, std::uint32_t ray,
-        std::uint32_t mask, std::uint32_t filter,
-        std::uint32_t output) = 0;
+    virtual std::uint32_t entity_list_virtual0c_from_target(std::uint32_t receiver, std::uint32_t table,
+                                                            std::uint32_t target,
+                                                            std::uint32_t index) = 0;
+    virtual std::uint32_t entity_list_virtual10_from_target(std::uint32_t receiver, std::uint32_t table,
+                                                            std::uint32_t target,
+                                                            std::uint32_t handle) = 0;
+    virtual std::uint8_t actor_virtual278_al_from_target(std::uint32_t receiver, std::uint32_t table,
+                                                         std::uint32_t target) = 0;
+    virtual std::uint32_t actor_index_virtual28_from_target(std::uint32_t receiver, std::uint32_t table,
+                                                            std::uint32_t target) = 0;
+    virtual std::uint32_t resource_virtual08_from_target(std::uint32_t receiver, std::uint32_t table,
+                                                         std::uint32_t target,
+                                                         std::uint32_t signed_index) = 0;
+    virtual void surface_virtual10_from_target(std::uint32_t receiver, std::uint32_t table,
+                                               std::uint32_t target, std::uint32_t signed_index,
+                                               std::uint32_t word1, std::uint32_t word2,
+                                               std::uint32_t word3, std::uint32_t word4) = 0;
+    virtual void trace_virtual14_from_target(std::uint32_t receiver, std::uint32_t table,
+                                             std::uint32_t target, std::uint32_t ray,
+                                             std::uint32_t mask, std::uint32_t filter,
+                                             std::uint32_t output) = 0;
     // Exact historical ST0->FSTP32 bits, with binary32 input widened only at
     // the native CVTSS2SD. No additional host double-rounding is introduced.
-    virtual std::uint32_t fmod_42031040_binary32(double value,
-        double modulus) = 0;
+    virtual std::uint32_t fmod_42031040_binary32(double value, double modulus) = 0;
 };
 
 struct CandidateContextGeneratorComponents {
@@ -85,17 +97,16 @@ struct CandidateContextGeneratorComponents {
 // compensate native RET8/RET4 with SUBESP8/SUBESP4 respectively. Pure child-frame
 // acquisition occurs lazily at each actual call and preserves these aliases.
 void generate_candidate_context_history_baseline_ordinary(
-    std::uint32_t receiver, std::uint32_t steps,
-    CandidateCollectionCallFrame frame, CandidateStorageEffects& storage,
-    CandidateEntryCollectionEffects& common,
-    CandidateContextGeneratorComponents& components,
-    WrapperInstructionOperands& operands);
+    std::uint32_t receiver, std::uint32_t steps, CandidateCollectionCallFrame frame,
+    CandidateStorageEffects& storage, CandidateEntryCollectionEffects& common,
+    CandidateContextGeneratorComponents& components, WrapperInstructionOperands& operands);
 
 // Complete37-row42026D1B. The high WORD is read before any conditional low-WORD
 // read. Every EAX bit is defined:0 zero,1 infinity,2 NaN,FFFFFFFF normal finite,
 // FFFFFFFE subnormal. This preserves raw return bits, not merely AX or a bool.
-std::uint32_t candidate_context_float_classification_return_bits_ordinary(
-    std::uint32_t value_pointer, CandidateStorageEffects& storage);
+std::uint32_t
+candidate_context_float_classification_return_bits_ordinary(std::uint32_t value_pointer,
+                                                            CandidateStorageEffects& storage);
 
 // Initialized property epochs and the original successful-wrapper spoof block
 // are required only at their reached native sites. The movement graph retains
@@ -107,8 +118,10 @@ std::uint32_t candidate_context_float_classification_return_bits_ordinary(
 } // namespace fc
 
 namespace fc {
-void generate_candidate_context_history_with_abi_ordinary(
-    const CandidateNativeCallBoundary&, std::uint32_t parent_stack_origin,
-    CandidateNativeAbiState&, CandidateEntryCollectionEffects&,
-    CandidateContextGeneratorComponents&, WrapperInstructionOperands&);
+void generate_candidate_context_history_with_abi_ordinary(const CandidateNativeCallBoundary&,
+                                                          std::uint32_t parent_stack_origin,
+                                                          CandidateNativeAbiState&,
+                                                          CandidateEntryCollectionEffects&,
+                                                          CandidateContextGeneratorComponents&,
+                                                          WrapperInstructionOperands&);
 }

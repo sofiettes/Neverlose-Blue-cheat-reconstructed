@@ -13,14 +13,16 @@ void blend_tests() {
     const ResolverStudioModel m{t.bytes};
     const auto clips = resolver_sequence_blend_ordinary(m, 0, p);
     for (U i = 0; i < clips.size(); ++i) {
-        check(clips[i].index == static_cast<int>(i) && clips[i].offset == t.anim + 100 * i, "clip address");
+        check(clips[i].index == static_cast<int>(i) && clips[i].offset == t.anim + 100 * i,
+              "clip address");
         check(clips[i].weight == (i % 2 ? 0.125f : 0.375f), "bilinear weights");
     }
     check(resolver_sequence_rate_ordinary(m, 0, p) == 2.25f, "weighted rate");
     check(resolver_sequence_motion_ordinary(m, 0, p) == Vec{2.25f}, "weighted vector");
     check(resolver_sequence_motion_ordinary(m, 1, p) == Vec{4}, "unused pose axes");
     check(resolver_sequence_motion_ordinary(m, 2, p) == Vec{} &&
-          resolver_sequence_motion_ordinary(m, -1, p) == Vec{}, "invalid sequence");
+              resolver_sequence_motion_ordinary(m, -1, p) == Vec{},
+          "invalid sequence");
     t.put(t.anim + 16, 1);
     check(resolver_sequence_rate_ordinary(m, 0, p) == 1.875f, "one frame ignored");
     t.put(t.seq + 0x44, 3);
@@ -87,53 +89,67 @@ void layers_and_groups() {
     check(resolver_sequence_motion_ordinary(vm, 1, p) == Vec{1.9375f}, "included movement and layer");
     check(resolver_sequence_rate_ordinary(vm, 1, p) == 1.9375f, "included rate");
     bool threw = false;
-    try { (void)resolver_sequence_rate_ordinary({std::span(t.bytes).first(0x350)}, 0, p); }
-    catch (const std::out_of_range&) { threw = true; }
+    try {
+        (void)resolver_sequence_rate_ordinary({std::span(t.bytes).first(0x350)}, 0, p);
+    } catch (const std::out_of_range&) {
+        threw = true;
+    }
     check(threw, "invalid clip treated as missing");
 }
 
 struct StudioCase : ResolverStudioSamples {
     Case storage;
+
     explicit StudioCase(const ResolverStudioModel& studio) : ResolverStudioSamples(model, studio) {
         storage.put(object + 0x9960, state);
-        for (U i = 0; i < 24; ++i) storage.put(object + 0x2778 + 4*i, 0);
+        for (U i = 0; i < 24; ++i)
+            storage.put(object + 0x2778 + 4 * i, 0);
         storage.put(object + 0x2778, bits(1));
         storage.put(state + 0x1E4, 0);
         storage.put(state + 0xEC, bits(80));
         storage.put(current + 0x218, 0);
         storage.put(previous + 0x218, 0);
     }
+
     U read_word(U a) override { return storage.read_word(a); }
+
     std::uint8_t read_byte(U a) override { return storage.read_byte(a); }
+
     void write_word(U a, U v) override { storage.write_word(a, v); }
+
     void write_byte(U a, std::uint8_t v) override { storage.write_byte(a, v); }
 };
 
 void score() {
     TrialStudio t;
     StudioCase c({t.bytes});
-    check(c.fmod_return_bits(-720.,360.) == 0x80000000u, "negative whole turns retain the sign of zero");
-    check(c.fmod_return_bits(0x1p65,360.) == bits(32.f) &&
-          c.fmod_return_bits(-0x1p65,360.) == bits(-32.f), "large whole angle remainder");
-    check(c.fmod_return_bits(-std::numeric_limits<float>::max(),360.) == 0x80000000u,
+    check(c.fmod_return_bits(-720., 360.) == 0x80000000u,
+          "negative whole turns retain the sign of zero");
+    check(c.fmod_return_bits(0x1p65, 360.) == bits(32.f) &&
+              c.fmod_return_bits(-0x1p65, 360.) == bits(-32.f),
+          "large whole angle remainder");
+    check(c.fmod_return_bits(-std::numeric_limits<float>::max(), 360.) == 0x80000000u,
           "partial remainders preserve negative zero");
-    check(c.atan2_return_bits(-0.,-1.) == 0xC0490FDBu, "heading on the lower side of the branch cut");
-    check(c.power_return_bits(1.,0.4306747615337371826171875) == bits(1), "unit power");
-    check(c.power_return_bits(std::numeric_limits<double>::infinity(),0.4306747615337371826171875)
-          == 0x7F800000u, "positive weight with a zero speed blend");
+    check(c.atan2_return_bits(-0., -1.) == 0xC0490FDBu, "heading on the lower side of the branch cut");
+    check(c.power_return_bits(1., 0.4306747615337371826171875) == bits(1), "unit power");
+    check(c.power_return_bits(std::numeric_limits<double>::infinity(), 0.4306747615337371826171875) ==
+              0x7F800000u,
+          "positive weight with a zero speed blend");
     check(c.acos_return(1.) == 0. && bits(static_cast<float>(c.acos_return(-1.))) == 0x40490FDBu,
-        "angle endpoints");
+          "angle endpoints");
 #if defined(_MSC_VER) && defined(_M_IX86)
     check(std::bit_cast<std::uint64_t>(c.acos_return(.5)) == 0x3FF0C152382D7365ull,
-        "original x87 rounding before narrowing the turn");
+          "original x87 rounding before narrowing the turn");
 #endif
     check(c.sequence_41b65a10(object, model, 0) == 2, "actor pose drives sequence rate");
-    check(select_resolver_sample_ordinary(c.storage.input, c) == 1u, "computed movement selects first side");
+    check(select_resolver_sample_ordinary(c.storage.input, c) == 1u,
+          "computed movement selects first side");
     check(c.read_word(current + 0xA0) == 1 && c.read_word(ring + 8) == 1, "published winner");
     c.storage.input.poses[1].parameters[1] = 1;
     check(select_resolver_sample_ordinary(c.storage.input, c) == 2u, "different pose changes side");
     c.storage.put(state + 0xEC, bits(96));
-    check(select_resolver_sample_ordinary(c.storage.input, c) == 0u, "baseline matches predicted length");
+    check(select_resolver_sample_ordinary(c.storage.input, c) == 0u,
+          "baseline matches predicted length");
     check(c.storage.trials.empty(), "no fixture vectors");
 }
 } // namespace

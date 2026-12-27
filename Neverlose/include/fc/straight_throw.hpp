@@ -20,7 +20,11 @@ struct ThrowMovement {
 struct StraightThrowInput {
     bool alive{}, noclip{}, holding_grenade{}, third_person{};
     float strength{}, throw_velocity{};
-    struct Velocity { float x{}, y{}, z{}; } velocity;
+
+    struct Velocity {
+        float x{}, y{}, z{};
+    } velocity;
+
     ThrowAngles command, camera;
     ThrowMovement movement;
     // Optional monotonic presentation time. Repeat it for the same frame.
@@ -43,15 +47,17 @@ calculate_straight_throw(const StraightThrowInput& input) noexcept;
 
 // World velocity for the angles actually supplied to prediction or release.
 // Invalid launch data yields a quiet NaN in every component.
-[[nodiscard]] StraightThrowInput::Velocity
-launch_velocity(const StraightThrowInput& input, ThrowAngles applied) noexcept;
+[[nodiscard]] StraightThrowInput::Velocity launch_velocity(const StraightThrowInput& input,
+                                                           ThrowAngles applied) noexcept;
 
 // Display only. The scheduled command and its prediction always use the
 // instantaneous solution. This state belongs to one held grenade.
 class HeldTrajectory {
 public:
     void reset() noexcept { *this = {}; }
+
     ThrowAngles update(const StraightThrowInput& input, ThrowAngles exact, double seconds) noexcept;
+
 private:
     std::optional<double> previous_;
     StraightThrowInput last_{};
@@ -62,16 +68,21 @@ private:
 class StraightThrowPreview {
 public:
     void reset() noexcept;
-    void update(const StraightThrowInput& input, StraightThrowResult& result,
-                double seconds) noexcept;
+    void update(const StraightThrowInput& input, StraightThrowResult& result, double seconds) noexcept;
+
 private:
     struct Offset {
         double pitch{}, yaw{};
+
         Offset operator+(Offset b) const noexcept { return {pitch + b.pitch, yaw + b.yaw}; }
+
         Offset operator-(Offset b) const noexcept { return {pitch - b.pitch, yaw - b.yaw}; }
+
         Offset operator*(double k) const noexcept { return {pitch * k, yaw * k}; }
+
         double length() const noexcept;
     };
+
     double visual_yaw(double yaw, double weight) noexcept;
     void advance(Offset target, double elapsed) noexcept;
     std::optional<double> previous_;

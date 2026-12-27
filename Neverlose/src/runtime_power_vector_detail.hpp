@@ -8,6 +8,6 @@ namespace fc::detail {
 // conditions, x87 state and MXCSR. Unknown PCs reject before any state access.
 // Memory operands use their actual SS/DS addressing and checked backing;
 // unavailable incoming XMM bytes are never replaced with invented zeroes.
-std::uint32_t step_runtime_power_vector_source(
-    std::uint32_t pc, CandidateNativeAbiState&, CandidateNativeFpState&);
+std::uint32_t step_runtime_power_vector_source(std::uint32_t pc, CandidateNativeAbiState&,
+                                               CandidateNativeFpState&);
 } // namespace fc::detail

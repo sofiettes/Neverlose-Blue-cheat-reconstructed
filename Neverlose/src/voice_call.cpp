@@ -5,6 +5,7 @@ namespace {
 
 struct CallbackResultCleanup final {
     VoiceCallEffects& effects;
+
     ~CallbackResultCleanup() noexcept { effects.cleanup_callback_result(); }
 };
 
@@ -24,7 +25,8 @@ VoiceCallResult invoke_voice_call(VoiceCallEffects& effects) {
 
     // Native 0x4199F169 uses an unsigned comparison against 2. An error does
     // not discard bytes written before the callback failed.
-    if (status >= 2u) effects.log_callback_error(status);
+    if (status >= 2u)
+        effects.log_callback_error(status);
 
     // Native 0x4199F298 tests the overflow byte, not cursor/capacity equality.
     if (writer.is_overflowed())

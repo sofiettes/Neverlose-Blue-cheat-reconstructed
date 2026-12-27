@@ -8,7 +8,7 @@ class NativeFld32Fixture final : public fc::CandidateNativeFpInstructionBackend 
 public:
     std::size_t executions = 0;
     bool last_host_restored = false;
-    fc::CandidateNativeFpInstructionEffects prepare_instruction(
-        const fc::CandidateNativeFpInstruction&,
-        const fc::CandidateNativeFpReadView&) override;
+    fc::CandidateNativeFpInstructionEffects
+    prepare_instruction(const fc::CandidateNativeFpInstruction&,
+                        const fc::CandidateNativeFpReadView&) override;
 };

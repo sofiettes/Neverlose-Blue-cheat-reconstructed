@@ -35,8 +35,9 @@ struct ResolverRecordOutput {
 // The worker and score run serially here. No callback supplies a pose,
 // sample error, animation clip, IK solution or matrix result.
 ResolverRecordOutput run_resolver_record_ordinary(ResolverAnimationImages& images,
-    ResolverAnimationScene scene, const ResolverAnimationPolicy& policy,
-    const ResolverRecordStorage& storage);
+                                                  ResolverAnimationScene scene,
+                                                  const ResolverAnimationPolicy& policy,
+                                                  const ResolverRecordStorage& storage);
 
 // Target-specific 14h deque header and pointer table at the start of
 // [424B004C] + target * 10940h. Each region starts at a slot token.
@@ -52,9 +53,10 @@ struct ResolverEntryRing {
 // Supply the +30 time window when virtual +34 or 42241C4C enables
 // history, otherwise nullopt. Returns the new slot token on publication.
 // A rejected record can still have shortened the retained history.
-std::optional<std::uint32_t> publish_resolver_record_ordinary(
-    const ResolverAnimationImages& images, const ResolverAnimationPolicy& policy,
-    ResolverEntryRing ring, const ResolverEntryClock& clock,
-    std::optional<float> history_window);
+std::optional<std::uint32_t> publish_resolver_record_ordinary(const ResolverAnimationImages& images,
+                                                              const ResolverAnimationPolicy& policy,
+                                                              ResolverEntryRing ring,
+                                                              const ResolverEntryClock& clock,
+                                                              std::optional<float> history_window);
 
 } // namespace fc

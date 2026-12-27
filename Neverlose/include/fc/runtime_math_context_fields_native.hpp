@@ -9,12 +9,12 @@ enum class RuntimeMathContextFieldsNativeEvidenceCallee : std::uint32_t {
     Direct4203df67 = 0x4203DF67u,
     Direct4203dfb9 = 0x4203DFB9u,
 };
+
 class RuntimeMathContextFieldsNativeUnresolvedCallBindings {
 public:
     virtual ~RuntimeMathContextFieldsNativeUnresolvedCallBindings() = default;
-    virtual void unresolved_direct_call(
-        RuntimeMathContextFieldsNativeEvidenceCallee evidence_callee,
-        const CandidateNativeMathReporterContext& actual_call) = 0;
+    virtual void unresolved_direct_call(RuntimeMathContextFieldsNativeEvidenceCallee evidence_callee,
+                                        const CandidateNativeMathReporterContext& actual_call) = 0;
 };
 
 // Owns only the selected54-row source, its current-frame literal field writes
@@ -23,7 +23,6 @@ public:
 // the local byte[EBP-1] has no dedicated initialization/read in this body.
 // There is no typed-object identity, inferred child cleanup or host fallback.
 void apply_runtime_math_context_fields_4203de01_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    RuntimeMathContextFieldsNativeUnresolvedCallBindings&);
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, RuntimeMathContextFieldsNativeUnresolvedCallBindings&);
 } // namespace fc

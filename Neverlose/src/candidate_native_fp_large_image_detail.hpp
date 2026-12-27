@@ -6,6 +6,6 @@ namespace fc::large_fp_detail {
 // Validation does not mutate live FP/condition state. Restore validation never
 // reads the old view; save validation consumes every genuinely serialized byte.
 void validate_instruction(const CandidateNativeLargeFpInstruction&);
-void validate_effects(const CandidateNativeLargeFpInstruction&,
-    const CandidateNativeLargeFpEffects&, const CandidateNativeFpReadView&);
+void validate_effects(const CandidateNativeLargeFpInstruction&, const CandidateNativeLargeFpEffects&,
+                      const CandidateNativeFpReadView&);
 }

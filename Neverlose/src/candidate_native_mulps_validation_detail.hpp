@@ -4,22 +4,25 @@
 // Numerical values
 // and newly detected causes belong to the one-op backend.
 bool same_mulps_origin(const CandidateNativeFpInstructionOrigin& a,
-    const CandidateNativeFpInstructionOrigin& b) {
+                       const CandidateNativeFpInstructionOrigin& b) {
     return a.evidence_instruction == b.evidence_instruction &&
-        a.virtual_instruction == b.virtual_instruction && a.code_selector == b.code_selector &&
-        a.memory_token == b.memory_token && a.data_selector == b.data_selector &&
-        a.x87_opcode == b.x87_opcode;
+           a.virtual_instruction == b.virtual_instruction && a.code_selector == b.code_selector &&
+           a.memory_token == b.memory_token && a.data_selector == b.data_selector &&
+           a.x87_opcode == b.x87_opcode;
 }
 
 U mulps_word(const Bytes& value) {
-    if (value.size != 4) unsupported("MULPS requires an exact MXCSR word");
+    if (value.size != 4)
+        unsupported("MULPS requires an exact MXCSR word");
     U result = 0;
-    for (U i = 0; i < 4; ++i) result |= U(value.bytes[i]) << (8 * i);
+    for (U i = 0; i < 4; ++i)
+        result |= U(value.bytes[i]) << (8 * i);
     return result;
 }
 
 void validate_packed_arithmetic_effects(const CandidateNativeFpInstruction& instruction,
-    const CandidateNativeFpInstructionEffects& effects, const CandidateNativeFpReadView& before) {
+                                        const CandidateNativeFpInstructionEffects& effects,
+                                        const CandidateNativeFpReadView& before) {
     if (effects.writeback != Writeback::None || effects.result_destination != Destination::None ||
         effects.result.size != 0 || effects.conditions.known_mask || effects.conditions.value ||
         effects.conditions.undefined_mask || effects.unbound_environment_count ||
@@ -27,19 +30,23 @@ void validate_packed_arithmetic_effects(const CandidateNativeFpInstruction& inst
         unsupported("packed arithmetic has no external, integer-condition or x87 effect");
 
     const bool advanced = effects.completion == Completion::Advanced;
-    const bool scalar = instruction.opcode == Op::Maxss || instruction.opcode == Op::Minss || instruction.opcode == Op::CmpNeqSs || instruction.opcode == Op::CmpLeSs;
+    const bool scalar = instruction.opcode == Op::Maxss || instruction.opcode == Op::Minss ||
+                        instruction.opcode == Op::CmpNeqSs || instruction.opcode == Op::CmpLeSs;
     const U destination_width = scalar ? 4u : 16u;
-    const U allowed_causes = scalar || instruction.opcode == Op::CmpEqPs || instruction.opcode == Op::CmpLePs ? 3u : 0x3Bu;
+    const U allowed_causes =
+        scalar || instruction.opcode == Op::CmpEqPs || instruction.opcode == Op::CmpLePs ? 3u : 0x3Bu;
     const CandidateNativeFpFieldWrite* mxcsr = nullptr;
     const CandidateNativeFpFieldWrite* destination = nullptr;
     for (std::size_t i = 0; i < effects.write_count; ++i) {
         const auto& write = effects.writes[i];
-        if (write.field == Key{Field::Mxcsr, 0} && write.offset == 0 && write.captured.size == 4 && !mxcsr)
+        if (write.field == Key{Field::Mxcsr, 0} && write.offset == 0 && write.captured.size == 4 &&
+            !mxcsr)
             mxcsr = &write;
         else if (advanced && write.field == Key{Field::XmmRegister, instruction.xmm_destination} &&
-            write.offset == 0 && write.captured.size == destination_width && !destination)
+                 write.offset == 0 && write.captured.size == destination_width && !destination)
             destination = &write;
-        else unsupported("packed arithmetic requires whole MXCSR and whole destination fields only");
+        else
+            unsupported("packed arithmetic requires whole MXCSR and whole destination fields only");
     }
     if (!mxcsr || effects.write_count != (advanced ? 2u : 1u) || (advanced && !destination))
         unsupported("packed arithmetic omitted its atomic full-width field delta");
@@ -48,7 +55,8 @@ void validate_packed_arithmetic_effects(const CandidateNativeFpInstruction& inst
     const U new_status = mulps_word(mxcsr->captured);
     if (((old_status ^ new_status) & ~0x3Fu) != 0 || ((old_status & 0x3Fu) & ~new_status) != 0 ||
         ((new_status & ~old_status) & ~allowed_causes) != 0)
-        unsupported("SSE arithmetic changed controls, cleared sticky flags or introduced an impossible cause");
+        unsupported(
+            "SSE arithmetic changed controls, cleared sticky flags or introduced an impossible cause");
 
     if (advanced) {
         // An old unmasked sticky flag is not a newly detected SIMD exception.
@@ -57,12 +65,15 @@ void validate_packed_arithmetic_effects(const CandidateNativeFpInstruction& inst
         return;
     }
 
-    if (!effects.delivery) unsupported("delivered packed arithmetic omitted its mapped delivery");
+    if (!effects.delivery)
+        unsupported("delivered packed arithmetic omitted its mapped delivery");
     const auto& delivery = *effects.delivery;
-    if (delivery.native_vector != 19 || delivery.x87_status != 0 || delivery.mxcsr_status != new_status ||
-        delivery.unmasked_causes == 0 || (delivery.unmasked_causes & ~allowed_causes) != 0 ||
+    if (delivery.native_vector != 19 || delivery.x87_status != 0 ||
+        delivery.mxcsr_status != new_status || delivery.unmasked_causes == 0 ||
+        (delivery.unmasked_causes & ~allowed_causes) != 0 ||
         (delivery.unmasked_causes & new_status & ~(new_status >> 7)) != delivery.unmasked_causes ||
         !same_mulps_origin(delivery.delivery_origin, instruction.origin) ||
-        (delivery.detection_origin && !same_mulps_origin(*delivery.detection_origin, instruction.origin)))
+        (delivery.detection_origin &&
+         !same_mulps_origin(*delivery.detection_origin, instruction.origin)))
         unsupported("packed arithmetic delivery has inconsistent status, causes or reached origin");
 }

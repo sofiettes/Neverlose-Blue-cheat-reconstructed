@@ -1,4 +1,4 @@
-U handler_formal(const Context &actual) {
+U handler_formal(const Context& actual) {
     const auto data = actual.native.storage.read_bytes(0xFFF4Cu, 4);
     check(data.size() == 4, "inner handler formal has exact DWORD extent");
     U value{};
@@ -6,7 +6,8 @@ U handler_formal(const Context &actual) {
         value |= U(data[n]) << (8u * n);
     return value;
 }
-void Handlers::call_42041d6c(U target, const Context &actual) {
+
+void Handlers::call_42041d6c(U target, const Context& actual) {
     ++checker_calls;
     c.checker_call = actual.native.call;
     check(c.type == 1u && target == CheckerTarget && actual.native.call.instruction == 0x42041D6Cu &&
@@ -32,7 +33,8 @@ void Handlers::call_42041d6c(U target, const Context &actual) {
     }
     c.handler_phase(actual, 0, 0x27Fu, c.post_checker_target);
 }
-void Handlers::call_42041d72(U target, const Context &actual) {
+
+void Handlers::call_42041d72(U target, const Context& actual) {
     ++callback_calls;
     c.callback_call = actual.native.call;
     check(c.type == 1u && target == c.post_checker_target &&

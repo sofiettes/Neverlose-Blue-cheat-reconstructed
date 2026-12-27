@@ -17,8 +17,10 @@ fc::PointScalarBits3 words(Vec v) {
 }
 
 Vec rotate(Vec v, int axis) {
-    if (axis == 1) return {v[2], v[0], v[1]};
-    if (axis == 2) return {v[1], v[2], v[0]};
+    if (axis == 1)
+        return {v[2], v[0], v[1]};
+    if (axis == 2)
+        return {v[1], v[2], v[0]};
     return v;
 }
 
@@ -40,11 +42,15 @@ void emit(const char* tag, Vec from, Vec step, Vec a, Vec b, float radius) {
         }
         fc::trace_client_capsule_ordinary(result, start, delta, ends, r);
         std::printf("%s %u", tag, seed);
-        for (auto v : start) std::printf(" %u", v);
-        for (auto v : delta) std::printf(" %u", v);
-        for (auto v : ends) std::printf(" %u", v);
+        for (auto v : start)
+            std::printf(" %u", v);
+        for (auto v : delta)
+            std::printf(" %u", v);
+        for (auto v : ends)
+            std::printf(" %u", v);
         std::printf(" %u | ", r);
-        for (auto byte : result) std::printf("%02X", static_cast<unsigned>(byte));
+        for (auto byte : result)
+            std::printf("%02X", static_cast<unsigned>(byte));
         std::putchar('\n');
     }
 }
@@ -61,15 +67,15 @@ void grid() {
 
 void boundaries() {
     constexpr Vec x{10, 0, 0}, p{5, 0, 0};
-    for (float r : {-1.f, -0.f, 0.f, .000001f, std::nextafter(.00001f, 0.f),
-                    .00001f, std::nextafter(.00001f, 1.f), 1.f})
+    for (float r : {-1.f, -0.f, 0.f, .000001f, std::nextafter(.00001f, 0.f), .00001f,
+                    std::nextafter(.00001f, 1.f), 1.f})
         emit("radius", {}, x, p, p, r);
     for (float length : {0.f, std::nextafter(.001f, 0.f), .001f, std::nextafter(.001f, 1.f)}) {
         emit("axis", {}, x, p, {5, length, 0}, 1);
         emit("axis", {}, x, p, {5, 0, length}, 1);
     }
-    for (float distance : {0.f, .0001f, std::nextafter(.01f, 0.f), .01f,
-                           std::nextafter(.01f, 1.f), .1f}) {
+    for (float distance :
+         {0.f, .0001f, std::nextafter(.01f, 0.f), .01f, std::nextafter(.01f, 1.f), .1f}) {
         for (float offset : {0.f, .4f, 1.25f}) {
             emit("short", {5, offset, 0}, {distance, 0, 0}, {}, x, .25f);
             emit("short", {6, offset, 0}, {0, 0, distance}, {1, 0, 0}, {11, 0, 0}, .25f);

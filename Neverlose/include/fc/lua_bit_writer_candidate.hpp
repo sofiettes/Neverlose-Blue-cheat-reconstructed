@@ -16,8 +16,7 @@ void install_bit_writer_candidate(lua_State* state) noexcept;
 // unproved. Preparation/push may allocate and require a protected Lua boundary.
 // Prepare before creating C++ owners that a Lua nonlocal exit could bypass.
 void prepare_borrowed_bit_writer_candidate(lua_State* state) noexcept;
-void push_borrowed_bit_writer_candidate(lua_State* state,
-                                       ResearchBitWriter20& writer) noexcept;
+void push_borrowed_bit_writer_candidate(lua_State* state, ResearchBitWriter20& writer) noexcept;
 
 // Nonallocating, non-erroring operations on a rooted prepared userdata. Only a
 // fresh userdata can activate; retired or already active userdata cannot rebind.
@@ -25,7 +24,7 @@ void push_borrowed_bit_writer_candidate(lua_State* state,
 // before the borrowed writer dies. Retirement is idempotent, including after
 // manual __gc, and never destroys the caller-owned writer.
 bool activate_borrowed_bit_writer_candidate(lua_State* state, int index,
-                                           ResearchBitWriter20& writer) noexcept;
+                                            ResearchBitWriter20& writer) noexcept;
 void retire_borrowed_bit_writer_candidate(lua_State* state, int index) noexcept;
 
 } // namespace fc

@@ -14,61 +14,71 @@ using U = std::uint32_t;
 using R = CandidateNativeRegister;
 constexpr U All = 0x8D5, Logical = 0x8C5, OldEbp = 0xABC12345, InitialEax = 0xDEADC0DE;
 std::size_t checks{}, attempts{};
-const char *stage = "unrun";
+const char* stage = "unrun";
 std::set<U> rows, constructed_rows, returns;
 std::set<std::pair<U, U>> edges;
 bool constructed{};
 std::function<void(U)> active_trace;
-void check(bool yes, const char *why) {
+
+void check(bool yes, const char* why) {
     ++checks;
     if (!yes)
         throw std::runtime_error(why);
 }
-template <class Fn> void rejected(Fn fn, const char *why) {
+
+template <class Fn> void rejected(Fn fn, const char* why) {
     bool hit = false;
     try {
         fn();
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
         hit = true;
     }
     check(hit, why);
 }
+
 struct FlagBits {
     U known{}, value{};
-    bool operator==(const FlagBits &) const = default;
+    bool operator==(const FlagBits&) const = default;
 };
-FlagBits flags_of(CandidateNativeConditionState &f) {
+
+FlagBits flags_of(CandidateNativeConditionState& f) {
     FlagBits out;
     for (U bit : {1u, 4u, 0x10u, 0x40u, 0x80u, 0x800u})
         try {
             out.value |= f.read(bit);
             out.known |= bit;
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
     return out;
 }
+
 struct Access {
     U at, count;
-    bool operator==(const Access &) const = default;
+    bool operator==(const Access&) const = default;
 };
+
 struct Memory final : CandidateStorageEffects {
     std::map<U, std::uint8_t> cells;
     std::vector<std::uint8_t> buffer;
     std::vector<Access> reads, writes;
     U fault_read{}, read_kind{}, fault_write{}, prefix{};
+
     void put(U at, U value) {
         for (U n = 0; n < 4; ++n)
             cells[at + n] = std::uint8_t(value >> (n * 8));
     }
+
     U peek(U at) const {
         U out = 0;
         for (U n = 0; n < 4; ++n)
             out |= U(cells.at(at + n)) << (n * 8);
         return out;
     }
+
     std::span<std::uint8_t> bind_bytes(U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no unchecked binding");
     }
+
     std::span<const std::uint8_t> read_bytes(U at, U count) override {
         reads.push_back({at, count});
         buffer.clear();
@@ -85,6 +95,7 @@ struct Memory final : CandidateStorageEffects {
             buffer.push_back(0xEE);
         return buffer;
     }
+
     void write_bytes(U at, std::span<const std::uint8_t> bytes) override {
         writes.push_back({at, U(bytes.size())});
         const U count = at == fault_write ? prefix : U(bytes.size());
@@ -93,32 +104,42 @@ struct Memory final : CandidateStorageEffects {
         if (at == fault_write)
             throw UnsupportedCandidateNativeAbiPath("authored partial checked store");
     }
+
     U allocate_41da7b7c(U) override { throw UnsupportedCandidateNativeAbiPath("no allocation"); }
+
     void copy_4200c9a0(U, U, U) override { throw UnsupportedCandidateNativeAbiPath("no copy"); }
+
     void dispose_41da7be5(U, U) override { throw UnsupportedCandidateNativeAbiPath("no disposal"); }
+
     void dispose_aligned_41da7bf3(U, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no disposal");
     }
 };
+
 struct Inputs final : CandidateNativeAbiInputs {
     U queries{};
+
     std::span<const std::uint8_t> stack_bytes_after_call(CandidateNativeCallPhase, U, U) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no opaque stack inputs");
     }
+
     U register_after_call(CandidateNativeCallPhase, R) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no opaque GP inputs");
     }
+
     U exception_chain_head_at_entry() override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no FS inputs");
     }
+
     U exception_chain_head_after_call(CandidateNativeCallPhase) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no FS inputs");
     }
 };
+
 // Transcribed upfront literal outputs, frozen before candidate source existed.
 constexpr std::array<U, 32> Results{0, 3, 4, 3, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1,
                                     5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5};
@@ -126,6 +147,7 @@ constexpr std::array<U, 32> Known{
     All,     Logical, All,     Logical, Logical, Logical, Logical, Logical, All,     All,     All,
     All,     All,     All,     All,     All,     Logical, Logical, Logical, Logical, Logical, Logical,
     Logical, Logical, Logical, Logical, Logical, Logical, Logical, Logical, Logical, Logical};
+
 struct Case {
     Memory memory;
     Inputs inputs;
@@ -134,6 +156,7 @@ struct Case {
     U pre, argument, last{};
     CandidateNativeCallBoundary call{};
     std::function<void(U)> on_row;
+
     explicit Case(U arg, U residue = 0)
         : cpu(memory, {0xF0000, 0x110000, "authored complete code helper stack"}, inputs, 9221),
           flags(9221), pre(0x100000 + residue), argument(arg) {
@@ -147,17 +170,21 @@ struct Case {
         cpu.define_register(R::Esi, 0x24681357);
         flags.apply({All, 0x895, 0});
     }
+
     void enter() {
         call = cpu.begin_call(0x420270CD, 5);
         memory.reads.clear();
         memory.writes.clear();
     }
+
     void run(bool observed);
+
     void quiet() {
         check(inputs.queries == 0, "call-free helper never acquires GP, stack phase or FS inputs");
         rejected([&] { (void)cpu.reg(R::Edi).read(); },
                  "hotpatch MOV EDI,EDI preserves unavailable metadata");
     }
+
     void final(U result, FlagBits conditions, U restored = OldEbp) {
         check(cpu.reg(R::Eax).read() == result, "literal EAX result");
         check(flags_of(flags) == conditions, "literal known and undefined arithmetic condition bits");
@@ -171,21 +198,25 @@ struct Case {
         quiet();
     }
 };
+
 void trace(U pc) {
     (constructed ? constructed_rows : rows).insert(pc);
     if (active_trace)
         active_trace(pc);
 }
 }
+
 namespace fc {
-void code_observed(const CandidateNativeCallBoundary &, CandidateNativeAbiState &,
-                   CandidateNativeConditionState &);
+void code_observed(const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
+                   CandidateNativeConditionState&);
 }
+
 #define FC_RUNTIME_MATH_REPORT_CODE_TRACE(pc, cpu, conditions) (::code_test::trace(pc))
 #define decode_runtime_math_report_code_42027221_ordinary code_observed
 #include "runtime_math_report_code_native.cpp"
 #undef decode_runtime_math_report_code_42027221_ordinary
 #undef FC_RUNTIME_MATH_REPORT_CODE_TRACE
+
 namespace code_test {
 void Case::run(bool observed) {
     ++attempts;
@@ -210,6 +241,7 @@ void Case::run(bool observed) {
     if (observed && !constructed)
         returns.insert(last);
 }
+
 void normal() {
     for (U n = 0; n < 32; ++n)
         for (U extra : {0u, 0xBEEF00D0u})
@@ -242,11 +274,13 @@ void normal() {
             c.final(5, {Logical, 0});
         }
 }
-void current_write(Case &c, U at, U value) {
+
+void current_write(Case& c, U at, U value) {
     const std::array<std::uint8_t, 4> bytes{std::uint8_t(value), std::uint8_t(value >> 8),
                                             std::uint8_t(value >> 16), std::uint8_t(value >> 24)};
     c.cpu.storage().write_bytes(at, bytes);
 }
+
 void live_words() {
     constructed = true;
     for (U arg : {0x20u, 4u, 1u}) {
@@ -302,6 +336,7 @@ void live_words() {
         }
     constructed = false;
 }
+
 void checked_reads() {
     constructed = true;
     for (U kind = 0; kind < 4; ++kind)
@@ -328,6 +363,7 @@ void checked_reads() {
         }
     constructed = false;
 }
+
 void push_prefixes() {
     constructed = true;
     for (bool optional : {false, true})
@@ -367,6 +403,7 @@ void push_prefixes() {
                 }
     constructed = false;
 }
+
 void call_identity() {
     constructed = true;
     {
@@ -375,8 +412,9 @@ void call_identity() {
         auto foreign = c.call;
         foreign.phase.invocation ^= 1;
         ++attempts;
-        rejected([&] { fc::decode_runtime_math_report_code_42027221_ordinary(foreign, c.cpu, c.flags); },
-                 "foreign issued call rejected before source work");
+        rejected(
+            [&] { fc::decode_runtime_math_report_code_42027221_ordinary(foreign, c.cpu, c.flags); },
+            "foreign issued call rejected before source work");
         check(c.memory.reads.empty() && c.memory.writes.empty(),
               "foreign call causes no stack consumption");
     }
@@ -390,9 +428,12 @@ void call_identity() {
     }
     constructed = false;
 }
+
 void coverage();
 }
+
 #include "runtime_math_report_code_native_coverage.inc"
+
 int main() {
     using namespace code_test;
     try {
@@ -412,7 +453,7 @@ int main() {
                   << rows.size() << " ordinary PCs; " << edges.size() << " ordinary edges; "
                   << returns.size() << " RETs; native0\n";
         return 0;
-    } catch (const std::exception &e) {
+    } catch (const std::exception& e) {
         std::cerr << "Report-code " << stage << " after " << checks << " checks: " << e.what() << '\n';
         return 1;
     }

@@ -31,14 +31,15 @@ struct CandidatePrimitiveBankCallFrame {
 // Pinned native read-only constants are source data, with no mutable-image
 // alias contract. Residual EAX is ignored by both proven callers.
 void build_candidate_primitive_bank_ordinary(std::uint32_t source_descriptor,
-    CandidatePrimitiveBankCallFrame frame, CandidatePrimitiveStorageEffects& effects);
+                                             CandidatePrimitiveBankCallFrame frame,
+                                             CandidatePrimitiveStorageEffects& effects);
 
 // Complete ten-row41575440. argument_block addresses the three actual cdecl
 // argument cells: matrix, vector, column. Native capture order is column,
 // matrix, vector; XYZ loads/stores then alternate sequentially, so vector and
 // matrix may overlap. Normal EAX is the captured column DWORD.
-std::uint32_t write_candidate_primitive_column_return_bits_ordinary(
-    std::uint32_t argument_block, CandidateStorageEffects& storage);
+std::uint32_t write_candidate_primitive_column_return_bits_ordinary(std::uint32_t argument_block,
+                                                                    CandidateStorageEffects& storage);
 
 // FP scope: strict x86 SSE2 nearest/even, masked exceptions, gradual underflow,
 // no reassociation/contraction. NaN/zero/infinite operands retain native branch

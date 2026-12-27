@@ -10,7 +10,7 @@ namespace fc {
 class RuntimeMathFixtureFp final : public CandidateNativeFpInstructionBackend {
 public:
     std::vector<std::uint32_t> instructions;
-    CandidateNativeFpInstructionEffects prepare_instruction(
-        const CandidateNativeFpInstruction&, const CandidateNativeFpReadView&) override;
+    CandidateNativeFpInstructionEffects prepare_instruction(const CandidateNativeFpInstruction&,
+                                                            const CandidateNativeFpReadView&) override;
 };
 } // namespace fc

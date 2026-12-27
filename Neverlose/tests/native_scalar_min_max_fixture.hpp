@@ -17,6 +17,7 @@ public:
     // MAXSS/MINSS, then self/distinct/captured-memory.
     std::array<std::array<std::size_t, 3>, 2> executions{};
     bool last_host_restored = false;
-    fc::CandidateNativeFpInstructionEffects prepare_instruction(
-        const fc::CandidateNativeFpInstruction&, const fc::CandidateNativeFpReadView&) override;
+    fc::CandidateNativeFpInstructionEffects
+    prepare_instruction(const fc::CandidateNativeFpInstruction&,
+                        const fc::CandidateNativeFpReadView&) override;
 };

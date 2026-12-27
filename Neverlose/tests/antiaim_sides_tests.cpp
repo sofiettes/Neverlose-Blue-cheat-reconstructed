@@ -13,6 +13,7 @@ using Ray = AntiAimSideProbe;
 constexpr auto missing = no_anti_aim_side;
 constexpr float nan_value = std::numeric_limits<float>::quiet_NaN();
 int checks{};
+
 void require(bool ok, int line) {
     ++checks;
     if (!ok) {
@@ -20,8 +21,12 @@ void require(bool ok, int line) {
         throw std::runtime_error("anti-aim side test");
     }
 }
+
 #define CHECK(expression) require((expression), __LINE__)
-bool close(float x, float y) { return std::fabs(x - y) < 0.0001f; }
+
+bool close(float x, float y) {
+    return std::fabs(x - y) < 0.0001f;
+}
 
 struct Effects : AntiAimSideEffects {
     bool cached{}, nested{}, ready{true}, fail_angle{};
@@ -37,34 +42,60 @@ struct Effects : AntiAimSideEffects {
     std::vector<Ray> traces;
     int fail_sample{-1};
     double angle_x{}, angle_y{};
+
     bool reuse_yaw() override { return cached; }
+
     void refresh_targets() override { ++refreshes; }
-    std::optional<Point> target() override { ++targets; return selected; }
-    Point local_origin() override { ++origins; return origin; }
+
+    std::optional<Point> target() override {
+        ++targets;
+        return selected;
+    }
+
+    Point local_origin() override {
+        ++origins;
+        return origin;
+    }
+
     bool nested_active() override { return nested; }
-    float view_offset_z() override { ++views; return 60.0f; }
+
+    float view_offset_z() override {
+        ++views;
+        return 60.0f;
+    }
+
     float hull_fraction(Point a, Point b, float extent) override {
         CHECK(extent == 2.0f);
         bottom = a;
         top = b;
         return fraction;
     }
-    bool prepare_probes() override { ++preparations; return ready; }
+
+    bool prepare_probes() override {
+        ++preparations;
+        return ready;
+    }
+
     std::uint32_t contents(Point p) override {
         const auto i = samples.size();
-        if (static_cast<int>(i) == fail_sample) throw i;
+        if (static_cast<int>(i) == fail_sample)
+            throw i;
         samples.push_back(p);
         return blocked.at(i);
     }
+
     AntiAimSideTrace trace(const Ray& r) override {
         traces.push_back(r);
         const auto m = ratios.at(r.index);
-        return {values.at(r.index), {r.from.x + (r.to.x - r.from.x) * m,
-            r.from.y + (r.to.y - r.from.y) * m, r.from.z + (r.to.z - r.from.z) * m}};
+        return {values.at(r.index),
+                {r.from.x + (r.to.x - r.from.x) * m, r.from.y + (r.to.y - r.from.y) * m,
+                 r.from.z + (r.to.z - r.from.z) * m}};
     }
+
     float radians(double y, double x) override {
         ++angles;
-        if (fail_angle) throw 1;
+        if (fail_angle)
+            throw 1;
         angle_y = y;
         angle_x = x;
         return static_cast<float>(std::atan2(y, x));
@@ -179,14 +210,22 @@ void publication() {
     e = Effects{};
     e.values[1] = 7;
     e.fail_sample = 5;
-    try { anti_aim_freestanding(side, yaw, e); CHECK(false); }
-    catch (std::size_t sample) { CHECK(sample == 5); }
+    try {
+        anti_aim_freestanding(side, yaw, e);
+        CHECK(false);
+    } catch (std::size_t sample) {
+        CHECK(sample == 5);
+    }
     CHECK(side == 0 && yaw == no_anti_aim_yaw);
     e = Effects{};
     e.values[0] = 7;
     e.fail_angle = true;
-    try { anti_aim_freestanding(side, yaw, e); CHECK(false); }
-    catch (int) { CHECK(side == 1 && yaw == 0); }
+    try {
+        anti_aim_freestanding(side, yaw, e);
+        CHECK(false);
+    } catch (int) {
+        CHECK(side == 1 && yaw == 0);
+    }
     e = Effects{};
     e.values[0] = 1;
     e.values[1] = 3;
@@ -213,10 +252,12 @@ struct Scalar : PointScalarEffects {
     using C = PointScalarContext;
     using V = PointScalarBits3;
     int calls{};
+
     U read_word(U object, U offset) override {
         CHECK(object == 3 && (offset == 0xF0 || offset == 0x10C));
         return offset == 0xF0 ? 11 : 0x42C80000u;
     }
+
     void trace_primary(C& c, V& end, U mask, U filter) override {
         using namespace point_scalar_detail;
         CHECK(filter == 4 && mask == 0x0600400Bu);
@@ -228,26 +269,40 @@ struct Scalar : PointScalarEffects {
         store_vector(c, 0x50, {0x40400000, 0x40800000, 0x40A00000});
         ++calls;
     }
+
     bool target_gate(C&, V& start, V&, U accumulated, U remaining,
-        const PointScalarTarget& t) override {
+                     const PointScalarTarget& t) override {
         CHECK(calls == 1 && accumulated == 0 && remaining == 0x42C80000);
         CHECK(start[0] == 0x3F800000 && start[1] == 0 && start[2] == 0);
         CHECK(t[0] == 0x41300000 && t[1] == 0 && t[2] == 0 && t[3] == 0xABCDEF01);
         ++calls;
         return true;
     }
+
     PointScalarBits2 read_pair(U, U) override { throw 1; }
+
     void trace_without_target(C&, V&, U, U) override { throw 1; }
+
     int entity_index(U) override { throw 1; }
+
     int maximum_entity_index() override { throw 1; }
+
     U pow_return_bits(double, double) override { throw 1; }
+
     bool environment_matches(PointScalarEnvironment) override { throw 1; }
+
     U surface_data(int) override { throw 1; }
+
     bool apply_loss(C&, U) override { throw 1; }
+
     U bounds_offset() override { throw 1; }
+
     U origin_offset() override { throw 1; }
+
     PointScalarTraceBytes trace_actor(const PointScalarActorRay&, U, U) override { throw 1; }
+
     U factor_return_bits(U, U, U) override { throw 1; }
+
     U adjust_return_bits(U, U, U, U) override { throw 1; }
 };
 

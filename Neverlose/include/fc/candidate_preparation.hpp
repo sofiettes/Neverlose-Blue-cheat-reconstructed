@@ -8,8 +8,7 @@ namespace fc {
 
 class UnsupportedCandidatePreparationPath final : public std::runtime_error {
 public:
-    explicit UnsupportedCandidatePreparationPath(const char* reason)
-        : std::runtime_error(reason) {}
+    explicit UnsupportedCandidatePreparationPath(const char* reason) : std::runtime_error(reason) {}
 };
 
 // Actual ABI/runtime primitives, never whole preparation results. The native
@@ -22,14 +21,14 @@ public:
     virtual ~CandidatePreparationRuntimeEffects() = default;
     virtual std::uint32_t exception_chain_head() = 0;
     virtual std::uint32_t math_42030090_binary32(double argument) = 0;
+
     // Actual current ABI bytes at the reached call boundary. The first bank
     // selector consumes a pair left by earlier callees whose complete CPU
     // stack effects are outside this projection. No entry-time seed is a
     // fallback. Return exactly count bytes at the actual MOVSD consumption;
     // source captures them before use and retains its already-written low
     // option byte0 rather than replacing that byte with an external seed.
-    virtual std::span<std::uint8_t> current_stack_bytes(std::uint32_t,
-        std::uint32_t, std::uint32_t) {
+    virtual std::span<std::uint8_t> current_stack_bytes(std::uint32_t, std::uint32_t, std::uint32_t) {
         throw UnsupportedCandidatePreparationPath("missing actual current preparation stack bytes");
     }
 };
@@ -40,10 +39,10 @@ public:
 // tokens. All object/global/argument/spill bytes use the same exact storage.
 // BP-20/-40/-28 are live at their later native reads, including after CRT calls.
 // Raw DWORD wrap, signed gates, ordered stores and partial failures remain.
-void prepare_candidate_settings_ordinary(std::uint32_t candidate,
-    CandidateCollectionCallFrame frame, CandidateStorageEffects& storage,
-    CandidateEntryCollectionEffects& common,
-    CandidatePreparationRuntimeEffects& runtime);
+void prepare_candidate_settings_ordinary(std::uint32_t candidate, CandidateCollectionCallFrame frame,
+                                         CandidateStorageEffects& storage,
+                                         CandidateEntryCollectionEffects& common,
+                                         CandidatePreparationRuntimeEffects& runtime);
 
 // Complete 71-row413F89C0 matrix-bank selector. Typed selector/option overlay
 // their actual S+24/+28 cells before native capture; option is compared with1
@@ -77,9 +76,12 @@ std::uint32_t select_candidate_preparation_matrix_bank_baseline_ordinary(
 // at selector MOVSD413F89E0 for the physical parentS-24 window; its earlier ABI state is not
 // guessed. Physical ESP stays separate from a restored ESI frame-base token.
 void prepare_candidate_primitive_banks_baseline_ordinary(std::uint32_t candidate,
-    CandidateCollectionCallFrame frame, CandidatePrimitiveStorageEffects& storage,
-    CandidateHistoryEffects& history, CandidateHistoryBaselineComponents& baseline,
-    PointScaleEffects& scale, CandidatePreparationRuntimeEffects& runtime);
+                                                         CandidateCollectionCallFrame frame,
+                                                         CandidatePrimitiveStorageEffects& storage,
+                                                         CandidateHistoryEffects& history,
+                                                         CandidateHistoryBaselineComponents& baseline,
+                                                         PointScaleEffects& scale,
+                                                         CandidatePreparationRuntimeEffects& runtime);
 
 // Remaining native control/register bytes and FS installation/restoration,
 // CRT/allocator implementation, faults/SEH/unwind and full native

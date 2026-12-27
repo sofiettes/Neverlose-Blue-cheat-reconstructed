@@ -1,4 +1,4 @@
-void Imported::call_420277f6(U target, const Context &ctx) {
+void Imported::call_420277f6(U target, const Context& ctx) {
     ++c.import_calls;
     c.import_call = ctx.native.call;
     check(target == 0x74000000u && ctx.native.call.instruction == 0x420277F6u &&
@@ -98,20 +98,23 @@ void Imported::call_420277f6(U target, const Context &ctx) {
     p.memory = c.memory.cells;
     c.inputs.phases.emplace(p.identity.ordinal, std::move(p));
 }
-void trace_parent(U pc, CandidateNativeAbiState &, CandidateNativeFpState &,
-                  CandidateNativeConditionState &) {
+
+void trace_parent(U pc, CandidateNativeAbiState&, CandidateNativeFpState&,
+                  CandidateNativeConditionState&) {
     (constructed ? constructed_rows : normal_rows).insert(pc);
     if (active_parent_trace)
         active_parent_trace(pc);
 }
-void trace_wrapper(U pc, CandidateNativeAbiState &, CandidateNativeFpState &,
-                   CandidateNativeConditionState &) {
+
+void trace_wrapper(U pc, CandidateNativeAbiState&, CandidateNativeFpState&,
+                   CandidateNativeConditionState&) {
     (constructed ? constructed_wrapper_rows : wrapper_rows).insert(pc);
     if (active_wrapper_trace)
         active_wrapper_trace(pc);
 }
-void trace_lower(U pc, CandidateNativeAbiState &, CandidateNativeFpState &,
-                 CandidateNativeConditionState &) {
+
+void trace_lower(U pc, CandidateNativeAbiState&, CandidateNativeFpState&,
+                 CandidateNativeConditionState&) {
     (constructed ? constructed_lower_rows : lower_rows).insert(pc);
     if (active_lower_trace)
         active_lower_trace(pc);

@@ -36,8 +36,8 @@ void clear_resolver_pending_actor(const ResolverPendingInput& input);
 // byte is the actor's slot at 4250080C. The writable history backs +3CC in
 // physical order, including spare space for logical growth. current_time
 // is globals +10. Returns true when the event was consumed.
-bool update_resolver_origin_history_ordinary(const ResolverPendingInput& input,
-    std::byte& event, std::span<std::byte> history, float current_time,
-    std::uint32_t allocation = 0);
+bool update_resolver_origin_history_ordinary(const ResolverPendingInput& input, std::byte& event,
+                                             std::span<std::byte> history, float current_time,
+                                             std::uint32_t allocation = 0);
 
 } // namespace fc

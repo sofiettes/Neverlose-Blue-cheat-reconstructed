@@ -47,7 +47,6 @@ public:
 
 class VoiceCallEffects : public VoiceCallTransport {
 public:
-
     // Borrow the zeroed writer for this invocation only; never retain its address.
     // An adapter using Lua must contain Lua nonlocal exits in a protected boundary
     // and return callback errors as unsigned status values. It owns its setup

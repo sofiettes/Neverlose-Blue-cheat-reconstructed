@@ -1,4 +1,4 @@
-void Indirect::call_420454f0(U target, const Context &actual) {
+void Indirect::call_420454f0(U target, const Context& actual) {
     ++c.decoder_calls;
     c.entry(actual, 0x420454F0u, 6u, S - 0x30u, target, 0x71001000u);
     check(c.decoder && c.word(actual, S - 0x30u) == 0x01234567u,
@@ -21,8 +21,9 @@ void Indirect::call_420454f0(U target, const Context &actual) {
             p.stack.erase(S + 16u + n);
     c.publish(std::move(p));
 }
+
 void Indirect::call_checker(RuntimeMathSseReportNativeCheckerSite selected, U target,
-                            const Context &actual) {
+                            const Context& actual) {
     ++c.checker_calls;
     const U site = U(selected);
     const U expected_site = c.effective.type == 4u   ? 0x420455BAu
@@ -61,8 +62,9 @@ void Indirect::call_checker(RuntimeMathSseReportNativeCheckerSite selected, U ta
     c.stack_image(p);
     c.publish(std::move(p));
 }
+
 void Indirect::call_handler(RuntimeMathSseReportNativeHandlerSite selected, U target,
-                            const Context &actual) {
+                            const Context& actual) {
     ++c.handler_calls;
     const U site = U(selected);
     const U expected_site = c.effective.type == 4u   ? 0x420455C0u
@@ -92,7 +94,8 @@ void Indirect::call_handler(RuntimeMathSseReportNativeHandlerSite selected, U ta
     c.stack_image(p);
     c.publish(std::move(p));
 }
-void context_lower(Case &c, U target, const Context &actual, bool direct) {
+
+void context_lower(Case& c, U target, const Context& actual, bool direct) {
     const U site = actual.native.call.instruction;
     c.context_sites.push_back(site);
     check(c.has_context, "only declared real context routes may reach lower bindings");
@@ -140,9 +143,11 @@ void context_lower(Case &c, U target, const Context &actual, bool direct) {
     c.stack_image(p);
     c.publish(std::move(p));
 }
-void ContextCalls::unresolved_direct_call(U target, const Context &actual) {
+
+void ContextCalls::unresolved_direct_call(U target, const Context& actual) {
     context_lower(c, target, actual, true);
 }
-void ContextCalls::unresolved_indirect_call(U target, const Context &actual) {
+
+void ContextCalls::unresolved_indirect_call(U target, const Context& actual) {
     context_lower(c, target, actual, false);
 }

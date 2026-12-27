@@ -15,9 +15,11 @@ void anchors() {
         c.normal(observed);
     }
 }
-bool same(const B &a, const B &b) {
+
+bool same(const B& a, const B& b) {
     return a.size == b.size && std::equal(a.bytes.begin(), a.bytes.begin() + a.size, b.bytes.begin());
 }
+
 void failures() {
     constructed = true;
     for (bool observed : {false, true}) {
@@ -42,7 +44,7 @@ void failures() {
         Case c;
         B saved_sw{}, saved_tw{}, saved_raw{};
         U top{};
-        c.lower_numeric.action = [&](const I &i, const CandidateNativeFpReadView &before) {
+        c.lower_numeric.action = [&](const I& i, const CandidateNativeFpReadView& before) {
             if (i.origin.evidence_instruction != 0x420277C5u)
                 return;
             saved_sw = before.read_field(sw, 0, 2);
@@ -95,25 +97,27 @@ void failures() {
         };
         c.enter();
         rejected([&] { c.run(true); }, "constructed pending getter WAIT stops real joined source");
-        check(c.import_calls == 0 && c.lower_numeric.requests.empty() && c.status.requests.size() == 1 &&
-                  number(c.fp.read_field(sw, 0, 2)) == 0x8081u,
+        check(c.import_calls == 0 && c.lower_numeric.requests.empty() &&
+                  c.status.requests.size() == 1 && number(c.fp.read_field(sw, 0, 2)) == 0x8081u,
               "pending getter never stores, clears, numerically loads or imports");
         check(std::find(c.visited.begin(), c.visited.end(), 0x420514F8u) == c.visited.end(),
               "pending getter does not synthesize parent continuation");
     }
     constructed = false;
 }
+
 void coverage() {
     const std::set<U> parent_expected(report_test::original_parent_rows.begin(),
                                       report_test::original_parent_rows.end());
-    const std::set<U> lower_expected(record_test::OriginalRows.begin(), record_test::OriginalRows.end());
+    const std::set<U> lower_expected(record_test::OriginalRows.begin(),
+                                     record_test::OriginalRows.end());
     const std::set<U> wrapper_expected{0x42027506u, 0x42027508u, 0x42027509u, 0x4202750Bu, 0x4202750Du,
                                        0x42027510u, 0x42027513u, 0x42027516u, 0x42027519u, 0x4202751Cu,
                                        0x4202751Fu, 0x42027524u, 0x42027527u, 0x42027528u};
-    for (const auto &rows : {normal_rows, constructed_rows})
+    for (const auto& rows : {normal_rows, constructed_rows})
         check(std::includes(parent_expected.begin(), parent_expected.end(), rows.begin(), rows.end()),
               "all parent observations belong to pinned original110");
-    for (const auto &rows : {lower_rows, constructed_lower_rows})
+    for (const auto& rows : {lower_rows, constructed_lower_rows})
         check(std::includes(lower_expected.begin(), lower_expected.end(), rows.begin(), rows.end()),
               "all lower observations belong to pinned original269");
     check(wrapper_rows == wrapper_expected &&
@@ -128,12 +132,13 @@ void coverage() {
     std::cout << "normal parentPC=" << normal_rows.size() << "/110 wrapperPC=" << wrapper_rows.size()
               << "/14 lowerPC=" << lower_rows.size() << "/269\n";
     std::cout << "normal ordinary=" << normal_modes[0] << " observed=" << normal_modes[1]
-              << " constructed ordinary=" << constructed_modes[0] << " observed=" << constructed_modes[1]
-              << " lower_native=" << numeric_arms << " status_software=" << status_arms
-              << " fnclex_software=" << fnclex_arms << " parent_native=" << numerical_arms
-              << " original_import_execution=0\n";
+              << " constructed ordinary=" << constructed_modes[0]
+              << " observed=" << constructed_modes[1] << " lower_native=" << numeric_arms
+              << " status_software=" << status_arms << " fnclex_software=" << fnclex_arms
+              << " parent_native=" << numerical_arms << " original_import_execution=0\n";
 }
 } // namespace
+
 int main() {
     using namespace join_test;
     try {
@@ -148,7 +153,7 @@ int main() {
         std::cout << "PASS checks=" << checks
                   << " source_invocations=" << normal_cases + constructed_cases << '\n';
         return 0;
-    } catch (const std::exception &e) {
+    } catch (const std::exception& e) {
         std::cerr << "FAIL " << stage << " checks=" << checks << ": " << e.what() << '\n';
         return 1;
     }

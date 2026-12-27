@@ -18,7 +18,8 @@ __m128 scalar(Word value) noexcept {
 
 Word returned_bits(Word value) noexcept {
     // FLD32 quiets a signaling NaN when the invalid exception is masked.
-    if ((value & 0x7FFFFFFFu) > 0x7F800000u) value |= 0x00400000u;
+    if ((value & 0x7FFFFFFFu) > 0x7F800000u)
+        value |= 0x00400000u;
     return value;
 }
 
@@ -52,7 +53,8 @@ std::uint32_t PointParameterInputs::parameter_virtual30_return_bits(PointScalarT
 }
 
 std::uint32_t calculate_point_parameter_ordinary(PointScalarToken identifier,
-    PointScalarToken parameters, std::uint32_t option, PointParameterInputs& inputs) {
+                                                 PointScalarToken parameters, std::uint32_t option,
+                                                 PointParameterInputs& inputs) {
     bool alternate = (option & 0xFFu) != 0 && inputs.read_word(parameters, 0xC8) == 5;
     if (!alternate) {
         require_initialized(inputs, 0x424FDD68u);
@@ -63,10 +65,12 @@ std::uint32_t calculate_point_parameter_ordinary(PointScalarToken identifier,
     if ((actor_flags(inputs) & 1u) != 0) {
         // The second test reloads the actor and checks only bit 1.
         const bool second = (actor_flags(inputs) & 2u) != 0;
-        if (special_code(inputs, identifier)) return second ? 0x3B1F50E9u : 0x3BBF137Cu;
+        if (special_code(inputs, identifier))
+            return second ? 0x3B1F50E9u : 0x3BBF137Cu;
         return returned_bits(inputs.read_word(parameters, (second ? 0x148u : 0x150u) + column));
     }
-    if (special_code(inputs, identifier)) return 0x3D851EB8u;
+    if (special_code(inputs, identifier))
+        return 0x3D851EB8u;
 
     // Both fields are saved before the slot +30 call. Keep MULSS and ADDSS
     // separate, even when the host compiler supports fused operations.

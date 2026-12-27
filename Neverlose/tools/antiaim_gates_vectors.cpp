@@ -12,7 +12,10 @@ namespace {
 using namespace fc;
 using U = std::uint32_t;
 using I = std::int32_t;
-U bits(float x) { return std::bit_cast<U>(x); }
+
+U bits(float x) {
+    return std::bit_cast<U>(x);
+}
 
 void modes() {
     // Third value of each list differs from the comparison constant above bit 7.
@@ -54,37 +57,56 @@ void distances() {
     radius(3, 5, {{true, false, nan, 5}, {true, true, inf, 5}});
     radius(nan, 5, {hit});
     radius(inf, 5, {{true, true, inf, 5}});
-    for (float value : {0.f, 61.f, std::nextafter(62.f, 0.f), 62.f,
-                        std::nextafter(62.f, 63.f), 63.f, inf, nan}) {
+    for (float value :
+         {0.f, 61.f, std::nextafter(62.f, 0.f), 62.f, std::nextafter(62.f, 63.f), 63.f, inf, nan}) {
         radius(0, 0, {{true, true, value, 0}});
         radius(0, 0, {{true, true, 0, -value}});
     }
 }
 
-[[noreturn]] void unexpected() { throw std::logic_error("unexpected owner callback"); }
+[[noreturn]] void unexpected() {
+    throw std::logic_error("unexpected owner callback");
+}
 
 struct Effects final : AntiAimOwnerEffects, AntiAimSideEffects {
     std::uint8_t read_flag(AntiAimVetoFlag) override { return 0; }
+
     void write_published_byte(std::uint8_t) override {}
+
     bool environment_matches() override { unexpected(); }
+
     void command(std::string_view) override { unexpected(); }
+
     void seed(U) override { unexpected(); }
+
     I random_int(I, I) override { unexpected(); }
+
     float random_float(float, float) override { unexpected(); }
+
     AntiAimSideEffects& sides() override { return *this; }
 
     bool reuse_yaw() override { unexpected(); }
+
     void refresh_targets() override { unexpected(); }
+
     std::optional<AntiAimPosition> target() override { unexpected(); }
+
     AntiAimPosition local_origin() override { unexpected(); }
+
     bool nested_active() override { unexpected(); }
+
     float view_offset_z() override { unexpected(); }
+
     float hull_fraction(AntiAimPosition, AntiAimPosition, float) override { unexpected(); }
+
     bool prepare_probes() override { unexpected(); }
+
     U contents(AntiAimPosition) override { unexpected(); }
+
     AntiAimSideTrace trace(const AntiAimSideProbe&) override { unexpected(); }
 
     U calls{}, y_word{}, x_word{};
+
     float radians(double y, double x) override {
         ++calls;
         y_word = bits(static_cast<float>(y));
@@ -112,18 +134,21 @@ void backstab(int stage, AntiAimYaw yaw, float lx, float ly, float tx, float ty)
     frame.original_yaw = cmd.angles.yaw;
     frame.target_valid = stage != 2;
     frame.target_index = 9;
-    if (stage < 3) frame.backstab_delta = std::array{tx - lx, ty - ly};
+    if (stage < 3)
+        frame.backstab_delta = std::array{tx - lx, ty - ly};
     Effects effects;
     const auto result = anti_aim_owner(state, cmd, settings, frame, {}, effects);
-    if (result.exit != AntiAimExit::Angles) throw std::logic_error("owner did not reach yaw");
-    std::printf("backstab %d %d %u %u %u %u | %u %u %u %u\n",
-                stage, static_cast<int>(yaw), bits(lx), bits(ly), bits(tx), bits(ty),
-                effects.calls, effects.y_word, effects.x_word, bits(cmd.angles.yaw));
+    if (result.exit != AntiAimExit::Angles)
+        throw std::logic_error("owner did not reach yaw");
+    std::printf("backstab %d %d %u %u %u %u | %u %u %u %u\n", stage, static_cast<int>(yaw), bits(lx),
+                bits(ly), bits(tx), bits(ty), effects.calls, effects.y_word, effects.x_word,
+                bits(cmd.angles.yaw));
 }
 
 void directions() {
     for (auto yaw : {AntiAimYaw::Backward, AntiAimYaw::Static}) {
-        for (int stage = 0; stage <= 8; ++stage) backstab(stage, yaw, 17, -8, 24, 90);
+        for (int stage = 0; stage <= 8; ++stage)
+            backstab(stage, yaw, 17, -8, 24, 90);
         for (float x : {-3.f, 0.f, 3.f})
             for (float y : {-4.f, 0.f, 4.f})
                 backstab(0, yaw, 31, 27, 31 + x, 27 + y);

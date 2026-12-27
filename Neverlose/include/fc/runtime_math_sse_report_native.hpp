@@ -4,7 +4,7 @@
 
 namespace fc {
 class RuntimeMathSseReportNativeOrigins {
-  public:
+public:
     virtual ~RuntimeMathSseReportNativeOrigins() = default;
     // Pure metadata for the twenty-three reached FLD64/FSTP64/FLD1 sites.
     // Unreached instructions do not acquire an origin or any FP premise.
@@ -24,27 +24,27 @@ enum class RuntimeMathSseReportNativeHandlerSite : std::uint32_t {
 };
 
 class RuntimeMathSseReportNativeUnresolvedCallBindings {
-  public:
+public:
     virtual ~RuntimeMathSseReportNativeUnresolvedCallBindings() = default;
     // These are current machine targets, never decoded host function pointers
     // or an inferred decoder, checker or callback algorithm. The call context
     // carries the actual checked physical stack and immutable entry GP/FP.
     virtual void call_420454f0(std::uint32_t captured_target,
-                               const CandidateNativeMathReporterContext &) = 0;
+                               const CandidateNativeMathReporterContext&) = 0;
     virtual void call_checker(RuntimeMathSseReportNativeCheckerSite, std::uint32_t captured_target,
-                              const CandidateNativeMathReporterContext &) = 0;
+                              const CandidateNativeMathReporterContext&) = 0;
     // Used only when the current post-checker EDI target differs from42041D42.
     // That exact known target enters ordinary source before any opaque joint.
     virtual void call_handler(RuntimeMathSseReportNativeHandlerSite, std::uint32_t captured_target,
-                              const CandidateNativeMathReporterContext &) = 0;
+                              const CandidateNativeMathReporterContext&) = 0;
 };
 
 struct RuntimeMathSseReportNativeComponents {
-    CandidateNativeFpInstructionBackend &numeric;
-    const RuntimeMathSseReportNativeOrigins &origins;
-    RuntimeMathSseReportNativeUnresolvedCallBindings &indirect;
-    RuntimeMathHandlerDispatchNativeBindings &handlers;
-    const RuntimeMathErrorContextComposedSourceNativeComponents &error_context;
+    CandidateNativeFpInstructionBackend& numeric;
+    const RuntimeMathSseReportNativeOrigins& origins;
+    RuntimeMathSseReportNativeUnresolvedCallBindings& indirect;
+    RuntimeMathHandlerDispatchNativeBindings& handlers;
+    const RuntimeMathErrorContextComposedSourceNativeComponents& error_context;
 };
 
 // Private ordinary candidate:147 selected rows /500 bytes. Four physical
@@ -55,8 +55,8 @@ struct RuntimeMathSseReportNativeComponents {
 // actual indirect calls is required; no cleanup or saved-register convention
 // is assumed. The known handler and composed error-slot children own real RET.
 // Behavior, external algorithms and caller adoption remain separate work.
-void report_runtime_math_sse_420454d7_ordinary(const CandidateNativeCallBoundary &,
-                                               CandidateNativeAbiState &, CandidateNativeFpState &,
-                                               CandidateNativeConditionState &,
-                                               RuntimeMathSseReportNativeComponents &);
+void report_runtime_math_sse_420454d7_ordinary(const CandidateNativeCallBoundary&,
+                                               CandidateNativeAbiState&, CandidateNativeFpState&,
+                                               CandidateNativeConditionState&,
+                                               RuntimeMathSseReportNativeComponents&);
 } // namespace fc

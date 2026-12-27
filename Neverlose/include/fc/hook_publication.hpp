@@ -28,20 +28,20 @@ public:
 
     private:
         friend class HookPublication;
+
         explicit CallLease(HookPublication& owner) noexcept : owner_(&owner) {}
+
         HookPublication* owner_{};
     };
 
-    enum class InstallCode : std::uint8_t {
-        Published, Rejected, WrongThread, InvalidState, Uncertain
-    };
+    enum class InstallCode : std::uint8_t { Published, Rejected, WrongThread, InvalidState, Uncertain };
+
     struct InstallResult {
         InstallCode code;
         HookStatus hook_status;
     };
-    enum class ShutdownCode : std::uint8_t {
-        Clean, TimedOut, Retryable, WrongThread, Uncertain
-    };
+    enum class ShutdownCode : std::uint8_t { Clean, TimedOut, Retryable, WrongThread, Uncertain };
+
     struct ShutdownResult {
         ShutdownCode code;
         std::optional<HookStatus> hook_status;
@@ -69,6 +69,7 @@ private:
     public:
         PublishingBackend(HookBackend& inner, HookPublication& owner) noexcept
             : inner_(inner), owner_(owner) {}
+
         HookSlot& reserve_slot(HookEndpoint target) override;
         void release_slot(HookSlot& slot) noexcept override;
         HookBegin begin() noexcept override;

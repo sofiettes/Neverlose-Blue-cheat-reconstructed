@@ -13,8 +13,11 @@ struct TrialStudio {
     using U = std::uint32_t;
     static constexpr U seq = 0x200, anim = 0x400, param = 0x600, motion = 0x800;
     std::vector<std::byte> bytes;
+
     void put(U offset, U x) { std::memcpy(bytes.data() + offset, &x, 4); }
+
     void f(U offset, float x) { put(offset, std::bit_cast<U>(x)); }
+
     TrialStudio() : bytes(0xC00) {
         put(0xBC, 2);
         put(0xC0, seq);
@@ -73,9 +76,9 @@ inline void setup_trial_skeleton(TrialStudio& h, bool child) {
     h.put(0xE04, 1);
     h.put(0xE08, 12);
     h.put(0xE10, 5);
-    for (TrialStudio::U j=0; j<3; ++j) {
-        h.f(0xE14 + j*4, -1);
-        h.f(0xE20 + j*4, 1);
+    for (TrialStudio::U j = 0; j < 3; ++j) {
+        h.f(0xE14 + j * 4, -1);
+        h.f(0xE20 + j * 4, 1);
     }
     if (!child) {
         h.put(0x150, 1);
@@ -84,8 +87,8 @@ inline void setup_trial_skeleton(TrialStudio& h, bool child) {
         h.put(0x12C, 0);
         return;
     }
-    for (TrialStudio::U i=0; i<4; ++i) {
-        const auto clip = h.anim + i*100;
+    for (TrialStudio::U i = 0; i < 4; ++i) {
+        const auto clip = h.anim + i * 100;
         h.put(clip + 0x38, 0xF00 - clip);
     }
     h.put(0xF00, 255);
@@ -97,23 +100,23 @@ struct MovingTrialStudio : TrialStudio {
     MovingTrialStudio() {
         setup_trial_skeleton(*this, true);
         put(0xBC, 1);
-        put(seq+4, 0x1000 - seq);
-        std::memcpy(bytes.data()+0x1000, "move", 5);
+        put(seq + 4, 0x1000 - seq);
+        std::memcpy(bytes.data() + 0x1000, "move", 5);
         put(param, 0x1010 - param);
-        put(param + 20, 0x1020 - (param+20));
-        std::memcpy(bytes.data()+0x1010, "move_yaw", 9);
-        std::memcpy(bytes.data()+0x1020, "body_yaw", 9);
+        put(param + 20, 0x1020 - (param + 20));
+        std::memcpy(bytes.data() + 0x1010, "move_yaw", 9);
+        std::memcpy(bytes.data() + 0x1020, "body_yaw", 9);
         constexpr char metadata[] = "mdlkeyvalue\n{\nanimset_version 2\n}";
         put(0x138, 0x1040);
         put(0x13C, sizeof(metadata));
-        std::memcpy(bytes.data()+0x1040,metadata,sizeof(metadata));
-        f(param+8, -180);
-        f(param+12, 180);
-        f(param+28, -60);
-        f(param+32, 60);
-        f(seq+0x54, -180);
-        f(seq+0x58, -60);
-        f(seq+0x5C, 180);
-        f(seq+0x60, 60);
+        std::memcpy(bytes.data() + 0x1040, metadata, sizeof(metadata));
+        f(param + 8, -180);
+        f(param + 12, 180);
+        f(param + 28, -60);
+        f(param + 32, 60);
+        f(seq + 0x54, -180);
+        f(seq + 0x58, -60);
+        f(seq + 0x5C, 180);
+        f(seq + 0x60, 60);
     }
 };

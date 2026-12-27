@@ -15,11 +15,11 @@
 #include "runtime_math_report_original_rows.hpp"
 
 namespace fc {
-void report_runtime_math_42051423_observed(const CandidateNativeCallBoundary &,
-                                           CandidateNativeAbiState &, CandidateNativeFpState &,
-                                           CandidateNativeConditionState &,
-                                           RuntimeMathReportNativeComponents &);
+void report_runtime_math_42051423_observed(const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
+                                           CandidateNativeFpState&, CandidateNativeConditionState&,
+                                           RuntimeMathReportNativeComponents&);
 }
+
 namespace report_test {
 using namespace fc;
 using U = std::uint32_t;
@@ -36,25 +36,28 @@ constexpr K cw{F::X87ControlWord, 0}, sw{F::X87StatusWord, 0}, tw{F::X87TagWord,
 constexpr U Cookie = 0x42262700u, Encoded = 0x42528B00u, Checker = 0x42529000u;
 constexpr U Handler = 0x73000000u, CheckerTarget = 0x7300F000u, All = 0x8D5u;
 std::size_t checks{}, normal_cases{}, constructed_cases{}, numerical_arms{};
-const char *stage = "initial";
+const char* stage = "initial";
 bool constructed = false;
 std::set<U> normal_rows, constructed_rows, call_sites, normal_call_sites;
 std::array<std::size_t, 2> normal_modes{}, constructed_modes{};
 std::function<void(U)> active_trace;
-void check(bool value, const char *why) {
+
+void check(bool value, const char* why) {
     ++checks;
     if (!value)
         throw std::runtime_error(why);
 }
-template <class Fn> void rejected(Fn fn, const char *why) {
+
+template <class Fn> void rejected(Fn fn, const char* why) {
     bool hit = false;
     try {
         fn();
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
         hit = true;
     }
     check(hit, why);
 }
+
 B bits(W value, U count = 4) {
     B b{};
     b.size = std::uint8_t(count);
@@ -62,34 +65,40 @@ B bits(W value, U count = 4) {
         b.bytes[n] = n < 8 ? std::uint8_t(value >> (n * 8)) : std::uint8_t{0};
     return b;
 }
-W number(const B &b) {
+
+W number(const B& b) {
     W value = 0;
     for (U n = 0; n < b.size && n < 8; ++n)
         value |= W(b.bytes[n]) << (n * 8);
     return value;
 }
-std::span<const std::uint8_t> bytes(const B &b) {
+
+std::span<const std::uint8_t> bytes(const B& b) {
     return {b.bytes.data(), b.size};
 }
+
 struct Flags {
     U known{}, value{};
-    bool operator==(const Flags &) const = default;
+    bool operator==(const Flags&) const = default;
 };
-Flags flag_bits(CandidateNativeConditionState &flags) {
+
+Flags flag_bits(CandidateNativeConditionState& flags) {
     Flags out{};
     for (U bit : {1u, 4u, 0x10u, 0x40u, 0x80u, 0x800u})
         try {
             out.value |= flags.read(bit);
             out.known |= bit;
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
     return out;
 }
+
 struct Event {
     U site, at, count;
     bool write;
     std::vector<std::uint8_t> value;
 };
+
 struct Memory final : CandidateStorageEffects {
     std::map<U, std::uint8_t> cells;
     std::vector<std::uint8_t> buffer;
@@ -98,9 +107,11 @@ struct Memory final : CandidateStorageEffects {
     std::optional<U> failed_site, short_site;
     U prefix{};
     std::function<void(U, U)> before_read, after_write;
+
     std::span<std::uint8_t> bind_bytes(U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no unchecked mutable binding");
     }
+
     std::span<const std::uint8_t> read_bytes(U at, U count) override {
         auto action = before_read;
         if (action)
@@ -114,6 +125,7 @@ struct Memory final : CandidateStorageEffects {
         events.push_back({site, at, count, false, buffer});
         return {buffer.data(), short_site == site && count ? count - 1 : count};
     }
+
     void write_bytes(U at, std::span<const std::uint8_t> value) override {
         events.push_back({site, at, U(value.size()), true, {value.begin(), value.end()}});
         for (U n = 0; n < value.size(); ++n) {
@@ -125,53 +137,64 @@ struct Memory final : CandidateStorageEffects {
         if (action)
             action(at, U(value.size()));
     }
+
     void put(U at, W value, U count = 4) {
         const auto b = bits(value, count);
         for (U n = 0; n < count; ++n)
             cells[at + n] = b.bytes[n];
     }
+
     W peek(U at, U count = 4) const {
         W value = 0;
         for (U n = 0; n < count; ++n)
             value |= W(cells.at(at + n)) << (n * 8);
         return value;
     }
+
     U allocate_41da7b7c(U) override {
         throw UnsupportedCandidateNativeAbiPath("no allocation primitive");
     }
+
     void copy_4200c9a0(U, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no copy primitive");
     }
+
     void dispose_41da7be5(U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no disposal primitive");
     }
+
     void dispose_aligned_41da7bf3(U, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no aligned disposal primitive");
     }
 };
+
 struct Phase {
     CandidateNativeCallPhase identity{};
     std::array<U, 8> gp{};
     std::map<U, std::uint8_t> memory;
     U control_word = 0x37F;
 };
+
 struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
     std::map<W, Phase> phases;
     std::vector<std::uint8_t> buffer;
     U gp_queries{}, stack_queries{}, fp_queries{}, fs_queries{};
-    Phase &phase(CandidateNativeCallPhase p) {
+
+    Phase& phase(CandidateNativeCallPhase p) {
         if (!phases.contains(p.ordinal) || phases.at(p.ordinal).identity != p)
             throw UnsupportedCandidateNativeAbiPath("missing exact authored phase");
         return phases.at(p.ordinal);
     }
+
     U register_after_call(CandidateNativeCallPhase p, R reg) override {
         ++gp_queries;
         return phase(p).gp[U(reg)];
     }
+
     std::span<const std::uint8_t> stack_bytes_after_call(CandidateNativeCallPhase p, U at,
                                                          U count) override {
         ++stack_queries;
-        const auto &cells = phase(p).memory;
+        const auto& cells = phase(p).memory;
         buffer.clear();
         for (U n = 0; n < count; ++n) {
             if (!cells.contains(at + n))
@@ -180,20 +203,24 @@ struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
         }
         return buffer;
     }
+
     U exception_chain_head_at_entry() override {
         ++fs_queries;
         throw UnsupportedCandidateNativeAbiPath("unavailable FS0");
     }
+
     U exception_chain_head_after_call(CandidateNativeCallPhase) override {
         ++fs_queries;
         throw UnsupportedCandidateNativeAbiPath("unavailable returned FS0");
     }
+
     std::span<const std::uint8_t> bytes_at_entry(K, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("unavailable unused FP input");
     }
+
     std::span<const std::uint8_t> bytes_after_call(CandidateNativeCallPhase p, K key, U at,
                                                    U count) override {
-        const auto &packet = phase(p);
+        const auto& packet = phase(p);
         ++fp_queries;
         U value;
         if (key == cw)
@@ -212,11 +239,13 @@ struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
         return buffer;
     }
 };
+
 struct Origins final : RuntimeMathReportNativeOrigins,
                        RuntimeMathHandleNativeOrigins,
                        RuntimeMathErrorNativeOrigins {
     mutable std::vector<U> queries;
     std::optional<U> missing;
+
     CandidateNativeFpInstructionOrigin origin_for_x87_instruction(U site) const override {
         queries.push_back(site);
         if (missing == site)
@@ -241,14 +270,17 @@ struct Origins final : RuntimeMathReportNativeOrigins,
         return o;
     }
 };
+
 struct Numeric final : CandidateNativeFpInstructionBackend {
     NativeFmodX87Fixture fmod;
     NativeReportX87Fixture report;
-    Memory &memory;
+    Memory& memory;
     std::vector<I> requests;
-    std::function<void(const I &)> observe;
-    explicit Numeric(Memory &memory) : memory(memory) {}
-    E prepare_instruction(const I &i, const CandidateNativeFpReadView &before) override {
+    std::function<void(const I&)> observe;
+
+    explicit Numeric(Memory& memory) : memory(memory) {}
+
+    E prepare_instruction(const I& i, const CandidateNativeFpReadView& before) override {
         requests.push_back(i);
         memory.site = i.origin.evidence_instruction;
         if (observe)
@@ -268,43 +300,56 @@ struct Numeric final : CandidateNativeFpInstructionBackend {
         return effect;
     }
 };
+
 struct Environment final : CandidateNativeEnvFpInstructionBackend {
     U requests{};
+
     CandidateNativeEnvFpEffects
-    prepare_environment_instruction(const CandidateNativeEnvFpInstruction &,
-                                    const CandidateNativeFpReadView &) override {
+    prepare_environment_instruction(const CandidateNativeEnvFpInstruction&,
+                                    const CandidateNativeFpReadView&) override {
         ++requests;
         throw UnsupportedCandidateNativeAbiPath("unreached ENV instruction in bounded reporter corpus");
     }
 };
+
 struct ContextBindings final : RuntimeMathErrorContextComposedNativeUnresolvedCallBindings {
     U queries{};
-    void unresolved_direct_call(U, const Context &) override {
+
+    void unresolved_direct_call(U, const Context&) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no lower context outcome selected");
     }
-    void unresolved_indirect_call(U, const Context &) override {
+
+    void unresolved_indirect_call(U, const Context&) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no lower context outcome selected");
     }
 };
 struct Case;
+
 struct Frame final : RuntimeMathReportNativeUnresolvedCallBindings {
-    Case &c;
-    explicit Frame(Case &c) : c(c) {}
-    void unresolved_call_42027506(const Context &) override;
+    Case& c;
+
+    explicit Frame(Case& c) : c(c) {}
+
+    void unresolved_call_42027506(const Context&) override;
 };
+
 struct Handlers final : RuntimeMathHandlerDispatchNativeBindings {
-    Case &c;
-    explicit Handlers(Case &c) : c(c) {}
-    void call_42041d6c(U, const Context &) override;
-    void call_42041d72(U, const Context &) override;
+    Case& c;
+
+    explicit Handlers(Case& c) : c(c) {}
+
+    void call_42041d6c(U, const Context&) override;
+    void call_42041d72(U, const Context&) override;
 };
+
 struct Config {
     U type = 6, selector = 24, residue = 0, old_cw = 0x40;
     bool enabled = false;
     U handler_result = 1;
 };
+
 struct Case {
     Memory memory;
     Inputs inputs;
@@ -330,14 +375,15 @@ struct Case {
     bool throw_frame = false;
     CandidateNativeCallBoundary call{};
     std::function<void(U)> on_row;
-    std::function<void(const Context &)> frame_action, handler_action;
+    std::function<void(const Context&)> frame_action, handler_action;
     std::vector<U> reached_calls;
+
     explicit Case(Config cfg = {})
         : cpu(memory, {0xE0000, 0x120000, "authored aligned reporter stack"}, inputs, 51423),
           fp(inputs, 51423), flags(51423), numeric(memory), error{numeric, origins, {}},
-          control{env, numeric}, handle{numeric, origins, error, control}, frame(*this), handlers(*this),
-          context{lower}, components{handle, origins, frame, handlers, context}, config(cfg),
-          pre(0x100000 + cfg.residue), S(pre - 4), Bp((pre - 16) & ~15u) {
+          control{env, numeric}, handle{numeric, origins, error, control}, frame(*this),
+          handlers(*this), context{lower}, components{handle, origins, frame, handlers, context},
+          config(cfg), pre(0x100000 + cfg.residue), S(pre - 4), Bp((pre - 16) & ~15u) {
         for (U at = pre - 1024; at < pre + 32; ++at)
             memory.cells[at] = 0xA5;
         for (U n = 0; n < 8; ++n)
@@ -369,12 +415,15 @@ struct Case {
                         : cfg.type == 8                ? 0x10u
                                                        : 0u;
     }
+
     ~Case() { numerical_arms += numeric.fmod.instructions + numeric.report.instructions; }
+
     void enter() {
         call = cpu.begin_call(0x4205094B, 5);
         memory.events.clear();
     }
-    U word(const Context &c, U index) {
+
+    U word(const Context& c, U index) {
         const auto b = c.native.storage.read_bytes(c.native.call.entry_esp + 4 + index * 4, 4);
         check(b.size() == 4, "opaque phase formal is exactly DWORD");
         U value = 0;
@@ -382,7 +431,8 @@ struct Case {
             value |= U(b[n]) << (n * 8);
         return value;
     }
-    void phase(const Context &c, U result, std::optional<U> esi = {}, U phase_control = 0x37F) {
+
+    void phase(const Context& c, U result, std::optional<U> esi = {}, U phase_control = 0x37F) {
         Phase p{};
         p.identity = c.native.call.phase;
         for (U n = 0; n < 8; ++n)
@@ -395,6 +445,7 @@ struct Case {
         p.memory = memory.cells;
         inputs.phases.emplace(p.identity.ordinal, std::move(p));
     }
+
     void run(bool observed) {
         ++(constructed ? constructed_modes : normal_modes)[observed ? 1u : 0u];
         active_trace = [&](U pc) {
@@ -421,6 +472,7 @@ struct Case {
         }
         active_trace = {};
     }
+
     void normal() {
         check(cpu.reg(R::Esp).read() == pre,
               "parent plain RET restores original physical stack and leaves its three formals");
@@ -442,11 +494,13 @@ struct Case {
               "each selected user handler has one actual preceding checker call");
     }
 };
-void Frame::unresolved_call_42027506(const Context &actual) {
+
+void Frame::unresolved_call_42027506(const Context& actual) {
     ++this->c.frame_calls;
     check(actual.native.call.instruction == 0x420514E5 && actual.native.call.return_eip == 0x420514EA,
           "named unresolved phase has original CALL5 and exact continuation");
-    check(this->c.word(actual, 0) == this->c.Bp - 0x80 && this->c.word(actual, 1) == this->c.Bp - 0x84 &&
+    check(this->c.word(actual, 0) == this->c.Bp - 0x80 &&
+              this->c.word(actual, 1) == this->c.Bp - 0x84 &&
               this->c.word(actual, 2) == this->c.expected_mask,
           "physical packet, mutable CW pointer and literal type mask");
     check(this->c.word(actual, 3) == this->c.config.selector &&
@@ -468,7 +522,8 @@ void Frame::unresolved_call_42027506(const Context &actual) {
         throw UnsupportedCandidateNativeAbiPath("authored unresolved child failure");
     this->c.phase(actual, 0xA1B2C3D4);
 }
-void Handlers::call_42041d6c(U target, const Context &actual) {
+
+void Handlers::call_42041d6c(U target, const Context& actual) {
     ++this->c.checker_calls;
     check(target == CheckerTarget && actual.native.call.instruction == 0x42041D6C,
           "actual dispatcher checker target and CALL site");
@@ -479,7 +534,8 @@ void Handlers::call_42041d6c(U target, const Context &actual) {
           "checker receives the explicitly declared current control image after parent source update");
     this->c.phase(actual, 0, this->c.post_checker_handler, declared_control);
 }
-void Handlers::call_42041d72(U target, const Context &actual) {
+
+void Handlers::call_42041d72(U target, const Context& actual) {
     ++this->c.handler_calls;
     check(target == this->c.post_checker_handler && actual.native.call.instruction == 0x42041D72,
           "actual dispatcher reacquires current handler after checker return");
@@ -491,7 +547,8 @@ void Handlers::call_42041d72(U target, const Context &actual) {
           "handler receives the explicitly declared current control image after checker outcome");
     this->c.phase(actual, this->c.config.handler_result, {}, declared_control);
 }
-void trace(U pc, CandidateNativeAbiState &, CandidateNativeFpState &, CandidateNativeConditionState &) {
+
+void trace(U pc, CandidateNativeAbiState&, CandidateNativeFpState&, CandidateNativeConditionState&) {
     (constructed ? constructed_rows : normal_rows).insert(pc);
     if (active_trace)
         active_trace(pc);
@@ -554,6 +611,7 @@ void anchors() {
         ++normal_cases;
     }
 }
+
 void current_and_failure() {
     constructed = true;
     for (bool observed : {false, true}) {
@@ -576,7 +634,7 @@ void current_and_failure() {
             if (pc == 0x420514E5)
                 c.memory.put(c.Bp - 0x40, 0x11223344);
         };
-        c.frame_action = [&](const Context &) {
+        c.frame_action = [&](const Context&) {
             check(c.memory.peek(c.Bp - 0x40) == 0x11223344,
                   "named phase observes current scratch after source RMW, not cached typed packet");
         };
@@ -606,7 +664,8 @@ void current_and_failure() {
         check(c.frame_calls == 0 && c.last_pc == 0x420514CA,
               "failed parent publication does not issue frame phase");
         check(number(c.fp.read_field(sw, 0, 2)) == number(before_status) &&
-                  number(c.fp.read_field(tw, 0, 2)) == number(before_tag) && flag_bits(c.flags) == flags,
+                  number(c.fp.read_field(tw, 0, 2)) == number(before_tag) &&
+                  flag_bits(c.flags) == flags,
               "failed publication retains pre-store status, tags and integer conditions");
         const auto after = c.fp.read_field({F::X87PhysicalRegister, std::uint8_t(physical)}, 0, 10);
         check(after.size == before_st.size &&
@@ -633,7 +692,8 @@ void current_and_failure() {
         Case c({1, 16, 0, 0x40, true, 1});
         c.origins.missing = site;
         c.enter();
-        rejected([&] { c.run(true); }, "missing reached parent origin has no evidence-address fallback");
+        rejected([&] { c.run(true); },
+                 "missing reached parent origin has no evidence-address fallback");
         check(c.origins.queries.back() == site && c.frame_calls == 0,
               "origin failure stops at selected reached instruction");
         ++constructed_cases;
@@ -677,6 +737,7 @@ void current_and_failure() {
     }
     constructed = false;
 }
+
 void coverage() {
     const std::set<U> expected_calls(original_parent_calls.begin(), original_parent_calls.end());
     check(call_sites == expected_calls,
@@ -704,6 +765,7 @@ void coverage() {
     std::cout << '\n';
 }
 }
+
 int main() {
     using namespace report_test;
     try {
@@ -717,7 +779,7 @@ int main() {
                   << "; constructed invocations " << constructed_cases
                   << "; native individual numerical arms " << numerical_arms << "; original code0\n";
         return 0;
-    } catch (const std::exception &e) {
+    } catch (const std::exception& e) {
         std::cerr << "Reporter " << stage << " after " << checks << ": " << e.what() << '\n';
         return 1;
     }

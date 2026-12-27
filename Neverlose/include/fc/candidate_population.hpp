@@ -42,9 +42,9 @@ public:
     // Only the unproved exceptional helper-math boundary uses these effects.
     // Direction output starts with three zero DWORDs as in the native caller.
     virtual void direction_angles_41575170(const PointScalarBits3& direction,
-        PointScalarBits3& output) = 0;
-    virtual std::uint32_t angle_metric_41573e80_return_bits(
-        const std::array<std::uint32_t, 2>& view, const PointScalarBits3& angles) = 0;
+                                           PointScalarBits3& output) = 0;
+    virtual std::uint32_t angle_metric_41573e80_return_bits(const std::array<std::uint32_t, 2>& view,
+                                                            const PointScalarBits3& angles) = 0;
 };
 
 // Complete12-row413F6DB0. Incoming native ECX is unused. Actual nullable convar
@@ -78,7 +78,8 @@ public:
 // compare. Native saved interval/A are reread after the output store. Caller
 // bindings own lifetime, initial bytes and consistent x86-token aliases.
 bool candidate_population_window_live_ordinary(PointScalarToken context,
-    CandidatePopulationWindowBindings& bindings, CandidatePopulationEffects& effects);
+                                               CandidatePopulationWindowBindings& bindings,
+                                               CandidatePopulationEffects& effects);
 
 // Successful October 22 wrapper setup binds the immediate at41400CDE to
 // sv_maxunlag and removes its following fold. This entry consumes that actual
@@ -86,8 +87,9 @@ bool candidate_population_window_live_ordinary(PointScalarToken context,
 // provider supplies the result of the source-bound successful fake-page hook.
 // Other window policy, lazy inputs and shared scratch use the same algorithm.
 bool candidate_population_window_live_baseline_ordinary(PointScalarToken context,
-    CandidatePopulationWindowBindings& bindings, CandidatePopulationEffects& effects,
-    WrapperInstructionOperands& operands);
+                                                        CandidatePopulationWindowBindings& bindings,
+                                                        CandidatePopulationEffects& effects,
+                                                        WrapperInstructionOperands& operands);
 
 // Complete120-row ordinary41400BF0, with its failed PEB-sum successor surfaced
 // as unsupported. Logical host pointers project the observed nullable inputs,
@@ -96,10 +98,10 @@ bool candidate_population_window_live_baseline_ordinary(PointScalarToken context
 // Neither local DWORD is written. The byte output precedes the final Boolean.
 // Delegates the shared live body with stable by-value time/window and private
 // scratch; the raw overload above projects mutable native argument/scratch cells.
-bool candidate_population_window_ordinary(PointScalarToken context,
-    std::uint32_t input_time_bits, std::uint32_t window_bits,
-    std::uint8_t* byte_output, const std::uint32_t* local_b,
-    const std::uint32_t* local_a, CandidatePopulationEffects& effects);
+bool candidate_population_window_ordinary(PointScalarToken context, std::uint32_t input_time_bits,
+                                          std::uint32_t window_bits, std::uint8_t* byte_output,
+                                          const std::uint32_t* local_b, const std::uint32_t* local_a,
+                                          CandidatePopulationEffects& effects);
 
 // Complete252-row4149C000. The source owns all inline geometry/window/history/
 // flag policy and calls the real fast/window helpers above. The local A/B raw
@@ -114,18 +116,19 @@ bool candidate_population_window_ordinary(PointScalarToken context,
 // masked exceptions, gradual underflow and strict compilation are required.
 // No live engine binding, original execution, native ABI/SEH/cookies, complete
 // FP-status/NaN-payload or cross-CRT transcendental identity is supplied.
-void populate_candidate_ordinary(CandidateResultRecord& record,
-    PointScalarToken entry, std::span<const std::uint8_t> reference_xyz,
-    std::uint32_t local_a, std::uint32_t local_b,
-    CandidateGeometryMath& math, CandidatePopulationEffects& effects);
+void populate_candidate_ordinary(CandidateResultRecord& record, PointScalarToken entry,
+                                 std::span<const std::uint8_t> reference_xyz, std::uint32_t local_a,
+                                 std::uint32_t local_b, CandidateGeometryMath& math,
+                                 CandidatePopulationEffects& effects);
 
 // The population and fast-gate bodies have no selected inline wrapper changes.
 // This entry connects their real window call to the source-bound baseline
 // implementation above. The raw-image entry remains a separate reference.
-void populate_candidate_baseline_ordinary(CandidateResultRecord& record,
-    PointScalarToken entry, std::span<const std::uint8_t> reference_xyz,
-    std::uint32_t local_a, std::uint32_t local_b,
-    CandidateGeometryMath& math, CandidatePopulationEffects& effects,
-    WrapperInstructionOperands& operands);
+void populate_candidate_baseline_ordinary(CandidateResultRecord& record, PointScalarToken entry,
+                                          std::span<const std::uint8_t> reference_xyz,
+                                          std::uint32_t local_a, std::uint32_t local_b,
+                                          CandidateGeometryMath& math,
+                                          CandidatePopulationEffects& effects,
+                                          WrapperInstructionOperands& operands);
 
 } // namespace fc

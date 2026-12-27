@@ -28,7 +28,7 @@ public:
     // Filtering/math/allocation belong to this named callee, not a fabricated
     // vector or invented successful predicate. A missing collector is unsupported.
     virtual void collect_414c3840(std::uint32_t slot, TargetFeedbackPointerVector& output,
-        std::uint32_t context, std::uint32_t option) = 0;
+                                  std::uint32_t context, std::uint32_t option) = 0;
     // Token-addressed immutable input acquisition, with DWORD addresses allowed
     // to wrap modulo32. Vector pointer cells and sequence/pair cells retain
     // identity; do not copy entries into unrelated synthesized records. Invalid
@@ -55,7 +55,7 @@ public:
 // No caller-context fields are written inline: cache50/54 stores belong to
 // proved callers413F88DB/E4 and413FECCF/D8. This bounded feedback consumer does
 // not implement collection, pose construction or a complete opponent resolver.
-std::uint32_t read_target_feedback_compact_ordinary(std::uint32_t context,
-    std::uint32_t target, TargetFeedbackCompactEffects& effects);
+std::uint32_t read_target_feedback_compact_ordinary(std::uint32_t context, std::uint32_t target,
+                                                    TargetFeedbackCompactEffects& effects);
 
 } // namespace fc

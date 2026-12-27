@@ -32,7 +32,7 @@ public:
 class PointSampleInitEffects {
 public:
     virtual ~PointSampleInitEffects() = default;
-    virtual std::uint32_t query_mode() = 0; // Object424B0000 vtable+34, full EAX.
+    virtual std::uint32_t query_mode() = 0;           // Object424B0000 vtable+34, full EAX.
     virtual void seed_random(std::uint32_t seed) = 0; // 412EA1B0, seeds1..256.
     virtual std::uint32_t random_f32(std::uint32_t low, std::uint32_t high) = 0;
     virtual std::uint64_t random_f64(std::uint32_t low, std::uint32_t high) = 0;
@@ -43,8 +43,7 @@ public:
 // Complete initialized-TLS ordinary initializer. Preserves raw state bytes,
 // normalized query comparison, the second query on a changed mode, early exit,
 // all256 rows, mode-dependent call order and first/second-angle precision.
-void initialize_point_sample_bank_ordinary(PointSampleBank& bank,
-    PointSampleInitEffects& effects);
+void initialize_point_sample_bank_ordinary(PointSampleBank& bank, PointSampleInitEffects& effects);
 
 class PointSampleValueEffects {
 public:
@@ -64,9 +63,9 @@ public:
 // actual stages. Returns native EAX/EDX bits. Special tag1C is transformed only
 // for ordered actor-scalar<3. NaN skips that transform. FP: strict SSE2, nearest
 // even, gradual underflow; full exception/status/NaN-payload parity is unproved.
-PointScalarBits2 calculate_point_sample_ordinary(const PointSampleRows& rows,
-    PointScalarToken actor, std::uint32_t index, std::uint32_t argument_bits,
-    PointSampleValueEffects& effects);
+PointScalarBits2 calculate_point_sample_ordinary(const PointSampleRows& rows, PointScalarToken actor,
+                                                 std::uint32_t index, std::uint32_t argument_bits,
+                                                 PointSampleValueEffects& effects);
 
 class PointSampleWriterEffects : public PointSampleValueEffects {
 public:
@@ -81,7 +80,7 @@ public:
 // real41304340 projection above. Earlier pairs survive a later failed input or
 // call. Rows, output and caller scratch are distinct valid storage. This does
 // not implement the enclosing aim/fire owner, cache discovery or live binding.
-void build_point_sample_pairs_ordinary(const PointSampleRows& rows,
-    PointSamplePairs& output, PointSampleWriterEffects& effects);
+void build_point_sample_pairs_ordinary(const PointSampleRows& rows, PointSamplePairs& output,
+                                       PointSampleWriterEffects& effects);
 
 } // namespace fc

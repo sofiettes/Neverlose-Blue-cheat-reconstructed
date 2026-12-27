@@ -26,9 +26,13 @@ struct Shape {
     }
 };
 
-void scalar(float f) { std::cout << ' ' << std::bit_cast<std::uint32_t>(f); }
+void scalar(float f) {
+    std::cout << ' ' << std::bit_cast<std::uint32_t>(f);
+}
+
 void vector_words(V v) {
-    for (float f : v) scalar(f);
+    for (float f : v)
+        scalar(f);
 }
 
 void emit(const char* label, V start, V end, float extent, std::initializer_list<Shape> shapes) {
@@ -47,7 +51,8 @@ void emit(const char* label, V start, V end, float extent, std::initializer_list
             brush.shape = shape.box;
             vector_words(shape.box.mins);
             vector_words(shape.box.maxs);
-            for (auto surface : shape.box.surfaces) std::cout << ' ' << surface;
+            for (auto surface : shape.box.surfaces)
+                std::cout << ' ' << surface;
         } else {
             brush.shape = std::span<const fc::ResolverWorldPlane>{shape.sides};
             for (const auto& side : shape.sides) {
@@ -68,8 +73,8 @@ void emit(const char* label, V start, V end, float extent, std::initializer_list
 
 void vertical(bool packed, float extent) {
     const float top = extent == 2.f ? 68.f : 64.f;
-    for (float z : {45.f, 46.f, 46.015625f, 46.03125f, 46.0625f, 48.f, 54.25f,
-                    top - 0.125f, top, top + 0.125f}) {
+    for (float z :
+         {45.f, 46.f, 46.015625f, 46.03125f, 46.0625f, 48.f, 54.25f, top - 0.125f, top, top + 0.125f}) {
         Shape slab(packed, {-40, -40, z + extent}, {40, 40, 100});
         emit("vertical", {12, -9, 46}, {12, -9, top}, extent, {slab});
     }
@@ -120,7 +125,8 @@ int main() {
             vertical(packed, extent);
             crossings(packed, extent);
         }
-        for (bool second : {false, true}) ordered(packed, second);
+        for (bool second : {false, true})
+            ordered(packed, second);
     }
     for (float extent : {2.f, 8.f}) {
         for (float x : {-10.f, 0.f, 10.f}) {

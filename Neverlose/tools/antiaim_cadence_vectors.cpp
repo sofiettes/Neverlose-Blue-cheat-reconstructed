@@ -28,44 +28,50 @@ struct Effects final : fc::AntiAimCadenceEffects {
     I requested{};
 
     void random_seed(U value) override {
-        if (seeds >= 2 || draws != seeds) throw std::logic_error("unexpected seed");
+        if (seeds >= 2 || draws != seeds)
+            throw std::logic_error("unexpected seed");
         seed[seeds++] = value;
     }
+
     I random_int(I low, I high) override {
-        if (low || high < 1 || seeds != draws + 1) throw std::logic_error("unexpected draw");
+        if (low || high < 1 || seeds != draws + 1)
+            throw std::logic_error("unexpected draw");
         bound[draws++] = high;
         return std::min(requested, high);
     }
+
     fc::CadenceTrace trace_inputs() override {
         ++queries;
         fc::CadenceTrace t{};
         t.has_subject = t.enabled = transition;
         return t;
     }
+
     bool test_pair(const fc::CadencePair&, const fc::CadencePair&, const Vec&) override {
         return ++pairs == 2;
     }
 };
 
-template<class... Values>
-void emit(Values... v) {
+template <class... Values> void emit(Values... v) {
     ((std::cout << ' ' << +v), ...);
 }
 
 void vector_bits(const Vec& v) {
-    for (float item : v) emit(std::bit_cast<U>(item));
+    for (float item : v)
+        emit(std::bit_cast<U>(item));
 }
 
 void state(const fc::AntiAimCadenceState& s, Byte p) {
-    emit(s.reduction, s.seed, s.countdown, s.target, std::bit_cast<U>(s.speed_delta),
-         s.active, s.full_limit);
+    emit(s.reduction, s.seed, s.countdown, s.target, std::bit_cast<U>(s.speed_delta), s.active,
+         s.full_limit);
     vector_bits(s.origin);
     emit(s.last_transition, s.pending, s.initial, s.blocker, s.consecutive, p);
 }
 
 U estimate(const Vec& v, bool spatial) {
     float sum = v[1] * v[1] + v[0] * v[0];
-    if (spatial) sum += v[2] * v[2];
+    if (spatial)
+        sum += v[2] * v[2];
     return std::bit_cast<U>(_mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(sum))));
 }
 
@@ -114,22 +120,26 @@ struct Case {
         auto effects = fx;
         if (stage == "limits")
             fc::resolve_anti_aim_limits(out, first, mode, queued, external, second);
-        else if (stage == "reset") fc::reset_anti_aim_cadence(after);
-        else if (stage == "precheck") fc::precheck_anti_aim_cadence(s, in, publication);
-        else if (stage == "update") fc::update_anti_aim_cadence(after, in, publication, effects);
-        else if (stage == "late") fc::limit_anti_aim_cadence(in, flag, publication);
+        else if (stage == "reset")
+            fc::reset_anti_aim_cadence(after);
+        else if (stage == "precheck")
+            fc::precheck_anti_aim_cadence(s, in, publication);
+        else if (stage == "update")
+            fc::update_anti_aim_cadence(after, in, publication, effects);
+        else if (stage == "late")
+            fc::limit_anti_aim_cadence(in, flag, publication);
         else if (stage == "override")
             fc::override_anti_aim_cadence(after, in, local, flag, allowance, publication);
         else if (stage == "finish")
             fc::finish_anti_aim_cadence(after, in, p, out.previous);
-        else throw std::logic_error("unknown stage");
+        else
+            throw std::logic_error("unknown stage");
 
         std::cout << stage;
         state(s, p);
-        emit(in.current, in.hard_limit, in.limit, in.previous,
-             in.override_byte, in.override_countdown, in.blocked, in.enabled,
-             in.duck, in.alternate, in.force, in.fake_lag, in.configured, in.variability,
-             in.body_yaw, in.seed, in.buttons, in.flags, in.movement, in.freeze,
+        emit(in.current, in.hard_limit, in.limit, in.previous, in.override_byte, in.override_countdown,
+             in.blocked, in.enabled, in.duck, in.alternate, in.force, in.fake_lag, in.configured,
+             in.variability, in.body_yaw, in.seed, in.buttons, in.flags, in.movement, in.freeze,
              in.actor_flag, in.tick_base, in.stamp, in.reference, in.counter, in.rate,
              std::bit_cast<U>(in.interval));
         vector_bits(in.origin);
@@ -137,14 +147,13 @@ struct Case {
         vector_bits(in.velocity);
         vector_bits(in.saved_velocity);
         const auto& w = in.weapon;
-        emit(w.present, w.code, w.count, w.has_info, w.capacity, w.reserve,
-             fx.transition, fx.requested, first, mode, queued, external, second,
-             local, flag, allowance);
+        emit(w.present, w.code, w.count, w.has_info, w.capacity, w.reserve, fx.transition, fx.requested,
+             first, mode, queued, external, second, local, flag, allowance);
         state(after, publication);
-        emit(out.hard_limit, out.limit, out.previous, effects.queries, effects.draws,
-             effects.seed[0], effects.bound[0], effects.seed[1], effects.bound[1],
-             estimate(in.velocity, false), estimate(in.saved_velocity, false),
-             estimate(in.velocity, true), estimate(in.saved_velocity, true));
+        emit(out.hard_limit, out.limit, out.previous, effects.queries, effects.draws, effects.seed[0],
+             effects.bound[0], effects.seed[1], effects.bound[1], estimate(in.velocity, false),
+             estimate(in.saved_velocity, false), estimate(in.velocity, true),
+             estimate(in.saved_velocity, true));
         std::cout << '\n';
     }
 };
@@ -187,7 +196,8 @@ void stages() {
         v.s.origin = {1, 2, 3};
         v.s.speed_delta = 3.125f;
         v.s.reduction = 4;
-        if (mask < 8) v.run("reset");
+        if (mask < 8)
+            v.run("reset");
         for (I current : {13, 14, 15}) {
             v.in.current = current;
             v.run("precheck");
@@ -231,24 +241,64 @@ void decisions() {
             v.s.countdown = countdown;
             v.s.active = v.s.full_limit = 1;
             switch (gate) {
-                case 0: v.in.override_countdown = true; break;
-                case 1: v.s.blocker = 1; break;
-                case 2: v.in.override_byte = 231; v.in.enabled = false; break;
-                case 3: v.in.blocked = true; break;
-                case 4: v.in.current = v.in.hard_limit; v.in.enabled = false; break;
-                case 5: v.in.force = true; break;
-                case 6: v.in.duck = v.in.force = true; break;
-                case 7: v.s.initial = 0; v.in.force = true; break;
-                case 8: v.in.fake_lag = false; break;
-                case 9: v.in.limit = 1; break;
-                case 10: v.in.flags = 0x40; break;
-                case 11: v.in.movement = 8; break;
-                case 12: v.in.freeze = true; break;
-                case 13: v.in.alternate = true; break;
-                case 14: v.in.alternate = true; v.in.current = v.in.limit; break;
-                case 15: v.in.enabled = false; break;
-                case 16: v.s.pending = 1; break;
-                case 17: v.in.actor_flag = true; break;
+                case 0:
+                    v.in.override_countdown = true;
+                    break;
+                case 1:
+                    v.s.blocker = 1;
+                    break;
+                case 2:
+                    v.in.override_byte = 231;
+                    v.in.enabled = false;
+                    break;
+                case 3:
+                    v.in.blocked = true;
+                    break;
+                case 4:
+                    v.in.current = v.in.hard_limit;
+                    v.in.enabled = false;
+                    break;
+                case 5:
+                    v.in.force = true;
+                    break;
+                case 6:
+                    v.in.duck = v.in.force = true;
+                    break;
+                case 7:
+                    v.s.initial = 0;
+                    v.in.force = true;
+                    break;
+                case 8:
+                    v.in.fake_lag = false;
+                    break;
+                case 9:
+                    v.in.limit = 1;
+                    break;
+                case 10:
+                    v.in.flags = 0x40;
+                    break;
+                case 11:
+                    v.in.movement = 8;
+                    break;
+                case 12:
+                    v.in.freeze = true;
+                    break;
+                case 13:
+                    v.in.alternate = true;
+                    break;
+                case 14:
+                    v.in.alternate = true;
+                    v.in.current = v.in.limit;
+                    break;
+                case 15:
+                    v.in.enabled = false;
+                    break;
+                case 16:
+                    v.s.pending = 1;
+                    break;
+                case 17:
+                    v.in.actor_flag = true;
+                    break;
             }
             v.run();
         }
@@ -342,14 +392,26 @@ void motion() {
         Case v;
         v.in.buttons = 0x2000;
         v.in.weapon = {true, 0x40, 4, true, 12, 10, false};
-        if (i == 0) v.in.weapon.count = -1;
-        if (i == 1) v.in.weapon.capacity = 4;
-        if (i == 2) v.in.weapon.reserve = 0;
-        if (i == 3) v.in.weapon.has_info = false;
-        if (i == 4) v.in.buttons = 0;
-        if (i == 5) v.fx.transition = true;
-        if (i == 6) { v.in.flags = 0; v.in.movement = 2; }
-        if (i == 7) { v.in.flags = 0; v.in.movement = 3; }
+        if (i == 0)
+            v.in.weapon.count = -1;
+        if (i == 1)
+            v.in.weapon.capacity = 4;
+        if (i == 2)
+            v.in.weapon.reserve = 0;
+        if (i == 3)
+            v.in.weapon.has_info = false;
+        if (i == 4)
+            v.in.buttons = 0;
+        if (i == 5)
+            v.fx.transition = true;
+        if (i == 6) {
+            v.in.flags = 0;
+            v.in.movement = 2;
+        }
+        if (i == 7) {
+            v.in.flags = 0;
+            v.in.movement = 3;
+        }
         v.run();
     }
 }

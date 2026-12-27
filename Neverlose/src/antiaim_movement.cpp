@@ -45,7 +45,8 @@ float periodic_length(const AntiAimMovementCommand& command, const AntiAimSlowWa
                       const AntiAimRescaleInputs& inputs, AntiAimMovementEffects& effects) {
     float base = state.fallback ? state.speed : state.requested;
     const float amplitude = state.fallback ? 20.0f : 6.0f;
-    if (command.buttons & speed_button) base = minimum(base, 0.52f * state.speed);
+    if (command.buttons & speed_button)
+        base = minimum(base, 0.52f * state.speed);
 
     const float ticks = static_cast<float>(inputs.stamp % 10000);
     const float phase = (ticks * 5.0f) * inputs.interval;
@@ -65,22 +66,21 @@ __m128 swap_pair(const __m128& xy) {
 // 41428143 and 414281D4 refine a length first, then its reciprocal.
 // The destination packs right before forward and reverses the half product.
 __m128 inverse_lengths(const AntiAimMovementBasis& basis, bool destination) {
-    const auto x = destination ? pair(basis.right_x, basis.forward_x)
-                               : pair(basis.forward_x, basis.right_x);
-    const auto y = destination ? pair(basis.right_y, basis.forward_y)
-                               : pair(basis.forward_y, basis.right_y);
+    const auto x =
+        destination ? pair(basis.right_x, basis.forward_x) : pair(basis.forward_x, basis.right_x);
+    const auto y =
+        destination ? pair(basis.right_y, basis.forward_y) : pair(basis.forward_y, basis.right_y);
     const auto square = _mm_add_ps(_mm_mul_ps(y, y), _mm_mul_ps(x, x));
     const auto estimate = _mm_rsqrt_ps(square);
     const auto root_estimate = _mm_mul_ps(square, estimate);
     const auto half = _mm_set1_ps(-0.5f);
-    const auto scaled = destination ? _mm_mul_ps(half, root_estimate)
-                                    : _mm_mul_ps(root_estimate, half);
+    const auto scaled = destination ? _mm_mul_ps(half, root_estimate) : _mm_mul_ps(root_estimate, half);
     const auto residual = _mm_add_ps(_mm_mul_ps(root_estimate, estimate), _mm_set1_ps(-3.0f));
     const auto magnitude = _mm_andnot_ps(_mm_set1_ps(-0.0f), square);
     const auto normal = _mm_cmple_ps(_mm_set1_ps(std::numeric_limits<float>::min()), magnitude);
     constexpr float epsilon = std::numeric_limits<float>::epsilon();
-    const auto length = _mm_add_ps(_mm_and_ps(normal, _mm_mul_ps(residual, scaled)),
-                                   pair(epsilon, epsilon));
+    const auto length =
+        _mm_add_ps(_mm_and_ps(normal, _mm_mul_ps(residual, scaled)), pair(epsilon, epsilon));
     const auto inverse = _mm_rcp_ps(length);
     const auto error = _mm_sub_ps(pair(1, 1), _mm_mul_ps(length, inverse));
     return _mm_add_ps(_mm_mul_ps(error, inverse), inverse);
@@ -88,13 +88,15 @@ __m128 inverse_lengths(const AntiAimMovementBasis& basis, bool destination) {
 
 float clamp_movement(float value) {
     // The lower bound branch also takes unordered comparisons.
-    if (value > 450.0f) return 450.0f;
+    if (value > 450.0f)
+        return 450.0f;
     return value >= -450.0f ? value : -450.0f;
 }
 
 std::uint32_t direction(float value, std::uint32_t positive, std::uint32_t negative) {
     // UCOMISS 0,value followed by JAE falls through on unordered input.
-    if (!(value <= 0.0f)) return positive;
+    if (!(value <= 0.0f))
+        return positive;
     return value < 0.0f ? negative : 0u;
 }
 
@@ -105,7 +107,8 @@ double AntiAimMovementEffects::floor_phase(double value) {
 }
 
 AntiAimSlowWalkState admit_anti_aim_slow_walk(AntiAimMovementCommand& command,
-    const AntiAimSlowWalkInputs& inputs, AntiAimMovementEffects& effects) {
+                                              const AntiAimSlowWalkInputs& inputs,
+                                              AntiAimMovementEffects& effects) {
     AntiAimSlowWalkState state;
     state.speed = inputs.actor_speed;
     if (inputs.object_present) {
@@ -127,23 +130,25 @@ AntiAimSlowWalkState admit_anti_aim_slow_walk(AntiAimMovementCommand& command,
 }
 
 AntiAimRescale rescale_anti_aim_movement(AntiAimMovementCommand& command,
-    const AntiAimSlowWalkState& state, const AntiAimRescaleInputs& inputs,
-    AntiAimMovementEffects& effects) {
+                                         const AntiAimSlowWalkState& state,
+                                         const AntiAimRescaleInputs& inputs,
+                                         AntiAimMovementEffects& effects) {
     if (!ordered_nonzero(command.forward) && !ordered_nonzero(command.side))
         return AntiAimRescale::Unchanged;
 
-    const bool periodic = inputs.periodic && !(inputs.blocked && inputs.paired_block) &&
-                          inputs.body_yaw;
-    if (!periodic && state.fallback) return AntiAimRescale::Unchanged;
+    const bool periodic =
+        inputs.periodic && !(inputs.blocked && inputs.paired_block) && inputs.body_yaw;
+    if (!periodic && state.fallback)
+        return AntiAimRescale::Unchanged;
 
-    const float length = periodic ? periodic_length(command, state, inputs, effects)
-                                  : state.requested;
+    const float length = periodic ? periodic_length(command, state, inputs, effects) : state.requested;
     if (!ordered_nonzero(length)) {
         command.forward = command.side = 0.0f;
         return AntiAimRescale::Zeroed;
     }
     const float square = square_length(command.forward, command.side);
-    if (!(square > 0.0f)) return AntiAimRescale::Unchanged;
+    if (!(square > 0.0f))
+        return AntiAimRescale::Unchanged;
 
     // The ordinary and periodic products round at different points.
     const auto first = refine(square);
@@ -153,7 +158,8 @@ AntiAimRescale rescale_anti_aim_movement(AntiAimMovementCommand& command,
     }
     scale(command, length * (first.half * first.residual));
     const float next = square_length(command.forward, command.side);
-    if (!(next > square)) return AntiAimRescale::Periodic;
+    if (!(next > square))
+        return AntiAimRescale::Periodic;
 
     // 41420DFC targets the original length using the already scaled pair.
     const auto second = refine(next);
@@ -177,8 +183,7 @@ AntiAimMovementBasis anti_aim_movement_basis(const std::array<float, 3>& angles)
     return {cp * cy, cp * sy, cr * sy + tilt * cy, tilt * sy - cr * cy};
 }
 
-bool correct_anti_aim_movement(AntiAimMovementCommand& command,
-    const AntiAimCorrectionInputs& inputs) {
+bool correct_anti_aim_movement(AntiAimMovementCommand& command, const AntiAimCorrectionInputs& inputs) {
     bool changed = false;
     for (std::size_t i = 0; i < inputs.source.size(); ++i) {
         if (inputs.source[i] < inputs.destination[i] || inputs.source[i] > inputs.destination[i]) {
@@ -187,7 +192,8 @@ bool correct_anti_aim_movement(AntiAimMovementCommand& command,
         }
     }
     if (!changed || (!ordered_nonzero(command.forward) && !ordered_nonzero(command.side)) ||
-        inputs.first_mode == 8 || inputs.second_mode == 9) return false;
+        inputs.first_mode == 8 || inputs.second_mode == 9)
+        return false;
 
     const auto& src = inputs.source_basis;
     const auto& dst = inputs.destination_basis;
@@ -200,10 +206,10 @@ bool correct_anti_aim_movement(AntiAimMovementCommand& command,
     const auto movement = pair(command.forward, command.side);
     const auto direct = _mm_mul_ps(pair(src.forward_x, src.right_y), movement);
     const auto cross = _mm_mul_ps(swap_pair(movement), pair(src.right_x, src.forward_y));
-    const auto world = _mm_add_ps(_mm_mul_ps(direct, source_scale),
-                                  _mm_mul_ps(cross, swap_pair(source_scale)));
-    const auto numerator = _mm_sub_ps(_mm_mul_ps(world, diagonal),
-                                      _mm_mul_ps(swap_pair(world), off_diagonal));
+    const auto world =
+        _mm_add_ps(_mm_mul_ps(direct, source_scale), _mm_mul_ps(cross, swap_pair(source_scale)));
+    const auto numerator =
+        _mm_sub_ps(_mm_mul_ps(world, diagonal), _mm_mul_ps(swap_pair(world), off_diagonal));
     const auto determinant = _mm_sub_ss(_mm_mul_ss(swap_pair(diagonal), diagonal),
                                         _mm_mul_ss(swap_pair(off_diagonal), off_diagonal));
     const auto inverse = _mm_div_ss(_mm_set_ss(1.0f), determinant);
@@ -229,7 +235,8 @@ bool correct_anti_aim_movement(AntiAimMovementCommand& command,
 }
 
 void update_anti_aim_legs(AntiAimMovementCommand& command, const AntiAimLegInputs& inputs) {
-    if (!inputs.actor_present || inputs.movement == 9) return;
+    if (!inputs.actor_present || inputs.movement == 9)
+        return;
 
     command.buttons &= ~0x618u;
     if (inputs.mode == 0) {

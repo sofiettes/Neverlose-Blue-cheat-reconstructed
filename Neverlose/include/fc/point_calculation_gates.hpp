@@ -13,15 +13,15 @@ public:
 };
 
 enum class PointCalculationGateGlobalWord {
-    ProfileObject,       //424F639C
-    SecondaryCountA,     //425057F4
-    SecondaryCountB,     //42500660
-    SecondaryValue,      //42505854
-    SharedObject         //4223F428
+    ProfileObject,   //424F639C
+    SecondaryCountA, //425057F4
+    SecondaryCountB, //42500660
+    SecondaryValue,  //42505854
+    SharedObject     //4223F428
 };
 enum class PointCalculationGateGlobalByte {
-    SecondaryEnabled,    //42500974
-    SecondaryFlag        //42501CB4
+    SecondaryEnabled, //42500974
+    SecondaryFlag     //42501CB4
 };
 
 class PointCalculationGateEffects {
@@ -42,9 +42,9 @@ public:
     // ST0 return after caller FSTP DWORD, with no invented double rounding.
     // These actual calls may change point/reference/external state or throw.
     virtual void direction_angles_41575170(const PointScalarBits3& normalized,
-        PointScalarBits3& output_angles) = 0;
-    virtual std::uint32_t angle_metric_41573e80_return_bits(
-        const PointScalarBits2& view, const PointScalarBits3& angles) = 0;
+                                           PointScalarBits3& output_angles) = 0;
+    virtual std::uint32_t angle_metric_41573e80_return_bits(const PointScalarBits2& view,
+                                                            const PointScalarBits3& angles) = 0;
 };
 
 // Complete ordinary41495740 normalization and gate control. The raw selector
@@ -61,12 +61,12 @@ public:
 // for the recovered finite path must meet CandidateGeometryMath's contract.
 // View XY is read after the first helper, even on the exceptional path.
 bool point_initial_gate_ordinary(const CandidatePointResult& point,
-    std::span<const std::uint8_t> reference_xyz, CandidateGeometryMath& math,
-    PointCalculationGateEffects& effects);
+                                 std::span<const std::uint8_t> reference_xyz,
+                                 CandidateGeometryMath& math, PointCalculationGateEffects& effects);
 
 bool point_initial_gate_ordinary(CandidatePointConstView point,
-    std::span<const std::uint8_t> reference_xyz, CandidateGeometryMath& math,
-    PointCalculationGateEffects& effects);
+                                 std::span<const std::uint8_t> reference_xyz,
+                                 CandidateGeometryMath& math, PointCalculationGateEffects& effects);
 
 // Complete ordinary41496100 AL Boolean. The raw selector at profileC7E picks
 // C7C only when0; every other byte picksC7D through native CMP/SBB. Both signed

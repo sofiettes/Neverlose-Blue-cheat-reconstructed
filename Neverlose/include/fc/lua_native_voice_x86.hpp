@@ -15,6 +15,7 @@ namespace fc {
 class LuaNativeVoiceBackend final : public LuaVoiceCallBackend {
 public:
     explicit LuaNativeVoiceBackend(NativeVoiceBindings bindings) noexcept : bindings_(bindings) {}
+
     ~LuaNativeVoiceBackend() override = default;
     LuaNativeVoiceBackend(const LuaNativeVoiceBackend&) = delete;
     LuaNativeVoiceBackend& operator=(const LuaNativeVoiceBackend&) = delete;

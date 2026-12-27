@@ -10,14 +10,12 @@ namespace fc {
 // consumed. Both entries leave numerical FP state untouched except across
 // those exact opaque calls. Guard41B6D05A's non-JA alternative is unsupported.
 void candidate_feedback_gate_41b71c70_with_abi_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
     PointScalarArmorNativeEffects&);
 
 void candidate_feedback_property_gate_41b6cf80_with_abi_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
     PointScalarArmorNativeEffects&);
 }

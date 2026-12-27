@@ -52,23 +52,23 @@ public:
     // Historical object53267404; this is its observed+14 slot, not an assumed
     // ABI from the slot number. Ray contains only the observed initialized fields.
     virtual void engine_virtual14(const PointScalarActorRay& ray, std::uint32_t mask,
-                                   PointScalarToken filter, std::span<std::uint8_t> output) = 0;
-    virtual std::int32_t maximum_entities() = 0; // [4223CA04]+18, reread lazily.
+                                  PointScalarToken filter, std::span<std::uint8_t> output) = 0;
+    virtual std::int32_t maximum_entities() = 0;  // [4223CA04]+18, reread lazily.
     virtual bool external_checksum_matches() = 0; // Native expected A2A462A8.
     virtual PointScalarToken entity_by_index(std::uint32_t index) = 0;
     virtual bool entity_vtable_present(PointScalarToken entity) = 0;
     virtual bool entity_virtual278(PointScalarToken entity) = 0;
     virtual std::int32_t entity_index(PointScalarToken entity) = 0; // Object+8/vtable+28.
-    virtual bool entity_virtual24(PointScalarToken entity) = 0; // Object+8/vtable+24.
-    virtual bool entity_body_check(PointScalarToken entity) = 0; // 41B6FF10.
+    virtual bool entity_virtual24(PointScalarToken entity) = 0;     // Object+8/vtable+24.
+    virtual bool entity_body_check(PointScalarToken entity) = 0;    // 41B6FF10.
     virtual bool filter_virtual0(PointScalarToken filter, PointScalarToken entity,
-                                  std::uint32_t mask) = 0;
+                                 std::uint32_t mask) = 0;
     virtual std::uint32_t bounds_offset() = 0;
     virtual std::uint32_t origin_offset() = 0;
     virtual std::uint32_t read_word(PointScalarToken entity, std::uint32_t offset) = 0;
     virtual PointScalarBits2 read_pair(PointScalarToken entity, std::uint32_t offset) = 0;
     virtual void engine_virtual0c(const PointScalarActorRay& ray, std::uint32_t mask,
-                                   PointScalarToken entity, ScalarTraceScratch& output) = 0;
+                                  PointScalarToken entity, ScalarTraceScratch& output) = 0;
 };
 
 // Complete ordinary83-row4136FFA0: construct point ray, check environment and

@@ -6,8 +6,10 @@
 
 namespace {
 unsigned checks{};
+
 void check(bool value, const char* message) {
-    if (!value) throw std::runtime_error(message);
+    if (!value)
+        throw std::runtime_error(message);
     ++checks;
 }
 }
@@ -182,7 +184,7 @@ int main() {
         )lua");
         core.dispatch({"authored.engine.event", 42});
         check(core.text() == "Event candidate connected" &&
-              core.save().find("Event candidate connected") != std::string::npos,
+                  core.save().find("Event candidate connected") != std::string::npos,
               "new engine bridge explicitly routes manual Event payload to text/save");
         core.shutdown();
         core.initialize();
@@ -205,8 +207,11 @@ int main() {
                 assert(fc_research.set_text("successful earlier edit"))
                 error("rollback new Event registrations")
             )lua");
-        } catch (const std::runtime_error&) { failed_chunk = true; }
-        check(failed_chunk && core.text() == "successful earlier edit", "failed chunk preserves earlier core edit");
+        } catch (const std::runtime_error&) {
+            failed_chunk = true;
+        }
+        check(failed_chunk && core.text() == "successful earlier edit",
+              "failed chunk preserves earlier core edit");
         host.load_research_script(R"lua(
             collectgarbage()
             assert(events["candidate.rollback"]() == 1 and failed_weak[1] == nil)
@@ -241,11 +246,16 @@ int main() {
             )lua");
             fault_host.fail_next_allocation_for_test(budget);
             bool failed = false;
-            try { fault_core.dispatch({"candidate.oom", 1}); }
-            catch (const std::runtime_error&) { failed = true; ++allocation_failures; }
+            try {
+                fault_core.dispatch({"candidate.oom", 1});
+            } catch (const std::runtime_error&) {
+                failed = true;
+                ++allocation_failures;
+            }
             fault_host.fail_next_allocation_for_test(static_cast<std::size_t>(-1));
             fault_host.load_research_script("assert(fc_research.set_text(tostring(oom_stage)))");
-            if (failed) event_failure_stages |= 1u << static_cast<unsigned>(std::stoul(fault_core.text()));
+            if (failed)
+                event_failure_stages |= 1u << static_cast<unsigned>(std::stoul(fault_core.text()));
             fault_core.dispatch({"candidate.oom", 2});
             fault_host.load_research_script("assert(oom_stage == 4 and events[oom_name]() == 0)");
             check(fault_core.active(), "Event allocation failure preserves usable state");

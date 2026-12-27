@@ -21,9 +21,9 @@ public:
 // fail. Empty returns0; nonempty returns(word50&FFFFFF00)|BooleanAL.
 // Valid finite strided storage is required; no malformed-vector count/limit or
 // alternate native fault/unwind behavior is invented. No memory is written.
-std::uint32_t qualify_target_return_bits_ordinary(std::uint32_t receiver,
-    std::uint32_t target_index, std::uint32_t scalar_word50,
-    TargetSelectionHelperInputs& inputs);
+std::uint32_t qualify_target_return_bits_ordinary(std::uint32_t receiver, std::uint32_t target_index,
+                                                  std::uint32_t scalar_word50,
+                                                  TargetSelectionHelperInputs& inputs);
 
 // Complete21-row413F6D50, native ECX=entry/plainRET. All additions, signed
 // halving/min/max and final comparison preserve32-bit wrap/overflow flags.
@@ -31,6 +31,6 @@ std::uint32_t qualify_target_return_bits_ordinary(std::uint32_t receiver,
 // The selector consumes AL only. This API preserves the full native EAX bits.
 // No external callee, memory write, FP state or incoming-register seed exists.
 std::uint32_t target_entry_gate_return_bits_ordinary(std::uint32_t entry,
-    TargetSelectionHelperInputs& inputs);
+                                                     TargetSelectionHelperInputs& inputs);
 
 } // namespace fc

@@ -33,8 +33,8 @@ public:
     // remain live with consistent token aliases until that invocation returns.
     // Reuse after return is explicit provider policy. Earlier writes survive
     // failures directly in these buffers, without copyback or array type-puns.
-    virtual CandidateConstructorWorkingFrame working_frame(
-        CandidateConstructorFrameSite site, std::uint32_t identity) = 0;
+    virtual CandidateConstructorWorkingFrame working_frame(CandidateConstructorFrameSite site,
+                                                           std::uint32_t identity) = 0;
     // Actual array objects backing record tokens, consistent with bind_bytes.
     // A raw byte allocation may not be reinterpreted as a std::array object.
     virtual CandidateResultRecord& candidate_record(std::uint32_t token) = 0;
@@ -42,35 +42,32 @@ public:
     virtual std::uint32_t thread_epoch() = 0;
     virtual std::uint32_t index_virtual28(std::uint32_t object_plus_8) = 0;
     virtual std::uint32_t context_41343b20(std::uint32_t index) = 0;
-    virtual std::uint32_t history_413341e0_eax(std::uint32_t delta,
-        std::uint32_t index) = 0;
-    virtual std::uint32_t history_4135f0e0(std::uint32_t context,
-        std::uint32_t raw_index) = 0;
-    virtual void format_41bc0660(std::span<std::uint8_t> format,
-        std::span<std::uint8_t> member, std::span<std::uint8_t> table,
-        std::span<std::uint8_t> property) = 0;
+    virtual std::uint32_t history_413341e0_eax(std::uint32_t delta, std::uint32_t index) = 0;
+    virtual std::uint32_t history_4135f0e0(std::uint32_t context, std::uint32_t raw_index) = 0;
+    virtual void format_41bc0660(std::span<std::uint8_t> format, std::span<std::uint8_t> member,
+                                 std::span<std::uint8_t> table, std::span<std::uint8_t> property) = 0;
     // Required pure inputs for the default real collector. Supply the actual
     // seeded native frame and bound actual dependencies; no successful result
     // or synthesized incoming bytes are inferred. Missing inputs fail lazily
     // when the constructor reaches414B4220, before that collector's stores.
-    virtual CandidateConstructorCollectionInputs collection_inputs_414b4220(
-        std::uint32_t output_descriptor);
+    virtual CandidateConstructorCollectionInputs
+    collection_inputs_414b4220(std::uint32_t output_descriptor);
     // The default calls the complete recovered collector directly. Existing
     // explicit actual-callee overrides remain supported. The supplied storage
     // resolves this caller's actual frame/argument aliases and external bytes;
     // the default forwards that same object through the real collector chain.
     // Collector itself initializes output0/4/8 before subsequent helper calls.
     // Four-byte native call padding is not an argument.
-    virtual void collect_414b4220(std::uint32_t output_descriptor,
-        std::uint32_t actor, std::uint8_t mode, std::uint32_t local_b,
-        std::uint32_t local_a, CandidateStorageEffects& storage);
+    virtual void collect_414b4220(std::uint32_t output_descriptor, std::uint32_t actor,
+                                  std::uint8_t mode, std::uint32_t local_b, std::uint32_t local_a,
+                                  CandidateStorageEffects& storage);
     // Explicit operative actual-callee route. The default obtains the same
     // required live collector inputs and calls the real baseline collection
     // graph with this bundle. No raw collector fallback is inferred.
-    virtual void collect_baseline_414b4220(std::uint32_t output_descriptor,
-        std::uint32_t actor, std::uint8_t mode, std::uint32_t local_b,
-        std::uint32_t local_a, CandidateStorageEffects& storage,
-        CandidateHistoryBaselineComponents& baseline);
+    virtual void collect_baseline_414b4220(std::uint32_t output_descriptor, std::uint32_t actor,
+                                           std::uint8_t mode, std::uint32_t local_b,
+                                           std::uint32_t local_a, CandidateStorageEffects& storage,
+                                           CandidateHistoryBaselineComponents& baseline);
 };
 
 struct CandidateConstructorComponents {
@@ -82,15 +79,15 @@ struct CandidateConstructorComponents {
 // gaps1F,6C..BF,C1..C7,139..13B,16C..16F. Metadata rejection clears record0;
 // valid metadata stores the raw virtual index and signed property>=2 else1.
 // Actual initialized TLS guards and the zero-offset diagnostic path are retained.
-std::uint32_t initialize_candidate_record_ordinary(std::uint32_t record,
-    std::uint32_t actor, CandidateConstructorEffects& effects);
+std::uint32_t initialize_candidate_record_ordinary(std::uint32_t record, std::uint32_t actor,
+                                                   CandidateConstructorEffects& effects);
 
 // Complete169-row ordinary414A4EC0 growth/insertion. Real initialization occurs
 // before moving existing records; real candidate_storage move/destruction bodies
 // own those policies. The actual actor-word pointee is read after allocation.
-std::uint32_t append_candidate_record_ordinary(std::uint32_t descriptor,
-    std::uint32_t position, std::uint32_t actor_word_pointer,
-    CandidateConstructorEffects& effects);
+std::uint32_t append_candidate_record_ordinary(std::uint32_t descriptor, std::uint32_t position,
+                                               std::uint32_t actor_word_pointer,
+                                               CandidateConstructorEffects& effects);
 
 // Complete411-row selected ordinary4149B660. Arguments point to seven live raw
 // DWORDs: actor,A,B,reference,candidateDescriptor,modeWord,optionWord. Only the low
@@ -106,8 +103,8 @@ std::uint32_t append_candidate_record_ordinary(std::uint32_t descriptor,
 // initialized TLS, index/length/header guards and nested component input domains
 // are required. Native ABI/SEH/unwind/cold TLS and actual remaining runtime
 // dependencies are outside this source projection.
-void construct_candidates_ordinary(std::uint32_t arguments,
-    CandidateConstructorComponents components, CandidateConstructorEffects& effects);
+void construct_candidates_ordinary(std::uint32_t arguments, CandidateConstructorComponents components,
+                                   CandidateConstructorEffects& effects);
 
 // The three owned ordinary constructor/initializer/append bodies have no
 // direct wrapper startup byte changes. This entry shares their exact policy,
@@ -115,7 +112,8 @@ void construct_candidates_ordinary(std::uint32_t arguments,
 // implementations with required runtime inputs. All lazy bindings, raw options,
 // shared arguments/frames and prior effects retain the raw-reference ordering.
 void construct_candidates_baseline_ordinary(std::uint32_t arguments,
-    CandidateConstructorComponents components, CandidateConstructorEffects& effects,
-    CandidateHistoryBaselineComponents& baseline);
+                                            CandidateConstructorComponents components,
+                                            CandidateConstructorEffects& effects,
+                                            CandidateHistoryBaselineComponents& baseline);
 
 } // namespace fc

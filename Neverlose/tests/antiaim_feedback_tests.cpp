@@ -21,12 +21,16 @@ void check(bool value, int line) {
         throw std::runtime_error("anti-aim feedback test");
     }
 }
+
 #define CHECK(expression) check((expression), __LINE__)
 
-template<class Error, class Fn>
-void unsupported(Fn fn) {
-    try { fn(); }
-    catch (const Error&) { CHECK(true); return; }
+template <class Error, class Fn> void unsupported(Fn fn) {
+    try {
+        fn();
+    } catch (const Error&) {
+        CHECK(true);
+        return;
+    }
     CHECK(false);
 }
 

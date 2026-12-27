@@ -12,13 +12,18 @@ namespace {
 unsigned checks{};
 
 void require(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
     ++checks;
 }
 
-template<class Function> void rejects(Function function, const char* message) {
+template <class Function> void rejects(Function function, const char* message) {
     bool rejected = false;
-    try { function(); } catch (const std::exception&) { rejected = true; }
+    try {
+        function();
+    } catch (const std::exception&) {
+        rejected = true;
+    }
     require(rejected, message);
 }
 
@@ -28,22 +33,34 @@ struct VoiceBackend final : fc::LuaVoiceCallBackend {
     unsigned sessions{}, released{}, logs{}, sent{}, destroyed{};
     std::uint32_t last_status{};
     fc::ResearchVoiceMessage20 last_message{};
+
     struct Session final : fc::VoiceCallTransport {
         VoiceBackend& owner;
+
         explicit Session(VoiceBackend& value) : owner(value) { ++owner.sessions; }
+
         ~Session() override { ++owner.released; }
+
         bool engine_present() override { return owner.present; }
+
         bool engine_ready() override { return true; }
+
         bool acquire_channel() override { return true; }
+
         void log_callback_error(std::uint32_t status) override {
-            ++owner.logs; owner.last_status = status;
+            ++owner.logs;
+            owner.last_status = status;
         }
+
         void construct_message(const fc::ResearchVoiceMessage20& value) noexcept override {
             owner.last_message = value;
         }
+
         void send_message(bool, bool) noexcept override { ++owner.sent; }
+
         void destroy_message() noexcept override { ++owner.destroyed; }
     };
+
     std::unique_ptr<fc::VoiceCallTransport> create_session() override {
         return std::make_unique<Session>(*this);
     }
@@ -96,9 +113,12 @@ int main() {
                 "saved config captured Lua edit");
 
         rejects([&] { scripts.load_research_script("function ("); }, "compile error protected");
-        rejects([&] {
-            scripts.load_research_script("fc_research.on_event(function() end); error('failed chunk')");
-        }, "script error protected");
+        rejects(
+            [&] {
+                scripts.load_research_script(
+                    "fc_research.on_event(function() end); error('failed chunk')");
+            },
+            "script error protected");
         require(scripts.callback_count() == 1, "failed script releases its new callbacks");
         scripts.load_research_script(R"lua(
             local token, message = fc_research.on_event(3)
@@ -117,7 +137,8 @@ int main() {
         require(core.text() == "Lua tick 7", "largest exact Lua event tick accepted");
         core.dispatch({"mock.event", 9});
         require(core.text() == "Lua tick 9", "stack restored after callback error");
-        scripts.load_research_script("assert(fc_research.cancel(bad)); assert(not fc_research.cancel(bad))");
+        scripts.load_research_script(
+            "assert(fc_research.cancel(bad)); assert(not fc_research.cancel(bad))");
         require(scripts.callback_count() == 1, "cancellation releases Lua callback");
 
         scripts.load_research_script(R"lua(
@@ -177,16 +198,19 @@ int main() {
             local ok, message = fc_research.set_text(string.rep("x", 1048576))
             assert(ok == nil and type(message) == "string")
         )lua");
-        require(core.text() == "new ran", "C++ set_text failure returned into Lua without unwinding across C");
+        require(core.text() == "new ran",
+                "C++ set_text failure returned into Lua without unwinding across C");
 
         core.shutdown();
         require(!core.active() && scripts.callback_count() == 0 && engine.resets == 1,
                 "shutdown releases Lua state and callbacks");
-        rejects([&] { scripts.load_research_script("return 1"); }, "inactive Lua host rejects execution");
+        rejects([&] { scripts.load_research_script("return 1"); },
+                "inactive Lua host rejects execution");
 
         core.initialize();
         core.dispatch({"mock.event", 12});
-        require(core.text() == "Source-owned research", "old Lua callbacks do not return after restart");
+        require(core.text() == "Source-owned research",
+                "old Lua callbacks do not return after restart");
         scripts.load_research_script(R"lua(
             fc_research.on_event(function(name)
                 if name == "restart" then assert(fc_research.set_text("restarted")) end
@@ -217,7 +241,7 @@ int main() {
             assert(not pcall(function() retained_voice_writer:write_bits(1, 1) end))
         )lua");
         require(voice_backend.sent == 1 && voice_backend.destroyed == 1 &&
-                voice_backend.last_message.section_number == 0x12345678u,
+                    voice_backend.last_message.section_number == 0x12345678u,
                 "host installs the configured voice backend and retires its writer");
         voice_scripts.load_research_script(R"lua(
             events.voice_message:call(function(writer)
@@ -225,14 +249,14 @@ int main() {
                 error("host voice callback error")
             end)
         )lua");
-        require(voice_backend.logs == 1 && voice_backend.last_status >= 2 &&
-                voice_backend.sent == 2 && voice_backend.last_message.section_number == 9,
+        require(voice_backend.logs == 1 && voice_backend.last_status >= 2 && voice_backend.sent == 2 &&
+                    voice_backend.last_message.section_number == 9,
                 "host protects and logs a callback error while preserving the send");
         voice_backend.present = false;
         voice_scripts.load_research_script(
             "events.voice_message:call(function() error('gate must skip callback') end)");
-        require(voice_backend.logs == 1 && voice_backend.sent == 2 &&
-                voice_backend.sessions == 3 && voice_backend.released == 3,
+        require(voice_backend.logs == 1 && voice_backend.sent == 2 && voice_backend.sessions == 3 &&
+                    voice_backend.released == 3,
                 "host early gate releases its session without running the callback");
         voice_core.shutdown();
         voice_backend.present = true;
@@ -242,8 +266,8 @@ int main() {
             events.voice_message:call(function(writer) writer:write_bits(7, 32) end)
         )lua");
         require(voice_backend.sent == 3 && voice_backend.destroyed == 3 &&
-                voice_backend.last_message.section_number == 7 &&
-                voice_backend.sessions == 4 && voice_backend.released == 4,
+                    voice_backend.last_message.section_number == 7 && voice_backend.sessions == 4 &&
+                    voice_backend.released == 4,
                 "host restart retains the backend configuration with a fresh Lua state");
         voice_core.shutdown();
 
@@ -268,7 +292,8 @@ int main() {
         require(fault_scripts.last_event_stage_for_test() == 2,
                 "allocation failure reached protected event-name push");
         fault_core.dispatch({"recovered", 2});
-        require(fault_core.text() == "allocator recovered", "Lua event stack usable after allocation failure");
+        require(fault_core.text() == "allocator recovered",
+                "Lua event stack usable after allocation failure");
         fault_core.shutdown();
         fault_core.initialize();
         fault_core.shutdown();
@@ -297,12 +322,16 @@ int main() {
                     fc_research.on_event(function() end)
                     error("deliberate failed chunk")
                 )lua");
-            } catch (const std::exception& error) { failure = error.what(); }
+            } catch (const std::exception& error) {
+                failure = error.what();
+            }
             require(!failure.empty(), "persistent fault or deliberate failed chunk is protected");
             if (failure.find("cleanup failed") != std::string::npos) {
                 ++cleanup_failure_cases;
-                if (failure == "Lua callback cleanup failed") ++callback_cleanup_failures;
-                if (failure == "Lua candidate Event cleanup failed") ++event_cleanup_failures;
+                if (failure == "Lua callback cleanup failed")
+                    ++callback_cleanup_failures;
+                if (failure == "Lua candidate Event cleanup failed")
+                    ++event_cleanup_failures;
                 require(!cleanup_core.active() && cleanup_scripts.callback_count() == 0,
                         "cleanup failure shuts down the core and clears callback ownership");
                 rejects([&] { cleanup_scripts.load_research_script("return 1"); },
@@ -310,8 +339,7 @@ int main() {
                 rejects([&] { cleanup_core.dispatch({"candidate.cleanup", 1}); },
                         "closed core rejects events after cleanup failure");
                 cleanup_core.initialize();
-                cleanup_scripts.load_research_script(
-                    "assert(events['candidate.cleanup']() == 0)");
+                cleanup_scripts.load_research_script("assert(events['candidate.cleanup']() == 0)");
                 require(cleanup_scripts.callback_count() == 0,
                         "reinitialized host contains no prior fc_research callbacks");
             } else {

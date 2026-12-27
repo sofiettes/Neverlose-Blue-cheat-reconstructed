@@ -27,6 +27,7 @@ public:
     void crypt(std::span<const std::uint8_t> key);
 
     bool is_overflowed() const noexcept { return overflow_; }
+
     BitWriter20Snapshot snapshot() const noexcept { return {data_, bit_cursor_, overflow_}; }
 
 private:

@@ -8,8 +8,8 @@ namespace fc {
 // The backend supplies FNCLEX's admissible undefined C-bit outcome. No WAIT,
 // control-word preflight, computational-origin provider or native OS handler
 // is invented by this source entry.
-void clear_runtime_math_status_42044924_ordinary(const CandidateNativeCallBoundary &,
-                                                 CandidateNativeAbiState &, CandidateNativeFpState &,
-                                                 CandidateNativeConditionState &,
-                                                 CandidateNativeFpInstructionBackend &);
+void clear_runtime_math_status_42044924_ordinary(const CandidateNativeCallBoundary&,
+                                                 CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                 CandidateNativeConditionState&,
+                                                 CandidateNativeFpInstructionBackend&);
 } // namespace fc

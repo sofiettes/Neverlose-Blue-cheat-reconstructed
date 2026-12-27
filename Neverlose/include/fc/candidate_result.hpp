@@ -54,15 +54,16 @@ enum class CandidateResultOutcome {
 // reassociation/contraction. UCOMISS unordered decisions, raw flag comparisons,
 // and bit-preserving point copies are modeled; exact NaN payload propagation of
 // arithmetic across all compilers/platforms is not claimed.
-CandidateResultOutcome reduce_candidate_result(
-    std::uint32_t& counter, CandidateResultAccumulator& accumulator,
-    CandidateResultRecord& candidate, const CandidatePointResult& point,
-    std::uint32_t entry_flags, CandidateResultProfile& profile) noexcept;
+CandidateResultOutcome
+reduce_candidate_result(std::uint32_t& counter, CandidateResultAccumulator& accumulator,
+                        CandidateResultRecord& candidate, const CandidatePointResult& point,
+                        std::uint32_t entry_flags, CandidateResultProfile& profile) noexcept;
 
-CandidateResultOutcome reduce_candidate_result(
-    std::uint32_t& counter, CandidateResultAccumulator& accumulator,
-    CandidateResultRecord& candidate, CandidatePointConstView point,
-    std::uint32_t entry_flags, CandidateResultProfile& profile) noexcept;
+CandidateResultOutcome reduce_candidate_result(std::uint32_t& counter,
+                                               CandidateResultAccumulator& accumulator,
+                                               CandidateResultRecord& candidate,
+                                               CandidatePointConstView point, std::uint32_t entry_flags,
+                                               CandidateResultProfile& profile) noexcept;
 
 // Input acquisition for a live native context. These methods resolve storage or
 // read the referenced entry flags; they do not implement reduction policy and
@@ -81,8 +82,8 @@ public:
     virtual std::uint32_t entry_flags(CandidateResultRecord& candidate) = 0;
 };
 
-CandidateResultOutcome reduce_candidate_result(
-    CandidateResultLiveInputs& inputs, CandidatePointConstView point,
-    CandidateResultProfile& profile);
+CandidateResultOutcome reduce_candidate_result(CandidateResultLiveInputs& inputs,
+                                               CandidatePointConstView point,
+                                               CandidateResultProfile& profile);
 
 } // namespace fc

@@ -13,11 +13,12 @@
 // Original-byte-derived physical contracts, with separate authored one-
 // instruction WAIT/FNSTSW effects. No recovered code or numerical arm runs.
 namespace fc {
-void query_runtime_math_status_4204495f_observed(const CandidateNativeCallBoundary &,
-                                                 CandidateNativeAbiState &, CandidateNativeFpState &,
-                                                 CandidateNativeConditionState &,
-                                                 const RuntimeMathStatusNativeComponents &);
+void query_runtime_math_status_4204495f_observed(const CandidateNativeCallBoundary&,
+                                                 CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                 CandidateNativeConditionState&,
+                                                 const RuntimeMathStatusNativeComponents&);
 }
+
 namespace status_test {
 using namespace fc;
 using U = std::uint32_t;
@@ -32,24 +33,27 @@ using O = CandidateNativeFpOpcode;
 constexpr K sw{F::X87StatusWord, 0}, cw{F::X87ControlWord, 0};
 constexpr U All = 0x8D5u, Store = 0x42044966u;
 std::size_t checks{};
-const char *stage = "not started";
+const char* stage = "not started";
 bool constructed = false;
 std::set<U> positive_rows, constructed_rows;
 std::function<void(U)> active_trace;
-void check(bool value, const char *why) {
+
+void check(bool value, const char* why) {
     ++checks;
     if (!value)
         throw std::runtime_error(why);
 }
-template <class Fn> void rejected(Fn fn, const char *why) {
+
+template <class Fn> void rejected(Fn fn, const char* why) {
     bool hit = false;
     try {
         fn();
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
         hit = true;
     }
     check(hit, why);
 }
+
 B bits(W value, U count = 2) {
     B b{};
     b.size = std::uint8_t(count);
@@ -57,36 +61,43 @@ B bits(W value, U count = 2) {
         b.bytes[n] = n < 8 ? std::uint8_t(value >> (n * 8)) : std::uint8_t{0};
     return b;
 }
-std::span<const std::uint8_t> bytes(const B &b) {
+
+std::span<const std::uint8_t> bytes(const B& b) {
     return {b.bytes.data(), b.size};
 }
-W number(const B &b) {
+
+W number(const B& b) {
     W value = 0;
     for (U n = 0; n < b.size && n < 8; ++n)
         value |= W(b.bytes[n]) << (n * 8);
     return value;
 }
-bool same(const B &a, const B &b) {
+
+bool same(const B& a, const B& b) {
     return a.size == b.size && std::equal(a.bytes.begin(), a.bytes.begin() + a.size, b.bytes.begin());
 }
+
 struct FlagBits {
     U known{}, value{};
-    bool operator==(const FlagBits &) const = default;
+    bool operator==(const FlagBits&) const = default;
 };
-FlagBits flag_bits(CandidateNativeConditionState &flags) {
+
+FlagBits flag_bits(CandidateNativeConditionState& flags) {
     FlagBits out{};
     for (U bit : {1u, 4u, 0x10u, 0x40u, 0x80u, 0x800u})
         try {
             out.value |= flags.read(bit);
             out.known |= bit;
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
     return out;
 }
+
 struct Event {
     U site, at, count;
     bool write;
 };
+
 struct Memory final : CandidateStorageEffects {
     std::map<U, std::uint8_t> cells;
     std::vector<std::uint8_t> buffer;
@@ -95,9 +106,11 @@ struct Memory final : CandidateStorageEffects {
     std::optional<U> failed_site, short_site, long_site;
     U prefix{};
     std::function<void(U, U)> before_read, after_write;
+
     std::span<std::uint8_t> bind_bytes(U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no unchecked mutable binding");
     }
+
     std::span<const std::uint8_t> read_bytes(U at, U count) override {
         events.push_back({site, at, count, false});
         auto callback = before_read;
@@ -115,6 +128,7 @@ struct Memory final : CandidateStorageEffects {
             buffer.push_back(0xCC);
         return buffer;
     }
+
     void write_bytes(U at, std::span<const std::uint8_t> value) override {
         events.push_back({site, at, U(value.size()), true});
         for (U n = 0; n < value.size(); ++n) {
@@ -126,37 +140,47 @@ struct Memory final : CandidateStorageEffects {
         if (callback)
             callback(at, U(value.size()));
     }
+
     void put(U at, W value, U count = 4) {
         const auto b = bits(value, count);
         for (U n = 0; n < count; ++n)
             cells[at + n] = b.bytes[n];
     }
+
     W peek(U at, U count = 4) const {
         W value = 0;
         for (U n = 0; n < count; ++n)
             value |= W(cells.at(at + n)) << (n * 8);
         return value;
     }
+
     void erase(U at, U count) {
         for (U n = 0; n < count; ++n)
             cells.erase(at + n);
     }
+
     U allocate_41da7b7c(U) override { throw UnsupportedCandidateNativeAbiPath("no allocation"); }
+
     void copy_4200c9a0(U, U, U) override { throw UnsupportedCandidateNativeAbiPath("no copy helper"); }
+
     void dispose_41da7be5(U, U) override { throw UnsupportedCandidateNativeAbiPath("no free helper"); }
+
     void dispose_aligned_41da7bf3(U, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no aligned free helper");
     }
 };
+
 struct AbiInputs final : CandidateNativeAbiInputs {
     U queries{};
     std::map<R, U> values;
     std::function<void(R)> on_gp;
     CandidateNativeCallPhase phase{};
+
     std::span<const std::uint8_t> stack_bytes_after_call(CandidateNativeCallPhase, U, U) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no returned stack packet");
     }
+
     U register_after_call(CandidateNativeCallPhase p, R reg) override {
         ++queries;
         if (p != phase || !values.contains(reg))
@@ -166,32 +190,38 @@ struct AbiInputs final : CandidateNativeAbiInputs {
             callback(reg);
         return values.at(reg);
     }
+
     U exception_chain_head_at_entry() override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no FS0 input");
     }
+
     U exception_chain_head_after_call(CandidateNativeCallPhase) override {
         ++queries;
         throw UnsupportedCandidateNativeAbiPath("no returned FS0 input");
     }
 };
+
 struct FpInputs final : CandidateNativeFpInputs {
     struct Cell {
         K key;
         U offset;
         std::uint8_t value;
     };
+
     std::vector<Cell> cells;
     std::vector<std::array<U, 4>> reads;
     std::array<std::uint8_t, 16> buffer{};
-    void set(K key, const B &b) {
+
+    void set(K key, const B& b) {
         for (U n = 0; n < b.size; ++n)
             cells.push_back({key, n, b.bytes[n]});
     }
+
     std::span<const std::uint8_t> bytes_at_entry(K key, U at, U count) override {
         reads.push_back({U(key.field), key.index, at, count});
         for (U n = 0; n < count; ++n) {
-            const auto found = std::find_if(cells.rbegin(), cells.rend(), [&](const Cell &c) {
+            const auto found = std::find_if(cells.rbegin(), cells.rend(), [&](const Cell& c) {
                 return c.key == key && c.offset == at + n;
             });
             if (found == cells.rend())
@@ -200,16 +230,19 @@ struct FpInputs final : CandidateNativeFpInputs {
         }
         return {buffer.data(), count};
     }
+
     std::span<const std::uint8_t> bytes_after_call(CandidateNativeCallPhase, K, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no returned FP packet");
     }
 };
+
 struct Backend final : CandidateNativeFpInstructionBackend {
     NativeFmodX87Fixture actual;
     std::vector<I> requests;
-    std::function<void(const I &)> observe;
+    std::function<void(const I&)> observe;
     bool malformed_store = false;
-    E prepare_instruction(const I &i, const CandidateNativeFpReadView &before) override {
+
+    E prepare_instruction(const I& i, const CandidateNativeFpReadView& before) override {
         requests.push_back(i);
         check(i.opcode == O::Wait || i.opcode == O::FnstswMemory16,
               "status getter issues only two exact individual instruction forms");
@@ -224,7 +257,8 @@ struct Backend final : CandidateNativeFpInstructionBackend {
         return effect;
     }
 };
-const std::array<K, 25> &fields() {
+
+const std::array<K, 25>& fields() {
     static const auto out = [] {
         std::array<K, 25> keys{};
         U n = 0;
@@ -236,13 +270,14 @@ const std::array<K, 25> &fields() {
         for (U p = 0; p < 8; ++p)
             keys[n++] = {F::XmmRegister, std::uint8_t(p)};
         keys[n++] = {F::Mxcsr, 0};
-        for (F f : {F::X87Opcode, F::X87InstructionPointer, F::X87InstructionSelector, F::X87DataPointer,
-                    F::X87DataSelector})
+        for (F f : {F::X87Opcode, F::X87InstructionPointer, F::X87InstructionSelector,
+                    F::X87DataPointer, F::X87DataSelector})
             keys[n++] = {f, 0};
         return keys;
     }();
     return out;
 }
+
 U width(K key) {
     return key.field == F::X87PhysicalRegister ? 10u
            : key.field == F::XmmRegister       ? 16u
@@ -251,6 +286,7 @@ U width(K key) {
                ? 4u
                : 2u;
 }
+
 struct Case {
     Memory memory;
     AbiInputs abi;
@@ -264,6 +300,7 @@ struct Case {
     U pre, last_pc{};
     CandidateNativeCallBoundary call{};
     std::function<void(U)> on_row;
+
     explicit Case(U status = 0x4100, U residue = 0, FlagBits initial = {All, 0x895})
         : cpu(memory, {0xE0000, 0x120000, "authored SS status frame"}, abi, 44959), fp(input, 44959),
           flags(44959), unavailable(cpu.reg(R::Edi)), pre(0x100000 + residue) {
@@ -273,7 +310,7 @@ struct Case {
         input.set(sw, bits(status));
         if (initial.known)
             flags.apply({initial.known, initial.value, 0});
-        numeric.observe = [&](const I &i) {
+        numeric.observe = [&](const I& i) {
             memory.site = i.origin.evidence_instruction;
             if (i.opcode == O::Wait)
                 check(i.origin.evidence_instruction == 0x42044965, "actual WAIT evidence location");
@@ -287,10 +324,12 @@ struct Case {
             }
         };
     }
+
     void enter() {
         call = cpu.begin_call(0x420276A3, 5);
         memory.events.clear();
     }
+
     void run(bool observed) {
         RuntimeMathStatusNativeComponents components{numeric, waiter};
         active_trace = [&](U pc) {
@@ -309,10 +348,12 @@ struct Case {
         }
         active_trace = {};
     }
+
     void set(K key, U value) {
         const auto b = bits(value);
         fp.write_field(key, 0, bytes(b));
     }
+
     void full() {
         for (K key : fields())
             if (key != sw) {
@@ -322,18 +363,21 @@ struct Case {
                 fp.write_field(key, 0, bytes(b));
             }
     }
+
     std::array<B, 25> snapshot() {
         std::array<B, 25> out{};
         for (U n = 0; n < out.size(); ++n)
             out[n] = fp.read_field(fields()[n], 0, width(fields()[n]));
         return out;
     }
-    void unchanged(const std::array<B, 25> &before) {
+
+    void unchanged(const std::array<B, 25>& before) {
         const auto after = snapshot();
         for (U n = 0; n < after.size(); ++n)
             check(same(before[n], after[n]),
                   "status getter preserves each of the 25 existing FP fields");
     }
+
     void normal(U expected, FlagBits wanted = {All, 0x895}) {
         check(cpu.reg(R::Eax).read() == expected, "literal signed-word return in full EAX");
         check(cpu.reg(R::Esp).read() == pre && cpu.reg(R::Ebp).read() == 0xABC12345,
@@ -344,13 +388,15 @@ struct Case {
               "actual parent CALL return word remains source data");
         check(flag_bits(flags) == wanted, "all condition knowledge and values are preserved");
         check(abi.queries == 0, "no FS0, opaque GP or stack-phase input is acquired");
-        check(numeric.actual.instructions == 0, "WAIT and FNSTSW paths execute no native numerical arm");
+        check(numeric.actual.instructions == 0,
+              "WAIT and FNSTSW paths execute no native numerical arm");
         check(numeric.requests.size() == 2 && numeric.requests[0].opcode == O::Wait &&
                   numeric.requests[1].opcode == O::FnstswMemory16,
               "exact ordered WAIT and no-wait status requests");
     }
 };
-void trace(U pc, CandidateNativeAbiState &, CandidateNativeFpState &, CandidateNativeConditionState &) {
+
+void trace(U pc, CandidateNativeAbiState&, CandidateNativeFpState&, CandidateNativeConditionState&) {
     (constructed ? constructed_rows : positive_rows).insert(pc);
     if (active_trace)
         active_trace(pc);
@@ -414,12 +460,13 @@ void normal_and_sparse() {
         c.enter();
         c.run(false);
         c.normal(0x4100);
-        const auto &origin = c.numeric.requests.front().origin;
+        const auto& origin = c.numeric.requests.front().origin;
         check(origin.evidence_instruction == 0x42044965u && origin.virtual_instruction == 0x77123456u &&
                   origin.code_selector == std::uint16_t{0x33},
               "supplied WAIT mapping is retained while source supplies evidence identity");
     }
 }
+
 void current_state() {
     constructed = true;
     for (R reg : {R::Ebp, R::Ecx}) {
@@ -475,9 +522,10 @@ void current_state() {
                     c.cpu.define_register(R::Ebp, alternate);
             };
             c.run(observed);
-            check(c.cpu.reg(R::Eax).read() == 0xFFFF8ACE && c.cpu.reg(R::Ebp).read() == 0x12345678 &&
-                      c.cpu.reg(R::Esp).read() == alternate + 8,
-                  "post-store current EBP directs MOVSX, LEAVE and RET independently of original frame");
+            check(
+                c.cpu.reg(R::Eax).read() == 0xFFFF8ACE && c.cpu.reg(R::Ebp).read() == 0x12345678 &&
+                    c.cpu.reg(R::Esp).read() == alternate + 8,
+                "post-store current EBP directs MOVSX, LEAVE and RET independently of original frame");
             check(c.memory.peek(c.call.entry_esp - 8, 2) == 0x4100,
                   "FNSTSW retains its earlier captured output address");
         }
@@ -492,7 +540,7 @@ void current_state() {
         c.run(true);
         c.normal(0x4100);
         check(std::none_of(c.memory.events.begin(), c.memory.events.end(),
-                           [](const Event &e) { return e.site == Store && !e.write; }),
+                           [](const Event& e) { return e.site == Store && !e.write; }),
               "FNSTSW acquires no old memory operand bytes");
     }
     {
@@ -537,6 +585,7 @@ void current_state() {
     }
     constructed = false;
 }
+
 void failures_and_pending() {
     constructed = true;
     for (U prefix : {0u, 1u})
@@ -635,6 +684,7 @@ void failures_and_pending() {
     }
     constructed = false;
 }
+
 void stale_and_returns() {
     constructed = true;
     for (bool fp_change : {false, true})
@@ -707,6 +757,7 @@ void stale_and_returns() {
     }
     constructed = false;
 }
+
 void coverage() {
     const std::set<U> exact{0x4204495F, 0x42044961, 0x42044962, 0x42044964, 0x42044965,
                             0x42044966, 0x42044969, 0x4204496D, 0x4204496E};
@@ -717,6 +768,7 @@ void coverage() {
               "constructed current/failure cases add no selected instruction location");
 }
 }
+
 int main() {
     using namespace status_test;
     try {
@@ -734,7 +786,7 @@ int main() {
                   << positive_rows.size() << "; constructed subset " << constructed_rows.size()
                   << "; native numerical arms 0\n";
         return 0;
-    } catch (const std::exception &e) {
+    } catch (const std::exception& e) {
         std::cerr << "Math status " << stage << " after " << checks << ": " << e.what() << '\n';
         return 1;
     }

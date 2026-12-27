@@ -35,6 +35,7 @@ struct AntiAimModeInputs {
     std::int32_t first{}, second{}, third{}, fourth{}, fifth{};
     bool rules_flag{}; // m_bIsValveDS.
 };
+
 bool anti_aim_angle_mode(const AntiAimModeInputs& inputs);
 
 // 41412FE0 after the owner. Assumes the same command across all three
@@ -113,16 +114,17 @@ struct AntiAimFrame {
     std::uint8_t movement{};
     std::uint32_t clock_base{}, clock_offset{};
     std::int32_t clock_rate{};
-    float freeze_end{}; // m_fRoundStartTime
+    float freeze_end{};                            // m_fRoundStartTime
     bool interaction_property{}, rules_property{}; // m_bIsDefusing, m_bBombPlanted
-    bool class_three{}, local_blocked{}; // team 3, m_bInNoDefuseArea
-    bool convar_nonzero{}, use_allowed{}; // mp_c4_cannot_be_defused, proximity test
+    bool class_three{}, local_blocked{};           // team 3, m_bInNoDefuseArea
+    bool convar_nonzero{}, use_allowed{};          // mp_c4_cannot_be_defused, proximity test
     bool item_49{}, item_use{}, restrict_angles{}, body_mode_blocked{}, extended_blocked{};
     std::uint8_t published{1};
     bool publication_blocked{}, writable{}, forced{};
     std::int32_t external_count{};
     bool paired_block{};
-    float initial_reference{}, initial_time{}, pitch_adjustment{}, original_yaw{}; // adjustment = m_flThirdpersonRecoil
+    float initial_reference{}, initial_time{}, pitch_adjustment{},
+        original_yaw{}; // adjustment = m_flThirdpersonRecoil
     bool target_valid{};
     std::int32_t target_index{};
     std::uint32_t target_entry{}; // Caller resolves +1A4 + 4*index.
@@ -149,7 +151,8 @@ struct AntiAimWeapon {
     bool secondary_accepted{}, item_64{}, item_31{}, pitch_shift_enabled{};
     std::int32_t count{}, timed_count{}, actor_count{}; // clip, remaining burst, shots fired
     std::int32_t tick_base{}, attack_tick{};
-    bool timed_byte{}, actor_block{}, actor_busy{}, helper_block{}; // burst mode, wait, player state, reload
+    bool timed_byte{}, actor_block{}, actor_busy{},
+        helper_block{};                          // burst mode, wait, player state, reload
     bool category_zero{}, info_ec{}, state_d0{}; // m_Activity == 0xD0
     float timed_time{}, actor_time{}, primary_time{}, secondary_time{}, ready_time{};
 };
@@ -168,7 +171,15 @@ public:
 };
 
 enum class AntiAimExit {
-    Disabled, PendingDrop, Blocked, Weapon, Attack, Movement, Use, SavedYaw, Angles
+    Disabled,
+    PendingDrop,
+    Blocked,
+    Weapon,
+    Attack,
+    Movement,
+    Use,
+    SavedYaw,
+    Angles
 };
 
 struct AntiAimResult {
@@ -204,8 +215,8 @@ void update_anti_aim_body(AntiAimBody& body, const AntiAimAnimation& animation, 
 
 // 41364BF0, with the window produced by prepare_anti_aim_nested. An empty
 // result preserves the caller's Z value. The other position lanes never change.
-std::optional<float> anti_aim_duck_height(float& saved_amount, bool active,
-    float duck_amount, std::uint32_t window_bits, float origin_z);
+std::optional<float> anti_aim_duck_height(float& saved_amount, bool active, float duck_amount,
+                                          std::uint32_t window_bits, float origin_z);
 
 // 41367250. The output publication byte and forced flag are separate from
 // the later command caller's decisions. No transport is performed.
@@ -216,21 +227,24 @@ AntiAimResult anti_aim_owner(AntiAimState& state, AntiAimCommand& command,
 // Separate consumers, invoked by the caller only at the corresponding stage.
 void reset_anti_aim_session(AntiAimState& state); // 415DED83, projected fields only.
 void reset_anti_aim_overrides(AntiAimState& state, std::int32_t count);
+
 struct AntiAimExtendedInputs {
     float command_yaw{}, alternate_yaw{}; // Command +10 or 424F2D98 at source selection.
     bool alternate{};                     // 424FDD54
-    std::uint32_t buttons{};               // Read again at the use gate.
-    bool use_predicate{}, clamp_pitch{};   // 41B6FD20, 41B6CF80
+    std::uint32_t buttons{};              // Read again at the use gate.
+    bool use_predicate{}, clamp_pitch{};  // 41B6FD20, 41B6CF80
 };
 
 std::optional<AntiAimAngles> extended_anti_aim(const AntiAimState& state,
-    const AntiAimSettings& settings, const AntiAimFrame& frame, const AntiAimExtendedInputs& inputs);
+                                               const AntiAimSettings& settings,
+                                               const AntiAimFrame& frame,
+                                               const AntiAimExtendedInputs& inputs);
 
 struct AntiAimHiddenTiming {
-    std::uint32_t tick_base{};          // Actor field at offset from 424B03D4
-    std::int32_t counter{};            // +4D3C
-    std::int32_t first{}, second{};    // 425007F8, 42506F2C
-    std::int32_t boundary{};           // 4250367C
+    std::uint32_t tick_base{};      // Actor field at offset from 424B03D4
+    std::int32_t counter{};         // +4D3C
+    std::int32_t first{}, second{}; // 425007F8, 42506F2C
+    std::int32_t boundary{};        // 4250367C
 };
 
 struct AntiAimHiddenEffects {

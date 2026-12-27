@@ -43,17 +43,34 @@ public:
     int last_event_stage_for_test() const noexcept;
 
 private:
-    struct Callback { Token token; int registry_ref; };
-    struct ChunkContext { const char* bytes; std::size_t length; int stage;
-                          std::uint64_t event_marker{}; bool event_marker_ready{}; };
-    struct EventContext { const char* name; std::size_t name_length; Token tick; int registry_ref; int stage; };
+    struct Callback {
+        Token token;
+        int registry_ref;
+    };
+
+    struct ChunkContext {
+        const char* bytes;
+        std::size_t length;
+        int stage;
+        std::uint64_t event_marker{};
+        bool event_marker_ready{};
+    };
+
+    struct EventContext {
+        const char* name;
+        std::size_t name_length;
+        Token tick;
+        int registry_ref;
+        int stage;
+    };
+
     static int initialize_trampoline(lua_State* state) noexcept;
     static int chunk_trampoline(lua_State* state) noexcept;
     static int event_trampoline(lua_State* state) noexcept;
     static int unref_trampoline(lua_State* state) noexcept;
     static int event_rollback_trampoline(lua_State* state) noexcept;
-    static void* allocator_trampoline(void* userdata, void* pointer,
-                                      std::size_t old_size, std::size_t new_size) noexcept;
+    static void* allocator_trampoline(void* userdata, void* pointer, std::size_t old_size,
+                                      std::size_t new_size) noexcept;
     static int lua_on_event(lua_State* state) noexcept;
     static int lua_cancel(lua_State* state) noexcept;
     static int lua_set_text(lua_State* state) noexcept;

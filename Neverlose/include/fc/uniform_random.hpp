@@ -14,6 +14,7 @@ public:
         std::array<std::uint32_t, 32> shuffle{};
         std::uint64_t generation_calls{};
     };
+
     void seed(std::int32_t) noexcept;
     std::int32_t integer(std::int32_t low, std::int32_t high) override;
     // Installed default stream's RandomFloat arithmetic. One generator draw.
@@ -22,7 +23,9 @@ public:
     // helper parity excludes NaN payloads, FP status, and nondefault MXCSR.
     float real_exp(float low, float high, float exponent);
     std::uint32_t generate();
+
     Snapshot snapshot() const noexcept { return state_; }
+
 private:
     static std::int32_t step(std::int32_t value) noexcept;
     Snapshot state_;

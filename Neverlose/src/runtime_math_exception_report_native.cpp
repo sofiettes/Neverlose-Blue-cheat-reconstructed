@@ -16,30 +16,38 @@ using R = CandidateNativeRegister;
 using B = CandidateNativeFpBytes;
 using Op = CandidateNativeFpOpcode;
 constexpr U CF = 1, PF = 4, AF = 0x10, ZF = 0x40, SF = 0x80, OF = 0x800, All = 0x8D5;
-[[noreturn]] void unsupported(const char *reason) {
+
+[[noreturn]] void unsupported(const char* reason) {
     throw UnsupportedCandidateNativeAbiPath(reason);
 }
+
 // The existing control API retains a constructor-only reporter parameter.
 // This fixed child cannot reach either reporter; no external dead binding.
 class RejectingControlReporters final : public CandidateNativeMathReporterEffects {
-  public:
-    void report_420454d7(const CandidateNativeMathReporterContext &) override {
+public:
+    void report_420454d7(const CandidateNativeMathReporterContext&) override {
         unsupported("ordinary report control child reached an unrelated reporter");
     }
-    void report_42027064(const CandidateNativeMathReporterContext &) override {
+
+    void report_42027064(const CandidateNativeMathReporterContext&) override {
         unsupported("ordinary report control child reached an unrelated reporter");
     }
 };
+
 class ExceptionReportSource {
     const CandidateNativeCallBoundary call;
-    CandidateNativeAbiState &cpu;
-    CandidateNativeFpState &fp;
-    CandidateNativeConditionState &flags;
-    RuntimeMathExceptionReportNativeComponents &c;
+    CandidateNativeAbiState& cpu;
+    CandidateNativeFpState& fp;
+    CandidateNativeConditionState& flags;
+    RuntimeMathExceptionReportNativeComponents& c;
     RejectingControlReporters rejecting;
+
     U g(R reg) { return cpu.reg(reg).read(); }
+
     void set(R reg, U value) { cpu.define_register(reg, value); }
+
     void copy(R destination, R source) { cpu.reg(destination) = cpu.reg(source); }
+
     B capture(U token, U count, bool stack) {
         const auto bytes =
             stack ? cpu.read_stack_bytes(token, count) : cpu.storage().read_bytes(token, count);
@@ -50,6 +58,7 @@ class ExceptionReportSource {
         std::copy_n(bytes.begin(), count, value.bytes.begin());
         return value;
     }
+
     U load(U token, U count, bool stack) {
         const B bytes = capture(token, count, stack);
         U value = 0;
@@ -57,6 +66,7 @@ class ExceptionReportSource {
             value |= U(bytes.bytes[k]) << (8u * k);
         return value;
     }
+
     void store(U token, U value, bool stack) {
         std::array<std::uint8_t, 4> bytes{};
         for (U k = 0; k < 4u; ++k)
@@ -66,12 +76,14 @@ class ExceptionReportSource {
         else
             cpu.storage().write_bytes(token, bytes);
     }
+
     void store_reg(R base, U displacement, R source, bool stack) {
         // Snapshot both input slots before either callback-backed acquisition.
         const CandidateNativeDeferredWord address(cpu.reg(base)), value(cpu.reg(source));
         const U token = address.read() + displacement, captured = value.read();
         store(token, captured, stack);
     }
+
     void xor_regs(R destination, R source) {
         const CandidateNativeDeferredWord left(cpu.reg(destination)), right(cpu.reg(source));
         const U captured_left = left.read(), captured_right = right.read();
@@ -79,25 +91,30 @@ class ExceptionReportSource {
         set(destination, value);
         logical(value);
     }
+
     void push_reg(R reg) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp)), source(cpu.reg(reg));
         const U captured_esp = stack.read(), value = source.read();
         cpu.push_word_with_captured_esp(captured_esp, value);
     }
+
     void push_value(U value) {
         const U captured_esp = g(R::Esp);
         cpu.push_word_with_captured_esp(captured_esp, value);
     }
+
     void push_memory(R base, U displacement, bool stack_operand) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp)), address(cpu.reg(base));
         const U captured_esp = stack.read(), token = address.read() + displacement;
         const U value = load(token, 4u, stack_operand);
         cpu.push_word_with_captured_esp(captured_esp, value);
     }
+
     void pop_reg(R reg) {
         const U value = cpu.pop_word();
         set(reg, value);
     }
+
     void logical(U value, U width = 32u) {
         const U mask = width == 32u ? 0xFFFFFFFFu : 0xFFu;
         value &= mask;
@@ -106,6 +123,7 @@ class ExceptionReportSource {
                          ((std::popcount(value & 0xFFu) % 2 == 0) ? PF : 0),
                      AF});
     }
+
     U arithmetic(U left, U right, bool addition, U written = All) {
         const U value = addition ? left + right : left - right;
         const bool carry = addition ? W(left) + right > 0xFFFFFFFFu : left < right;
@@ -117,17 +135,21 @@ class ExceptionReportSource {
         flags.apply({written, bits & written, 0});
         return value;
     }
+
     bool zero() { return (flags.read(ZF) & ZF) != 0; }
+
     void and_reg(R reg, U mask) {
         const U value = cpu.reg(reg).read_masked(mask) & mask;
         set(reg, value);
         logical(value);
     }
+
     void or_reg(R reg, U bits) {
         const U value = cpu.reg(reg).read_masked(~bits) | bits;
         set(reg, value);
         logical(value);
     }
+
     void instruction(U site, Op opcode, U token, U input, U output, bool stack) {
         CandidateNativeFpInstruction request{};
         request.opcode = opcode;
@@ -165,11 +187,13 @@ class ExceptionReportSource {
         store(token, value, stack);
         logical(value);
     }
+
     void store_immediate(R base, U displacement, U value, bool stack) {
         const CandidateNativeDeferredWord address(cpu.reg(base));
         const U token = address.read() + displacement;
         store(token, value, stack);
     }
+
     void compare_indexed(R index, U scale, U displacement, R source) {
         // Snapshot index and comparison source before either acquisition.
         const CandidateNativeDeferredWord captured_index(cpu.reg(index)), right(cpu.reg(source));
@@ -177,10 +201,12 @@ class ExceptionReportSource {
         const U left = load(token, 4u, false), captured_right = right.read();
         (void)arithmetic(left, captured_right, false);
     }
+
     bool less_signed() {
         const U bits = flags.read(SF | OF);
         return ((bits & SF) != 0) != ((bits & OF) != 0);
     }
+
     void child(U site, U target) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         const U captured_esp = stack.read();
@@ -202,15 +228,16 @@ class ExceptionReportSource {
         }
     }
 
-  public:
-    ExceptionReportSource(const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu,
-                          CandidateNativeFpState &fp, CandidateNativeConditionState &flags,
-                          RuntimeMathExceptionReportNativeComponents &c)
+public:
+    ExceptionReportSource(const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu,
+                          CandidateNativeFpState& fp, CandidateNativeConditionState& flags,
+                          RuntimeMathExceptionReportNativeComponents& c)
         : call(call), cpu(cpu), fp(fp), flags(flags), c(c) {
         (void)cpu.primitive_context(call);
         if (g(R::Esp) != call.entry_esp)
             unsupported("ordinary report entry ESP differs from issued CALL");
     }
+
     void run() {
         U pc = 0x42027529u;
         for (;;) {
@@ -443,9 +470,10 @@ class ExceptionReportSource {
     }
 };
 } // namespace
+
 void report_runtime_math_exception_42027529_ordinary(
-    const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-    CandidateNativeConditionState &flags, RuntimeMathExceptionReportNativeComponents &components) {
+    const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+    CandidateNativeConditionState& flags, RuntimeMathExceptionReportNativeComponents& components) {
     ExceptionReportSource(call, cpu, fp, flags, components).run();
 }
 } // namespace fc

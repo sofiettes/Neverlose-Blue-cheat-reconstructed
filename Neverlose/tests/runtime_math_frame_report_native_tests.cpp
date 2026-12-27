@@ -11,11 +11,12 @@
 #include <vector>
 
 namespace fc {
-void report_runtime_math_frame_42027506_observed(const CandidateNativeCallBoundary &,
-                                                 CandidateNativeAbiState &, CandidateNativeFpState &,
-                                                 CandidateNativeConditionState &,
-                                                 RuntimeMathFrameReportNativeUnresolvedCallBindings &);
+void report_runtime_math_frame_42027506_observed(const CandidateNativeCallBoundary&,
+                                                 CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                 CandidateNativeConditionState&,
+                                                 RuntimeMathFrameReportNativeUnresolvedCallBindings&);
 }
+
 // Software virtual-ABI fixtures. The remaining reporter is an explicit named
 // phase packet, never executed as a host pointer or complete reporter oracle.
 namespace frame_test {
@@ -35,29 +36,33 @@ constexpr std::array<U, 14> Original{0x42027506u, 0x42027508u, 0x42027509u, 0x42
                                      0x42027510u, 0x42027513u, 0x42027516u, 0x42027519u, 0x4202751Cu,
                                      Call,        Add,         Pop,         Ret};
 std::size_t checks{};
-const char *stage = "initial";
+const char* stage = "initial";
 bool constructed = false;
 std::array<std::size_t, 2> normal_modes{}, constructed_modes{};
 std::set<U> normal_rows, constructed_rows, normal_calls;
 std::set<std::pair<U, U>> normal_edges, constructed_edges;
 std::function<void(U)> active_trace;
-void check(bool yes, const char *why) {
+
+void check(bool yes, const char* why) {
     ++checks;
     if (!yes)
         throw std::runtime_error(why);
 }
-template <class Fn> void rejected(Fn &&fn, const char *why) {
+
+template <class Fn> void rejected(Fn&& fn, const char* why) {
     bool hit = false;
     try {
         fn();
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
         hit = true;
     }
     check(hit, why);
 }
+
 struct Stop final : std::exception {
-    const char *what() const noexcept override { return "declared instruction-boundary stop"; }
+    const char* what() const noexcept override { return "declared instruction-boundary stop"; }
 };
+
 B bits(U value, U width = 4) {
     B b{};
     b.size = std::uint8_t(width);
@@ -65,19 +70,23 @@ B bits(U value, U width = 4) {
         b.bytes[n] = std::uint8_t(value >> (8u * n));
     return b;
 }
-std::span<const std::uint8_t> bytes(const B &b) {
+
+std::span<const std::uint8_t> bytes(const B& b) {
     return {b.bytes.data(), b.size};
 }
-U number(const B &b) {
+
+U number(const B& b) {
     U v = 0;
     for (U n = 0; n < b.size && n < 4; ++n)
         v |= U(b.bytes[n]) << (8u * n);
     return v;
 }
+
 struct Event {
     U site, at, count;
     bool write;
 };
+
 struct Memory final : CandidateStorageEffects {
     std::map<U, std::uint8_t> cells;
     std::vector<std::uint8_t> buffer;
@@ -85,9 +94,11 @@ struct Memory final : CandidateStorageEffects {
     U site{}, prefix{};
     std::optional<U> failed_site, short_site, long_site;
     std::function<void(U, U)> before_read, after_write;
+
     std::span<std::uint8_t> bind_bytes(U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no unchecked wrapper alias");
     }
+
     std::span<const std::uint8_t> read_bytes(U at, U count) override {
         events.push_back({site, at, count, false});
         auto action = before_read;
@@ -105,6 +116,7 @@ struct Memory final : CandidateStorageEffects {
             buffer.push_back(0xCC);
         return buffer;
     }
+
     void write_bytes(U at, std::span<const std::uint8_t> value) override {
         events.push_back({site, at, U(value.size()), true});
         for (U n = 0; n < value.size(); ++n) {
@@ -116,63 +128,77 @@ struct Memory final : CandidateStorageEffects {
         if (action)
             action(at, U(value.size()));
     }
+
     void put(U at, U value) {
         for (U n = 0; n < 4; ++n)
             cells[at + n] = std::uint8_t(value >> (8u * n));
     }
+
     U peek(U at) const {
         U v = 0;
         for (U n = 0; n < 4; ++n)
             v |= U(cells.at(at + n)) << (8u * n);
         return v;
     }
+
     void erase(U at) {
         for (U n = 0; n < 4; ++n)
             cells.erase(at + n);
     }
+
     U allocate_41da7b7c(U) override { throw UnsupportedCandidateNativeAbiPath("unused allocator"); }
+
     void copy_4200c9a0(U, U, U) override { throw UnsupportedCandidateNativeAbiPath("unused copy"); }
+
     void dispose_41da7be5(U, U) override { throw UnsupportedCandidateNativeAbiPath("unused disposal"); }
+
     void dispose_aligned_41da7bf3(U, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("unused aligned disposal");
     }
 };
+
 struct Phase {
     CandidateNativeCallPhase identity{};
     std::map<R, U> gp;
     std::map<U, std::uint8_t> stack;
 };
+
 struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
     std::map<W, Phase> phases;
     std::vector<std::pair<CandidateNativeCallPhase, R>> gp_queries;
+
     struct StackRead {
         CandidateNativeCallPhase phase;
         U at, count;
     };
+
     std::vector<StackRead> stack_queries;
     std::vector<std::uint8_t> buffer;
     U fp_queries{}, fs_queries{};
     bool short_stack = false, long_stack = false;
     std::function<void(CandidateNativeCallPhase, R)> on_gp;
-    Phase &phase(CandidateNativeCallPhase id) {
+
+    Phase& phase(CandidateNativeCallPhase id) {
         if (!phases.contains(id.ordinal) || phases.at(id.ordinal).identity != id)
             throw UnsupportedCandidateNativeAbiPath("unavailable exact returned phase");
         return phases.at(id.ordinal);
     }
+
     U register_after_call(CandidateNativeCallPhase id, R reg) override {
         gp_queries.push_back({id, reg});
         auto action = on_gp;
         if (action)
             action(id, reg);
-        const auto &p = phase(id);
+        const auto& p = phase(id);
         if (!p.gp.contains(reg))
             throw UnsupportedCandidateNativeAbiPath("unavailable actual returned register");
         return p.gp.at(reg);
     }
+
     std::span<const std::uint8_t> stack_bytes_after_call(CandidateNativeCallPhase id, U at,
                                                          U count) override {
         stack_queries.push_back({id, at, count});
-        const auto &p = phase(id);
+        const auto& p = phase(id);
         buffer.clear();
         for (U n = 0; n < count; ++n) {
             if (!p.stack.contains(at + n))
@@ -185,29 +211,37 @@ struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
             buffer.push_back(0xCC);
         return buffer;
     }
+
     U exception_chain_head_at_entry() override {
         ++fs_queries;
         throw UnsupportedCandidateNativeAbiPath("unused FS0");
     }
+
     U exception_chain_head_after_call(CandidateNativeCallPhase) override {
         ++fs_queries;
         throw UnsupportedCandidateNativeAbiPath("unused returned FS0");
     }
+
     std::span<const std::uint8_t> bytes_at_entry(K, U, U) override {
         ++fp_queries;
         throw UnsupportedCandidateNativeAbiPath("unavailable unused entry FP data");
     }
+
     std::span<const std::uint8_t> bytes_after_call(CandidateNativeCallPhase, K, U, U) override {
         ++fp_queries;
         throw UnsupportedCandidateNativeAbiPath("unavailable unused returned FP data");
     }
 };
 struct Case;
+
 struct Lower final : RuntimeMathFrameReportNativeUnresolvedCallBindings {
-    Case &owner;
-    explicit Lower(Case &value) : owner(value) {}
-    void unresolved_direct_call(RuntimeMathFrameReportNativeEvidenceCallee, const Context &) override;
+    Case& owner;
+
+    explicit Lower(Case& value) : owner(value) {}
+
+    void unresolved_direct_call(RuntimeMathFrameReportNativeEvidenceCallee, const Context&) override;
 };
+
 struct Case {
     Memory memory;
     Inputs inputs;
@@ -224,7 +258,8 @@ struct Case {
          leave_pending = false;
     std::unique_ptr<CandidateNativeOpaqueFpCall> pending;
     std::function<void(U)> on_row;
-    std::function<void(const Context &)> on_lower;
+    std::function<void(const Context&)> on_lower;
+
     explicit Case(U residue = 0, U flags_value = 0x10u, bool narrow = false)
         : cpu(memory,
               narrow ? CandidateNativeStackBounds{0xE0000, 0x120000, "authored narrow wrapper envelope"}
@@ -242,15 +277,18 @@ struct Case {
         for (U at = pre - 64u; at < pre; ++at)
             memory.cells[at] = 0xA5;
     }
+
     void returned(U sp, U sum, U all_flags) {
         returned_sp = sp;
         after_add = sum;
         expected_flags = all_flags;
     }
+
     void enter() {
         call = cpu.begin_call(0x420514E5u, 5);
         memory.events.clear();
     }
+
     void run(bool observed) {
         ++(constructed ? constructed_modes : normal_modes)[observed ? 1u : 0u];
         previous_pc.reset();
@@ -275,6 +313,7 @@ struct Case {
         }
         active_trace = {};
     }
+
     void normal() {
         check(lower_calls == 1, "exactly one named unresolved reporter call");
         check(cpu.reg(R::Esp).read() == after_add + 8u && cpu.reg(R::Ebp).read() == returned_bp,
@@ -283,16 +322,16 @@ struct Case {
         check(inputs.fp_queries == 0 && inputs.fs_queries == 0,
               "no FP, numerical, ENV or FS0 input is acquired");
         const auto gp =
-            std::count_if(inputs.gp_queries.begin(), inputs.gp_queries.end(), [&](const auto &q) {
+            std::count_if(inputs.gp_queries.begin(), inputs.gp_queries.end(), [&](const auto& q) {
                 return q.first == lower_call.phase && q.second == R::Esp;
             });
         check(gp == 1, "only one actual returned ESP acquisition is needed by ADD");
         check(std::all_of(
                   inputs.gp_queries.begin(), inputs.gp_queries.end(),
-                  [&](const auto &q) { return q.first != lower_call.phase || q.second == R::Esp; }),
+                  [&](const auto& q) { return q.first != lower_call.phase || q.second == R::Esp; }),
               "unused returned GP fields are never guessed or queried");
         std::vector<Inputs::StackRead> lower_reads;
-        for (const auto &q : inputs.stack_queries)
+        for (const auto& q : inputs.stack_queries)
             if (q.phase == lower_call.phase)
                 lower_reads.push_back(q);
         check(lower_reads.size() == 2 && lower_reads[0].at == after_add && lower_reads[0].count == 4 &&
@@ -300,9 +339,10 @@ struct Case {
               "current POP/RET words come from the exact lower-call phase in order");
     }
 };
+
 void Lower::unresolved_direct_call(RuntimeMathFrameReportNativeEvidenceCallee target,
-                                   const Context &actual) {
-    auto &c = owner;
+                                   const Context& actual) {
+    auto& c = owner;
     ++c.lower_calls;
     c.lower_call = actual.native.call;
     check(target == RuntimeMathFrameReportNativeEvidenceCallee::Direct420275c9,
@@ -355,7 +395,8 @@ void Lower::unresolved_direct_call(RuntimeMathFrameReportNativeEvidenceCallee ta
         word(c.after_add + 4u, c.wrong_ret ? 0xBAD0BAD0u : c.call.return_eip);
     c.inputs.phases.emplace(packet.identity.ordinal, std::move(packet));
 }
-void trace(U pc, CandidateNativeAbiState &, CandidateNativeFpState &, CandidateNativeConditionState &) {
+
+void trace(U pc, CandidateNativeAbiState&, CandidateNativeFpState&, CandidateNativeConditionState&) {
     (constructed ? constructed_rows : normal_rows).insert(pc);
     if (active_trace)
         active_trace(pc);
@@ -375,9 +416,11 @@ void anchors() {
                     [&] { (void)c.cpu.reg(reg).read(); },
                     "unprovided unused returned GP data stays tied to the lower phase rather than entry values");
         }
+
     struct Returned {
         U sp, sum, flags;
     };
+
     for (Returned a : std::array<Returned, 8>{{{0u, 0x1Cu, 0u},
                                                {4u, 0x20u, 0x10u},
                                                {0xFFFFFFE4u, 0u, 0x55u},
@@ -430,7 +473,7 @@ void captured_operands() {
         bool stopped = false;
         try {
             c.run(true);
-        } catch (const Stop &) {
+        } catch (const Stop&) {
             stopped = true;
         }
         check(stopped && mutated && c.lower_calls == 0,
@@ -470,7 +513,7 @@ void captured_operands() {
         check(c.memory.peek(c.pre - 40u) == Add,
               "captured PUSH/CALL operands retain the actual original child return slot");
         std::vector<Inputs::StackRead> prior_reads;
-        for (const auto &q : c.inputs.stack_queries)
+        for (const auto& q : c.inputs.stack_queries)
             if (q.phase == previous.phase)
                 prior_reads.push_back(q);
         check(
@@ -495,9 +538,11 @@ void captured_operands() {
 
 void source_guards() {
     constructed = true;
+
     struct Missing {
         U argument, pc, sp_delta;
     };
+
     for (Missing a : std::array<Missing, 6>{{{5, 0x4202750Du, 12},
                                              {4, 0x42027510u, 16},
                                              {3, 0x42027513u, 20},
@@ -522,9 +567,11 @@ void source_guards() {
         check(c.last_pc == 0x42027516u && c.cpu.reg(R::Esp).read() == c.pre - 24u && c.lower_calls == 0,
               "bad current input extent cannot publish its PUSH");
     }
+
     struct Write {
         U pc, delta, value;
     };
+
     constexpr std::array<Write, 9> writes{{{0x42027508u, 8, 0xABC12345u},
                                            {0x4202750Bu, 12, 0u},
                                            {0x4202750Du, 16, Formals[5]},
@@ -571,7 +618,8 @@ void source_guards() {
         Case c;
         c.enter();
         c.call.phase.invocation ^= 1u;
-        rejected([&] { c.run(false); }, "foreign wrapper CALL identity rejects before source execution");
+        rejected([&] { c.run(false); },
+                 "foreign wrapper CALL identity rejects before source execution");
         check(c.memory.events.empty() && c.lower_calls == 0, "foreign entry makes no source effects");
     }
     constructed = false;
@@ -642,7 +690,8 @@ void returned_guards() {
                  "lower throw or unclosed nested phase cannot invent normal returned data");
         check(c.last_pc == Call && c.lower_calls == 1, "coordinated failure stops before ADD/POP/RET");
         const auto old_queries = c.inputs.gp_queries.size();
-        rejected([&] { (void)c.cpu.reg(R::Esp).read(); }, "uncertain lower failure poisons current ABI");
+        rejected([&] { (void)c.cpu.reg(R::Esp).read(); },
+                 "uncertain lower failure poisons current ABI");
         rejected([&] { (void)c.fp.read_field(cw, 0, 2); },
                  "uncertain lower failure poisons known FP data");
         rejected([&] { (void)c.flags.read(0); }, "uncertain lower failure poisons condition owner");
@@ -664,7 +713,8 @@ void coverage() {
     check(normal_rows == expected, "normal observations equal all14 declared original rows");
     check(normal_edges == edges && edges.size() == 13,
           "normal conditional-return observations equal all13 declared local edges");
-    check(normal_calls == std::set<U>{Call}, "normal observations contain the sole original CALL5 site");
+    check(normal_calls == std::set<U>{Call},
+          "normal observations contain the sole original CALL5 site");
     for (U pc : constructed_rows)
         check(expected.contains(pc), "constructed guards add no original row");
     for (auto edge : constructed_edges)
@@ -688,11 +738,12 @@ int main() {
         std::cout << "Frame reporter wrapper: " << checks << " checks; normal invocations "
                   << normal_modes[0] + normal_modes[1] << " (ordinary " << normal_modes[0]
                   << ", observed " << normal_modes[1] << "); constructed attempts "
-                  << constructed_modes[0] + constructed_modes[1] << " (ordinary " << constructed_modes[0]
-                  << ", observed " << constructed_modes[1] << "); original rows " << normal_rows.size()
-                  << "; edges " << normal_edges.size() << "; native execution0\n";
+                  << constructed_modes[0] + constructed_modes[1] << " (ordinary "
+                  << constructed_modes[0] << ", observed " << constructed_modes[1]
+                  << "); original rows " << normal_rows.size() << "; edges " << normal_edges.size()
+                  << "; native execution0\n";
         return 0;
-    } catch (const std::exception &error) {
+    } catch (const std::exception& error) {
         std::cerr << "Frame wrapper " << stage << " after " << checks << ": " << error.what() << '\n';
         return 1;
     }

@@ -17,7 +17,8 @@ unsigned checks{};
 
 void check(bool condition, const char* message) {
     ++checks;
-    if (!condition) throw std::runtime_error(message);
+    if (!condition)
+        throw std::runtime_error(message);
 }
 
 // Each fixture supplies only the reads expected on its selected path.
@@ -27,36 +28,48 @@ struct MissingInput final : std::runtime_error {
 };
 
 struct Inputs : fc::PointParameterInputs {
-    struct Read { char kind; U token, offset, value; };
+    struct Read {
+        char kind;
+        U token, offset, value;
+    };
+
     std::vector<Read> reads;
     std::map<U, U> descriptor;
     std::size_t next{};
 
     void global(U address, U value) { reads.push_back({'g', address, 0, value}); }
+
     void word(U object, U offset, U value) {
         reads.push_back({'w', object, offset, value});
-        if (object == parameters) descriptor[offset] = value;
+        if (object == parameters)
+            descriptor[offset] = value;
     }
+
     void byte(U object, U offset, U value) { reads.push_back({'b', object, offset, value}); }
+
     void epoch(U address, U guard = 7, U thread = 7) {
         global(address, guard);
         reads.push_back({'t', 0, 0, thread});
     }
+
     void property(U value) {
         epoch(0x424FDD68, 0xFFFFFFFFu, 0);
         global(0x42500358, 0x98);
         word(identifier, 0x98, value);
     }
+
     void actor(U value, U cell = 0x91000) {
         global(0x424AFD68, cell);
         word(cell, 0, value);
     }
+
     void first_flags(bool set) {
         actor(0x40000);
         epoch(0x424B0408);
         global(0x424F6398, 0x60);
         byte(0x40000, 0x60, set ? 0xFF : 0xFE);
     }
+
     void flags(unsigned path) {
         first_flags(path != 0);
         if (path != 0) {
@@ -67,12 +80,14 @@ struct Inputs : fc::PointParameterInputs {
             byte(0xA0000, 0x68, path == 1 ? 0xFC : 0xFE);
         }
     }
+
     void code(U value) {
         epoch(0x424B03B4);
         global(0x424B0028, 0x124);
         byte(identifier, 0x124, value & 0xFF);
         byte(identifier, 0x125, value >> 8);
     }
+
     void operands(U column, U base, U factor) {
         epoch(0x42501004);
         word(parameters, 0x150 + column, base);
@@ -81,27 +96,35 @@ struct Inputs : fc::PointParameterInputs {
     }
 
     U take(char kind, U token, U offset) {
-        if (next == reads.size()) throw MissingInput();
+        if (next == reads.size())
+            throw MissingInput();
         const auto& read = reads[next++];
         check(read.kind == kind && read.token == token && read.offset == offset,
               "parameter input order, token or width differs");
         return read.value;
     }
+
     U global_word(U address) override { return take('g', address, 0); }
+
     U thread_epoch() override { return take('t', 0, 0); }
+
     U read_word(U object, U offset) override {
         const auto value = take('w', object, offset);
         return object == parameters ? descriptor.at(offset) : value;
     }
+
     std::uint8_t read_byte(U object, U offset) override {
         return static_cast<std::uint8_t>(take('b', object, offset));
     }
+
     void exhausted() const { check(next == reads.size(), "parameter path skipped a read"); }
+
     U run(U option = 0) {
         const auto bits = fc::calculate_point_parameter_ordinary(identifier, parameters, option, *this);
         exhausted();
         return bits;
     }
+
     void unsupported() {
         try {
             run();
@@ -116,6 +139,7 @@ struct Inputs : fc::PointParameterInputs {
 struct VirtualInputs final : Inputs {
     U result = 0x3F000000;
     unsigned calls{};
+
     U parameter_virtual30_return_bits(U object) override {
         exhausted();
         check(object == receiver && ++calls == 1, "wrong or repeated virtual +30 call");
@@ -136,7 +160,7 @@ void six_results() {
                 U expected = constants[path];
                 if (!special && path == 0) {
                     f.operands(column, 0x3FC00000, 0x40000000);
-                    expected = 0x40200000;  // 1.5 + 2 * 0.5
+                    expected = 0x40200000; // 1.5 + 2 * 0.5
                 } else if (!special) {
                     expected = path == 1 ? 0x80000000u : 0x3F123456u;
                     f.word(parameters, (path == 1 ? 0x150u : 0x148u) + column, expected);
@@ -184,13 +208,15 @@ void initialization_and_actor_boundaries() {
         for (U low : {1u, 0x3FFFFu}) {
             Inputs f;
             f.property(0);
-            if (second) f.first_flags(true);
+            if (second)
+                f.first_flags(true);
             f.actor(low);
             f.unsupported();
         }
         Inputs f;
         f.property(0);
-        if (second) f.first_flags(true);
+        if (second)
+            f.first_flags(true);
         f.actor(0x40000);
         f.epoch(0x424B0408, 8, 7);
         f.unsupported();

@@ -10,6 +10,7 @@ std::vector<std::pair<K, U>> all_fields() {
         out.push_back({{f, 0}, f == F::X87InstructionPointer || f == F::X87DataPointer ? 4u : 2u});
     return out;
 }
+
 std::pair<U, W> store_literal(U site) {
     switch (site) {
         case 0x420455A9u:
@@ -32,6 +33,7 @@ std::pair<U, W> store_literal(U site) {
             throw std::runtime_error("unknown planned store prefix site");
     }
 }
+
 void Case::configure_fault() {
     if (!fault)
         return;
@@ -67,7 +69,8 @@ void Case::configure_fault() {
             origins.missing = 0x42045653u;
     }
 }
-void Case::on_numeric(const I &i, const CandidateNativeFpReadView &before) {
+
+void Case::on_numeric(const I& i, const CandidateNativeFpReadView& before) {
     if (i.opcode == O::Fld1)
         arithmetic_checkpoint();
     else {
@@ -126,8 +129,9 @@ void Case::on_numeric(const I &i, const CandidateNativeFpReadView &before) {
                             : expected == A2     ? 0x4008000000000000ull
                             : expected == Result ? 0x4010000000000000ull
                                                  : expected_result;
-            check(number(i.captured_operand) == value,
-                  "exact reached captured scalar bytes match independent input/current-retval literals");
+            check(
+                number(i.captured_operand) == value,
+                "exact reached captured scalar bytes match independent input/current-retval literals");
         }
     }
     if (!fault || fault->kind != sse_lit::FailureKind::FpPrefix ||
@@ -149,17 +153,18 @@ void Case::on_numeric(const I &i, const CandidateNativeFpReadView &before) {
     saved_fp.clear();
     const bool was_running = inputs.running;
     inputs.running = false;
-    for (const auto &[key, width] : all_fields()) {
+    for (const auto& [key, width] : all_fields()) {
         std::optional<B> captured;
         try {
             captured = before.read_field(key, 0, width);
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
         saved_fp.push_back({key, width, captured});
     }
     inputs.running = was_running;
 }
-Flags expected_flags(const Case &c) {
+
+Flags expected_flags(const Case& c) {
     if (c.has_context)
         return c.null_context ? Flags{0x8C5u, 0x44u} : Flags{All, 0u};
     if (c.effective.type) {
@@ -171,6 +176,7 @@ Flags expected_flags(const Case &c) {
     }
     return {c.effective.arithmetic.known, c.effective.arithmetic.value};
 }
+
 void Case::complete(bool observed) {
     check(cpu.reg(R::Esp).read() == S + 4u && cpu.reg(R::Ebp).read() == 0xB0B0B0u &&
               cpu.reg(R::Esi).read() == 0x11111111u && cpu.reg(R::Edi).read() == 0x22222222u,
@@ -210,7 +216,7 @@ void Case::complete(bool observed) {
           "actual decoder/checker/non-source callback distribution follows finite profile");
     if (effective.type == 4u && !known_handler) {
         check(std::none_of(inputs.gp_reads.begin(), inputs.gp_reads.end(),
-                           [&](const auto &q) {
+                           [&](const auto& q) {
                                return q.phase == opaque_calls.back().phase && q.reg == R::Eax;
                            }),
               "type4 never acquires unavailable returned callback EAX");
@@ -226,17 +232,17 @@ void Case::complete(bool observed) {
               "final memory numeric transfer uses explicit current final-context CW");
     } else
         check(context_sites.empty(), "non-context paths never demand lower context outcomes");
-    for (const auto &q : inputs.gp_reads)
+    for (const auto& q : inputs.gp_reads)
         check(std::any_of(opaque_calls.begin(), opaque_calls.end(),
-                          [&](const auto &issued) { return issued.phase == q.phase; }),
+                          [&](const auto& issued) { return issued.phase == q.phase; }),
               "deferred GP queries belong only to actual reached calls");
-    for (const auto &q : inputs.stack_reads)
+    for (const auto& q : inputs.stack_reads)
         check(std::any_of(opaque_calls.begin(), opaque_calls.end(),
-                          [&](const auto &issued) { return issued.phase == q.phase; }),
+                          [&](const auto& issued) { return issued.phase == q.phase; }),
               "deferred stack queries belong only to actual reached calls");
-    for (const auto &q : inputs.fp_reads)
+    for (const auto& q : inputs.fp_reads)
         check(std::any_of(opaque_calls.begin(), opaque_calls.end(),
-                          [&](const auto &issued) { return issued.phase == q.phase; }),
+                          [&](const auto& issued) { return issued.phase == q.phase; }),
               "deferred FP queries belong only to actual reached calls");
     if (mutation == Mutation::DecoderCapture)
         check(
@@ -244,9 +250,9 @@ void Case::complete(bool observed) {
             "constructed target-read backing mutation remains while captured call uses original target");
     if (observed) {
         if (mutation == Mutation::None)
-            check(
-                std::equal(parent_rows.begin(), parent_rows.end(), base.trace.begin(), base.trace.end()),
-                "observed own instruction sequence equals frozen literal parent trace");
+            check(std::equal(parent_rows.begin(), parent_rows.end(), base.trace.begin(),
+                             base.trace.end()),
+                  "observed own instruction sequence equals frozen literal parent trace");
         check(known_entries == (known_handler ? 1u : 0u) && slot_entries == (has_context ? 1u : 0u) &&
                   getter_entries == (has_context ? 1u : 0u),
               "real known handler/composed slot/getter source entries have separate collectors");

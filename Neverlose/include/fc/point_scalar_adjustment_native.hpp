@@ -12,10 +12,8 @@ namespace fc {
 // Missing updated environment fields stay explicitly unbound; backend binding
 // owns genuine processor environment policy. Evidence VA is not a runtime PC.
 void adjust_point_scalar_41370d00_with_abi_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
-    PointScalarArmorNativeEffects&, WrapperInstructionOperands&,
-    CandidateNativeFpInstructionBackend&,
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&, CandidateNativeFpState&,
+    CandidateNativeConditionState&, CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
+    PointScalarArmorNativeEffects&, WrapperInstructionOperands&, CandidateNativeFpInstructionBackend&,
     CandidateNativeFpInstructionOrigin final_fld32_origin = {});
 }

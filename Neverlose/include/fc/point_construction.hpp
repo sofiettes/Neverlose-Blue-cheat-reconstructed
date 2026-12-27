@@ -41,16 +41,16 @@ public:
     // counts and raw32-bit tokens. They may throw or mutate aliased state.
     virtual PointScalarToken allocate_41da7b7c(std::uint32_t bytes) = 0;
     virtual void copy_4200c9a0(PointScalarToken destination, PointScalarToken source,
-        std::uint32_t bytes) = 0;
+                               std::uint32_t bytes) = 0;
     virtual void dispose_41da7be5(PointScalarToken allocation, std::uint32_t bytes) = 0;
 
-    virtual PointScalarToken profile_object() = 0; //424F639C
-    virtual PointScalarToken adjustment_object() = 0; //424B040C
-    virtual std::uint32_t angular_control_count() = 0; //4250527C raw signed DWORD
-    virtual std::uint32_t alternate_angular_bits() = 0; //42505280
-    virtual std::uint8_t force_base_angular_byte() = 0; //42505215
+    virtual PointScalarToken profile_object() = 0;         //424F639C
+    virtual PointScalarToken adjustment_object() = 0;      //424B040C
+    virtual std::uint32_t angular_control_count() = 0;     //4250527C raw signed DWORD
+    virtual std::uint32_t alternate_angular_bits() = 0;    //42505280
+    virtual std::uint8_t force_base_angular_byte() = 0;    //42505215
     virtual std::uint32_t current_scalar_identifier() = 0; //425051E0
-    virtual PointScalarToken parameter_object() = 0; //42505204
+    virtual PointScalarToken parameter_object() = 0;       //42505204
     // Exact historical ST0 return after caller FSTP32, not a double result with
     // an unproved extra rounding step. The first input is widened from the
     // separately rounded binary32 expression. These calls may mutate inputs.
@@ -58,7 +58,7 @@ public:
     // The fallback requests the shared inputs only on its recomputation arm.
     virtual PointParameterInputs& point_parameter_inputs();
     virtual std::uint32_t fallback_412c0bf0_return_bits(std::uint32_t identifier,
-        PointScalarToken parameters);
+                                                        PointScalarToken parameters);
 
     // Wrapper-resolved client call with ECX=output, EDX=start and stack(delta,
     // endpoint-pair,radius). The matched client body returns plain RET; the
@@ -68,8 +68,9 @@ public:
     // replace generator policy. Only output is written through these arguments.
     // Logical types do not supply a native calling-convention adapter.
     virtual void trace_client_capsule(PointConstructionTracePrefix& output,
-        const PointScalarBits3& start, const PointScalarBits3& delta,
-        const std::array<std::uint32_t, 6>& endpoints, std::uint32_t radius_bits);
+                                      const PointScalarBits3& start, const PointScalarBits3& delta,
+                                      const std::array<std::uint32_t, 6>& endpoints,
+                                      std::uint32_t radius_bits);
 };
 
 // Complete ordinary41478390 growth policy and the shared exact0x50-byte default
@@ -78,15 +79,16 @@ public:
 // Native length/alignment failure dependencies are terminal unsupported paths;
 // no native exception cleanup or allocator implementation is invented.
 PointScalarToken append_point_default_ordinary(PointConstructionVector& vector,
-    PointConstructionEffects& effects);
+                                               PointConstructionEffects& effects);
 
 // Ordinary 4149ED20 scale policy, distinct from actor 413F77E0. The 194
 // ordinary rows exclude the terminal call and trap. Default 412C0BF0
 // uses the saved value or calls 4139CBE0 for two nonzero arguments. Returns the
 // helper's FLD32/caller-FSTP32 bits, including masked signaling-NaN quieting.
 std::uint32_t calculate_point_construction_scale_ordinary(const PointRayPrimitive& primitive,
-    std::span<const std::uint8_t> reference_xyz, std::uint32_t cap_bits,
-    PointConstructionEffects& effects);
+                                                          std::span<const std::uint8_t> reference_xyz,
+                                                          std::uint32_t cap_bits,
+                                                          PointConstructionEffects& effects);
 
 // Full ordinary generators414AC630/41495330/4149C450/41490FA0 respectively.
 // Native unused argument slots of95330/C450 are omitted from this logical API.
@@ -94,17 +96,21 @@ std::uint32_t calculate_point_construction_scale_ordinary(const PointRayPrimitiv
 // all generated points retain22=0. No completed-point/generator success callback
 // exists. Reference and primitive/candidate fields are read at native stages.
 void construct_capsule_points_ordinary(const PointRayPrimitive& primitive,
-    const CandidateResultRecord& candidate, PointConstructionVector& vector,
-    std::span<const std::uint8_t> reference_xyz, std::uint8_t option,
-    PointConstructionEffects& effects);
-void construct_box_points_ordinary(const PointRayPrimitive& primitive,
-    PointConstructionVector& vector, std::span<const std::uint8_t> reference_xyz,
-    PointConstructionEffects& effects);
+                                       const CandidateResultRecord& candidate,
+                                       PointConstructionVector& vector,
+                                       std::span<const std::uint8_t> reference_xyz, std::uint8_t option,
+                                       PointConstructionEffects& effects);
+void construct_box_points_ordinary(const PointRayPrimitive& primitive, PointConstructionVector& vector,
+                                   std::span<const std::uint8_t> reference_xyz,
+                                   PointConstructionEffects& effects);
 void construct_endpoint_points_ordinary(const PointRayPrimitive& primitive,
-    PointConstructionVector& vector, PointConstructionEffects& effects);
+                                        PointConstructionVector& vector,
+                                        PointConstructionEffects& effects);
 void construct_reference_points_ordinary(const PointRayPrimitive& primitive,
-    const CandidateResultRecord& candidate, PointConstructionVector& vector,
-    std::span<const std::uint8_t> reference_xyz, PointConstructionEffects& effects);
+                                         const CandidateResultRecord& candidate,
+                                         PointConstructionVector& vector,
+                                         std::span<const std::uint8_t> reference_xyz,
+                                         PointConstructionEffects& effects);
 
 // Supported domain: supplied valid distinct raw storage/tokens, initialized
 // profiles and ordinary index<16. Actual effects preserve FP controls and may

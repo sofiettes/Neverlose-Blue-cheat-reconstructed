@@ -7,18 +7,17 @@ namespace {
 
 const char* boundary_message(UnsupportedBoundary boundary) noexcept {
     switch (boundary) {
-    case UnsupportedBoundary::FirstDeathIndex:
-        return "original first death index enters a failure call";
-    case UnsupportedBoundary::SecondDeathIndex:
-        return "original second death index enters opaque overlap bytes";
-    case UnsupportedBoundary::LargeStorageMetadata:
-        return "original large storage metadata path cannot be represented";
+        case UnsupportedBoundary::FirstDeathIndex:
+            return "original first death index enters a failure call";
+        case UnsupportedBoundary::SecondDeathIndex:
+            return "original second death index enters opaque overlap bytes";
+        case UnsupportedBoundary::LargeStorageMetadata:
+            return "original large storage metadata path cannot be represented";
     }
     return "unsupported original path";
 }
 
-void written(RecordEffects& effects, ObservedField field, std::size_t slot,
-             std::uint64_t value) {
+void written(RecordEffects& effects, ObservedField field, std::size_t slot, std::uint64_t value) {
     effects.observed_write(field, slot, value);
 }
 
@@ -29,17 +28,20 @@ void clear_table(RecordBank& bank, RecordEffects& effects) {
 
 void reset_eligible_records(RecordBank& bank, RecordEffects& effects) {
     for (std::size_t i = 0; i < RecordBank::slot_count; ++i) {
-        if (bank.records[i].word_10 != 0) reset_record(bank, i, effects);
+        if (bank.records[i].word_10 != 0)
+            reset_record(bank, i, effects);
     }
 }
 
 } // namespace
 
 UnsupportedOriginalPath::UnsupportedOriginalPath(UnsupportedBoundary boundary)
-    : std::runtime_error(boundary_message(boundary)), boundary_(boundary) {}
+    : std::runtime_error(boundary_message(boundary)), boundary_(boundary) {
+}
 
 void reset_record(RecordBank& bank, std::size_t slot, RecordEffects& effects) {
-    if (slot >= RecordBank::slot_count) throw std::out_of_range("record slot outside 0..64");
+    if (slot >= RecordBank::slot_count)
+        throw std::out_of_range("record slot outside 0..64");
     auto& record = bank.records[slot];
     if (record.storage_token != 0 && record.count > record.entries.size()) {
         throw std::invalid_argument("record count exceeds supplied storage entries");
@@ -56,7 +58,8 @@ void reset_record(RecordBank& bank, std::size_t slot, RecordEffects& effects) {
         // The native helper visits count-1 down to 0, skipping null entries.
         for (std::uint32_t remaining = record.count; remaining != 0; --remaining) {
             const auto token = record.entries[remaining - 1];
-            if (token != 0) effects.release_entry(token, 0xf0c0, 0x20);
+            if (token != 0)
+                effects.release_entry(token, 0xf0c0, 0x20);
         }
 
         // Native x86 SHL uses 32-bit arithmetic. The bounded representation
@@ -103,8 +106,8 @@ void selected_round_start_cleanup(RecordBank& bank, RecordEffects& effects) {
 }
 
 DeathCleanupResult selected_death_cleanup(RecordBank& bank, ResourceToken victim_identity,
-                                         LocalIdentityProvider& local_provider,
-                                         DeathIndexProvider& indices, RecordEffects& effects) {
+                                          LocalIdentityProvider& local_provider,
+                                          DeathIndexProvider& indices, RecordEffects& effects) {
     const auto local = local_provider.reread_local_identity();
     if (victim_identity == local) {
         reset_eligible_records(bank, effects);
@@ -113,7 +116,8 @@ DeathCleanupResult selected_death_cleanup(RecordBank& bank, ResourceToken victim
         clear_table(bank, effects);
         return DeathCleanupResult::LocalFullReset;
     }
-    if (victim_identity == 0) return DeathCleanupResult::NoSelectedEffect;
+    if (victim_identity == 0)
+        return DeathCleanupResult::NoSelectedEffect;
 
     const auto first = indices.next_index();
     if (first >= RecordBank::slot_count) {
@@ -126,7 +130,8 @@ DeathCleanupResult selected_death_cleanup(RecordBank& bank, ResourceToken victim
     if (second >= RecordBank::slot_count) {
         throw UnsupportedOriginalPath(UnsupportedBoundary::SecondDeathIndex);
     }
-    if (bank.records[second].word_10 != 0) reset_record(bank, second, effects);
+    if (bank.records[second].word_10 != 0)
+        reset_record(bank, second, effects);
     return DeathCleanupResult::NonlocalSelectedEffect;
 }
 

@@ -11,25 +11,32 @@ using U = std::uint32_t;
 using W = std::uint64_t;
 using R = CandidateNativeRegister;
 constexpr U CF = 1, PF = 4, AF = 0x10, ZF = 0x40, SF = 0x80, OF = 0x800, All = 0x8D5;
+
 class ReportCodeSource {
     const CandidateNativeCallBoundary call;
-    CandidateNativeAbiState &cpu;
-    CandidateNativeConditionState &flags;
+    CandidateNativeAbiState& cpu;
+    CandidateNativeConditionState& flags;
+
     U g(R r) { return cpu.reg(r).read(); }
+
     void set(R r, U v) { cpu.define_register(r, v); }
+
     void push_reg(R r) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp)), source(cpu.reg(r));
         const U sp = stack.read(), value = source.read();
         cpu.push_word_with_captured_esp(sp, value);
     }
+
     void push_value(U value) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         cpu.push_word_with_captured_esp(stack.read(), value);
     }
+
     void pop_reg(R r) {
         const U value = cpu.pop_word();
         set(r, value);
     }
+
     U load(U token) {
         const auto bytes = cpu.read_stack_bytes(token, 4);
         if (bytes.size() != 4)
@@ -39,6 +46,7 @@ class ReportCodeSource {
             value |= U(bytes[k]) << (8 * k);
         return value;
     }
+
     void logical(U value, U width = 32) {
         value &= width == 32 ? 0xFFFFFFFFu : 0xFFu;
         flags.apply({All & ~AF,
@@ -46,29 +54,34 @@ class ReportCodeSource {
                          ((std::popcount(value & 255u) % 2 == 0) ? PF : 0),
                      AF});
     }
+
     U add(U left, U right, U written = All) {
         const U value = left + right;
         const U bits = (W(left) + right > 0xFFFFFFFFu ? CF : 0) |
                        ((~(left ^ right) & (left ^ value) & 0x80000000u) ? OF : 0) |
                        (value == 0 ? ZF : 0) | ((value & 0x80000000u) ? SF : 0) |
-                       ((left ^ right ^ value) & AF) | ((std::popcount(value & 255u) % 2 == 0) ? PF : 0);
+                       ((left ^ right ^ value) & AF) |
+                       ((std::popcount(value & 255u) % 2 == 0) ? PF : 0);
         flags.apply({written, bits & written, 0});
         return value;
     }
+
     void test_al(U mask) {
         const CandidateNativeDeferredWord value(cpu.reg(R::Eax));
         logical(value.read_masked(mask) & mask, 8);
     }
+
     bool zero() { return (flags.read(ZF) & ZF) != 0; }
 
-  public:
-    ReportCodeSource(const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu,
-                     CandidateNativeConditionState &flags)
+public:
+    ReportCodeSource(const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu,
+                     CandidateNativeConditionState& flags)
         : call(call), cpu(cpu), flags(flags) {
         (void)cpu.primitive_context(call);
         if (g(R::Esp) != call.entry_esp)
             throw UnsupportedCandidateNativeAbiPath("report-code entry ESP differs from issued CALL");
     }
+
     void run() {
         U pc = 0x42027221u;
         for (;;) {
@@ -194,9 +207,10 @@ class ReportCodeSource {
     }
 };
 } // namespace
-void decode_runtime_math_report_code_42027221_ordinary(const CandidateNativeCallBoundary &call,
-                                                       CandidateNativeAbiState &cpu,
-                                                       CandidateNativeConditionState &conditions) {
+
+void decode_runtime_math_report_code_42027221_ordinary(const CandidateNativeCallBoundary& call,
+                                                       CandidateNativeAbiState& cpu,
+                                                       CandidateNativeConditionState& conditions) {
     ReportCodeSource(call, cpu, conditions).run();
 }
 } // namespace fc

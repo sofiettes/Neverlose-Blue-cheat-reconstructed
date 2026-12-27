@@ -1,4 +1,4 @@
-void preserved_checkpoint(Case &c) {
+void preserved_checkpoint(Case& c) {
     if (!c.checkpointed)
         return;
     Inspect guard(c.memory);
@@ -13,8 +13,8 @@ void preserved_checkpoint(Case &c) {
     const auto after = c.fp_image_now();
     check(after.size() == c.checkpoint_fp.size(), "complete25-field FP snapshot has stable shape");
     for (U n = 0; n < after.size(); ++n) {
-        const auto &old = c.checkpoint_fp[n];
-        const auto &now = after[n];
+        const auto& old = c.checkpoint_fp[n];
+        const auto& now = after[n];
         check(old.key == now.key && old.width == now.width &&
                   old.value.has_value() == now.value.has_value(),
               "failure preserves all FP field availability");
@@ -25,12 +25,13 @@ void preserved_checkpoint(Case &c) {
     if (c.checkpoint_write) {
         check(c.memory.failed_writes == 1u && c.memory.write_fault.has_value(),
               "exact one authored publication failure reached");
-        const auto &fault = *c.memory.write_fault;
+        const auto& fault = *c.memory.write_fault;
         const auto event =
-            std::find_if(c.memory.events.rbegin(), c.memory.events.rend(), [&](const Event &e) {
+            std::find_if(c.memory.events.rbegin(), c.memory.events.rend(), [&](const Event& e) {
                 return e.write && !e.inspection && e.at == fault.address && e.count == fault.width;
             });
-        check(event != c.memory.events.rend(), "failed write journal retains complete attempted extent");
+        check(event != c.memory.events.rend(),
+              "failed write journal retains complete attempted extent");
         auto expected = c.checkpoint_memory;
         for (U n = 0; n < fault.prefix; ++n)
             expected[fault.address + n] = event->data[n];
@@ -40,7 +41,8 @@ void preserved_checkpoint(Case &c) {
         check(c.memory.cells == c.checkpoint_memory,
               "failed read/origin/preparation preserves completed memory prefix");
 }
-void publication_literals(Case &c) {
+
+void publication_literals(Case& c) {
     if (!c.checkpoint_write)
         return;
     U sp{}, frame = c.bp;
@@ -142,6 +144,7 @@ void publication_literals(Case &c) {
     if (ecx)
         check(c.cpu.reg(R::Ecx).read() == *ecx, "literal original prepublication ECX");
 }
+
 void Case::verify_failure(bool observed, bool lower_failure) {
     instruction_counts(*this);
     no_unused_source_FP(*this);
@@ -190,12 +193,12 @@ void Case::verify_failure(bool observed, bool lower_failure) {
         const auto callback = opaque_calls.back();
         check(callback.instruction == 0x42041D72u,
               "current missingTW belongs to actual final callback phase");
-        const auto &packet = inputs.packets.at(callback.phase.ordinal);
+        const auto& packet = inputs.packets.at(callback.phase.ordinal);
         check(packet.identity == callback.phase && !packet.fp.contains(field_id(tw)),
               "only declared final callback packet omits TW for this exact profile");
         check(
             std::any_of(inputs.fp_reads.begin(), inputs.fp_reads.end(),
-                        [&](const Inputs::FpRead &read) {
+                        [&](const Inputs::FpRead& read) {
                             return !read.inspection && !read.entry && read.phase == callback.phase &&
                                    read.key == tw && read.at == 1u && read.count == 1u;
                         }),
@@ -205,8 +208,8 @@ void Case::verify_failure(bool observed, bool lower_failure) {
         check(backend.returned_delivery_effect.has_value() &&
                   backend.returned_delivery_effect->delivery.has_value(),
               "declared WAIT produces a complete nondefault delivery envelope");
-        const auto &effect = *backend.returned_delivery_effect;
-        const auto &delivered = *effect.delivery;
+        const auto& effect = *backend.returned_delivery_effect;
+        const auto& delivered = *effect.delivery;
         check(effect.completion == CandidateNativeFpCompletion::ExceptionDelivered &&
                   effect.detected_x87_causes == std::uint16_t{0u} &&
                   effect.pending_x87_causes_after == std::uint16_t{1u},
@@ -264,8 +267,9 @@ void Case::verify_failure(bool observed, bool lower_failure) {
               "failed current callback result never queries an unrelated origin");
     }
     if (is("CALLBACK_MISSING_OUTER_RET") || begins("BAD_OUTER_RET_")) {
-        check(cpu.reg(R::Esp).read() == s - 4u && cpu.reg(R::Ebp).read() == InitialBp,
-              "bad or unavailable actual RET word preserves completed LEAVE and unconsumed return cell");
+        check(
+            cpu.reg(R::Esp).read() == s - 4u && cpu.reg(R::Ebp).read() == InitialBp,
+            "bad or unavailable actual RET word preserves completed LEAVE and unconsumed return cell");
         const Flags expected = short_route ? Flags{All, 0x14u} : Flags{Logical, 0u};
         check(flag_bits(conditions) == expected,
               "late RET failure retains final literal integer prefix");

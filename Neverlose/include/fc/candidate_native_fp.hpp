@@ -14,12 +14,19 @@ using CandidateNativeRaw80 = std::array<std::uint8_t, 10>;
 using CandidateNativeXmmBits = std::array<std::uint8_t, 16>;
 
 enum class CandidateNativeFpField {
-    X87ControlWord, X87StatusWord, X87TagWord,
-    X87PhysicalRegister, XmmRegister, Mxcsr,
+    X87ControlWord,
+    X87StatusWord,
+    X87TagWord,
+    X87PhysicalRegister,
+    XmmRegister,
+    Mxcsr,
     // Full x86 environment metadata is retained when supplied/reconstructed.
     // It is never inferred from a C++ host instruction/pointer address.
-    X87Opcode, X87InstructionPointer, X87InstructionSelector,
-    X87DataPointer, X87DataSelector
+    X87Opcode,
+    X87InstructionPointer,
+    X87InstructionSelector,
+    X87DataPointer,
+    X87DataSelector
 };
 
 struct CandidateNativeFpFieldKey {
@@ -39,12 +46,12 @@ struct CandidateNativeFpBytes {
 class CandidateNativeFpInputs {
 public:
     virtual ~CandidateNativeFpInputs() = default;
-    virtual std::span<const std::uint8_t> bytes_at_entry(
-        CandidateNativeFpFieldKey field, std::uint32_t offset,
-        std::uint32_t count) = 0;
-    virtual std::span<const std::uint8_t> bytes_after_call(
-        CandidateNativeCallPhase phase, CandidateNativeFpFieldKey field,
-        std::uint32_t offset, std::uint32_t count) = 0;
+    virtual std::span<const std::uint8_t> bytes_at_entry(CandidateNativeFpFieldKey field,
+                                                         std::uint32_t offset, std::uint32_t count) = 0;
+    virtual std::span<const std::uint8_t> bytes_after_call(CandidateNativeCallPhase phase,
+                                                           CandidateNativeFpFieldKey field,
+                                                           std::uint32_t offset,
+                                                           std::uint32_t count) = 0;
 };
 
 class CandidateNativeFpReadView {
@@ -52,51 +59,111 @@ public:
     virtual ~CandidateNativeFpReadView() = default;
     // Resolve exactly the consumed field run. Copying deferred register/lane
     // metadata uses State::copy_field, rather than materializing old bytes.
-    virtual CandidateNativeFpBytes read_field(CandidateNativeFpFieldKey field,
-        std::uint32_t offset, std::uint32_t count) const = 0;
+    virtual CandidateNativeFpBytes read_field(CandidateNativeFpFieldKey field, std::uint32_t offset,
+                                              std::uint32_t count) const = 0;
 };
 
 enum class CandidateNativeFpOpcode {
-    Stmxcsr, Fnstcw, Wait, Fldcw, FnstswAx,
-    Fld64, Fst64, Fstp64, Fstp32, Frndint,
-    FxchSt, FaddSt, FucomSt, FstpSt,
-    Addsd, CmpNlePd, Ucomisd,
-    Cvtsi2ss, Mulss, Cvtss2sd, Cvttss2si,
+    Stmxcsr,
+    Fnstcw,
+    Wait,
+    Fldcw,
+    FnstswAx,
+    Fld64,
+    Fst64,
+    Fstp64,
+    Fstp32,
+    Frndint,
+    FxchSt,
+    FaddSt,
+    FucomSt,
+    FstpSt,
+    Addsd,
+    CmpNlePd,
+    Ucomisd,
+    Cvtsi2ss,
+    Mulss,
+    Cvtss2sd,
+    Cvttss2si,
     Ucomiss,
-    Addss, Subss, Sqrtss, Divss, CmpLtSs
+    Addss,
+    Subss,
+    Sqrtss,
+    Divss,
+    CmpLtSs
     // FC_FLD32_ADDITIVE_ENUM_BEGIN
-    , Fld32 = 27
+    ,
+    Fld32 = 27
     // FC_FLD32_ADDITIVE_ENUM_END
     // FC_MULPS28_ADDITIVE_ENUM_BEGIN
-    , Mulps = 28
+    ,
+    Mulps = 28
     // FC_MULPS28_ADDITIVE_ENUM_END
     // FC_PACKED_ADD_SUB29_30_ADDITIVE_ENUM_BEGIN
-    , Addps = 29, Subps = 30
+    ,
+    Addps = 29,
+    Subps = 30
     // FC_PACKED_ADD_SUB29_30_ADDITIVE_ENUM_END
     // FC_SCALAR_MIN_MAX31_32_ADDITIVE_ENUM_BEGIN
-    , Maxss = 31, Minss = 32
+    ,
+    Maxss = 31,
+    Minss = 32
     // Complete extended encodings, without m32/m64 narrowing semantics.
-    , Fld80 = 33, Fstp80 = 34
-    , CmpEqPs = 35
-    , Rsqrtss = 36
-    , CmpNeqSs = 37
-    , Rsqrtps = 38, CmpLePs = 39, CmpLeSs = 40
+    ,
+    Fld80 = 33,
+    Fstp80 = 34,
+    CmpEqPs = 35,
+    Rsqrtss = 36,
+    CmpNeqSs = 37,
+    Rsqrtps = 38,
+    CmpLePs = 39,
+    CmpLeSs = 40
     // Additive x87 forms used by the recovered fmod source. Existing values
     // stay stable; these describe individual instructions, never whole fmod.
-    , FnstswMemory16 = 41, FldSt = 42, Fldz = 43, Fabs = 44, Fchs = 45
-    , Fscale = 46, Fxam = 47, Fprem = 48, Fcomp64 = 49, Fmul64 = 50, FaddpSt = 51
+    ,
+    FnstswMemory16 = 41,
+    FldSt = 42,
+    Fldz = 43,
+    Fabs = 44,
+    Fchs = 45,
+    Fscale = 46,
+    Fxam = 47,
+    Fprem = 48,
+    Fcomp64 = 49,
+    Fmul64 = 50,
+    FaddpSt = 51
     // Additive legacy SSE2 forms needed by the remaining double math source.
-    , Mulsd = 52, Subsd = 53, Divsd = 54, Addpd = 55, Mulpd = 56
-    , Cvtdq2pd = 57, Cvtsd2si32 = 58
+    ,
+    Mulsd = 52,
+    Subsd = 53,
+    Divsd = 54,
+    Addpd = 55,
+    Mulpd = 56,
+    Cvtdq2pd = 57,
+    Cvtsd2si32 = 58
     // Selected register/constant forms used by the remaining power source.
-    , Fld1 = 59, FcomSt = 60, FcompSt = 61, Fcompp = 62, Fucompp = 63
-    , FucomipSt = 64, FsubrSt = 65, F2xm1 = 66, Fyl2x = 67
+    ,
+    Fld1 = 59,
+    FcomSt = 60,
+    FcompSt = 61,
+    Fcompp = 62,
+    Fucompp = 63,
+    FucomipSt = 64,
+    FsubrSt = 65,
+    F2xm1 = 66,
+    Fyl2x = 67
     // Additional individual x87 forms needed by the math error helpers.
-    , FucompSt = 68, FmulpSt = 69, Fistp32 = 70, FdivrpSt = 71, Fldpi = 72
+    ,
+    FucompSt = 68,
+    FmulpSt = 69,
+    Fistp32 = 70,
+    FdivrpSt = 71,
+    Fldpi = 72
     // FC_SCALAR_MIN_MAX31_32_ADDITIVE_ENUM_END
     // No-wait status control. Undefined C bits are supplied raw outcomes;
     // this form does not acquire exception masks or use a waiting FP path.
-    , Fnclex = 73
+    ,
+    Fnclex = 73
 };
 
 struct CandidateNativeFpInstructionOrigin {
@@ -119,8 +186,10 @@ enum class CandidateNativeFpOperandKind { None, XmmRegister, CapturedMemory, Cap
 // backend silently normalizes captured status or infers its host profile.
 // Prior pending delivery performs no instruction or condition update.
 enum class CandidateNativeFpX87CompareStatusProfile {
-    IntelSdm093, ObservedAmdFamily26Model68Stepping0MicrosoftHv
+    IntelSdm093,
+    ObservedAmdFamily26Model68Stepping0MicrosoftHv
 };
+
 struct CandidateNativeFpInstruction {
     CandidateNativeFpOpcode opcode;
     CandidateNativeFpInstructionOrigin origin;
@@ -151,6 +220,7 @@ struct CandidateNativeFpFieldWrite {
 enum class CandidateNativeFpCompletion { Unspecified, Advanced, ExceptionDelivered };
 enum class CandidateNativeFpWriteback { None, Produced, Suppressed };
 enum class CandidateNativeFpResultDestination { None, MemoryOperand, LowAx, FullGp32 };
+
 struct CandidateNativeFpDelivery {
     std::uint32_t native_vector;
     std::uint16_t x87_status;
@@ -189,9 +259,9 @@ struct CandidateNativeFpInstructionEffects {
 class CandidateNativeFpInstructionBackend {
 public:
     virtual ~CandidateNativeFpInstructionBackend() = default;
-    virtual CandidateNativeFpInstructionEffects prepare_instruction(
-        const CandidateNativeFpInstruction& instruction,
-        const CandidateNativeFpReadView& before) = 0;
+    virtual CandidateNativeFpInstructionEffects
+    prepare_instruction(const CandidateNativeFpInstruction& instruction,
+                        const CandidateNativeFpReadView& before) = 0;
 };
 
 class CandidateNativeFpState;
@@ -201,21 +271,24 @@ class CandidateNativeOpaqueFpCall;
 struct CandidateNativeEnvFpInstruction;
 class CandidateNativeEnvFpInstructionBackend;
 class CandidateNativeEnvFpPrepared;
-CandidateNativeEnvFpPrepared prepare_native_environment_fp_instruction(
-    CandidateNativeFpState&,CandidateNativeConditionState&,
-    const CandidateNativeEnvFpInstruction&,CandidateNativeEnvFpInstructionBackend&);
-void commit_native_environment_fp_instruction(
-    CandidateNativeFpState&,CandidateNativeConditionState&,CandidateNativeEnvFpPrepared&);
+CandidateNativeEnvFpPrepared
+prepare_native_environment_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                          const CandidateNativeEnvFpInstruction&,
+                                          CandidateNativeEnvFpInstructionBackend&);
+void commit_native_environment_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                              CandidateNativeEnvFpPrepared&);
 // FC_ENV28_ADDITIVE_FORWARD_END
 // FC_LARGE108_ADDITIVE_FORWARD_BEGIN
 struct CandidateNativeLargeFpInstruction;
 class CandidateNativeLargeFpInstructionBackend;
 class CandidateNativeLargeFpPrepared;
-CandidateNativeLargeFpPrepared prepare_native_large_fp_instruction(
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    const CandidateNativeLargeFpInstruction&, CandidateNativeLargeFpInstructionBackend&);
-void commit_native_large_fp_instruction(CandidateNativeFpState&,
-    CandidateNativeConditionState&, CandidateNativeLargeFpPrepared&);
+CandidateNativeLargeFpPrepared
+prepare_native_large_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                    const CandidateNativeLargeFpInstruction&,
+                                    CandidateNativeLargeFpInstructionBackend&);
+void commit_native_large_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                        CandidateNativeLargeFpPrepared&);
+
 // FC_LARGE108_ADDITIVE_FORWARD_END
 class CandidateNativePreparedFpInstruction final {
 public:
@@ -223,7 +296,8 @@ public:
     CandidateNativePreparedFpInstruction(CandidateNativePreparedFpInstruction&&) noexcept;
     CandidateNativePreparedFpInstruction& operator=(CandidateNativePreparedFpInstruction&&) noexcept;
     CandidateNativePreparedFpInstruction(const CandidateNativePreparedFpInstruction&) = delete;
-    CandidateNativePreparedFpInstruction& operator=(const CandidateNativePreparedFpInstruction&) = delete;
+    CandidateNativePreparedFpInstruction&
+    operator=(const CandidateNativePreparedFpInstruction&) = delete;
 
     CandidateNativeFpCompletion completion() const;
     CandidateNativeFpWriteback writeback() const;
@@ -233,6 +307,7 @@ public:
     CandidateNativeFpBytes result_bytes() const;
     CandidateNativeConditionWrites condition_writes() const;
     const std::optional<CandidateNativeFpDelivery>& delivery() const;
+
 private:
     friend class CandidateNativeFpState;
     struct Impl;
@@ -242,27 +317,25 @@ private:
 
 class CandidateNativeFpState final : public CandidateNativeFpReadView {
 public:
-    CandidateNativeFpState(CandidateNativeFpInputs& inputs,
-        std::uint64_t invocation_identity);
+    CandidateNativeFpState(CandidateNativeFpInputs& inputs, std::uint64_t invocation_identity);
     ~CandidateNativeFpState();
     CandidateNativeFpState(const CandidateNativeFpState&) = delete;
     CandidateNativeFpState& operator=(const CandidateNativeFpState&) = delete;
 
-    CandidateNativeFpBytes read_field(CandidateNativeFpFieldKey field,
-        std::uint32_t offset, std::uint32_t count) const override;
+    CandidateNativeFpBytes read_field(CandidateNativeFpFieldKey field, std::uint32_t offset,
+                                      std::uint32_t count) const override;
     // Known source assignments overwrite only their extent. No implicit
     // tag/classification, host conversion, zero-fill or whole-state snapshot.
     void write_field(CandidateNativeFpFieldKey field, std::uint32_t offset,
-        std::span<const std::uint8_t> captured);
-    void copy_field(CandidateNativeFpFieldKey destination,
-        std::uint32_t destination_offset, CandidateNativeFpFieldKey source,
-        std::uint32_t source_offset, std::uint32_t count);
+                     std::span<const std::uint8_t> captured);
+    void copy_field(CandidateNativeFpFieldKey destination, std::uint32_t destination_offset,
+                    CandidateNativeFpFieldKey source, std::uint32_t source_offset, std::uint32_t count);
     void unbind_environment_field(CandidateNativeFpFieldKey field);
 
-    CandidateNativePreparedFpInstruction prepare_instruction(
-        const CandidateNativeFpInstruction& instruction,
-        CandidateNativeFpInstructionBackend& backend,
-        CandidateNativeConditionState& conditions);
+    CandidateNativePreparedFpInstruction
+    prepare_instruction(const CandidateNativeFpInstruction& instruction,
+                        CandidateNativeFpInstructionBackend& backend,
+                        CandidateNativeConditionState& conditions);
     // Ticket binds BOTH state identities/generations and stages/validates
     // all FP and condition changes before output can be exposed. Source does
     // only Produced memory/AX output first. Commit revalidates, then applies
@@ -271,7 +344,7 @@ public:
     // causes no invented pop. ExceptionDelivered commits only that delivery's
     // defined status/conditions and leaves ordinary flow explicitly.
     void commit_instruction(CandidateNativePreparedFpInstruction& prepared,
-        CandidateNativeConditionState& conditions);
+                            CandidateNativeConditionState& conditions);
 
     // Captures deferred/known metadata without querying unused data. View
     // lifetime/expiry is tied to this containing invocation.
@@ -280,18 +353,22 @@ public:
 private:
     friend class CandidateNativeOpaqueFpCall;
     // FC_LARGE108_ADDITIVE_FRIEND_BEGIN
-    friend CandidateNativeLargeFpPrepared prepare_native_large_fp_instruction(
-        CandidateNativeFpState&, CandidateNativeConditionState&,
-        const CandidateNativeLargeFpInstruction&, CandidateNativeLargeFpInstructionBackend&);
+    friend CandidateNativeLargeFpPrepared
+    prepare_native_large_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                        const CandidateNativeLargeFpInstruction&,
+                                        CandidateNativeLargeFpInstructionBackend&);
     friend void commit_native_large_fp_instruction(CandidateNativeFpState&,
-        CandidateNativeConditionState&, CandidateNativeLargeFpPrepared&);
+                                                   CandidateNativeConditionState&,
+                                                   CandidateNativeLargeFpPrepared&);
     // FC_LARGE108_ADDITIVE_FRIEND_END
     // FC_ENV28_ADDITIVE_FRIEND_BEGIN
-    friend CandidateNativeEnvFpPrepared prepare_native_environment_fp_instruction(
-        CandidateNativeFpState&,CandidateNativeConditionState&,
-        const CandidateNativeEnvFpInstruction&,CandidateNativeEnvFpInstructionBackend&);
-    friend void commit_native_environment_fp_instruction(
-        CandidateNativeFpState&,CandidateNativeConditionState&,CandidateNativeEnvFpPrepared&);
+    friend CandidateNativeEnvFpPrepared
+    prepare_native_environment_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                              const CandidateNativeEnvFpInstruction&,
+                                              CandidateNativeEnvFpInstructionBackend&);
+    friend void commit_native_environment_fp_instruction(CandidateNativeFpState&,
+                                                         CandidateNativeConditionState&,
+                                                         CandidateNativeEnvFpPrepared&);
     // FC_ENV28_ADDITIVE_FRIEND_END
     // Issued call identity/nesting, not increasing completion ordinals.
     void begin_opaque_call(const CandidateNativeCallBoundary& call);
@@ -339,23 +416,28 @@ public:
     // apply without allocation; FP updates use the joint commit above.
     void apply(CandidateNativeConditionWrites writes);
     std::uint32_t read(std::uint32_t required_mask) const;
+
 private:
     friend class CandidateNativeFpState;
     friend class CandidateNativeOpaqueFpCall;
     // FC_LARGE108_ADDITIVE_FRIEND_BEGIN
-    friend CandidateNativeLargeFpPrepared prepare_native_large_fp_instruction(
-        CandidateNativeFpState&, CandidateNativeConditionState&,
-        const CandidateNativeLargeFpInstruction&, CandidateNativeLargeFpInstructionBackend&);
+    friend CandidateNativeLargeFpPrepared
+    prepare_native_large_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                        const CandidateNativeLargeFpInstruction&,
+                                        CandidateNativeLargeFpInstructionBackend&);
     friend void commit_native_large_fp_instruction(CandidateNativeFpState&,
-        CandidateNativeConditionState&, CandidateNativeLargeFpPrepared&);
+                                                   CandidateNativeConditionState&,
+                                                   CandidateNativeLargeFpPrepared&);
     // FC_LARGE108_ADDITIVE_FRIEND_END
     void begin_opaque_call(const CandidateNativeCallBoundary& call);
     // FC_ENV28_ADDITIVE_FRIEND_BEGIN
-    friend CandidateNativeEnvFpPrepared prepare_native_environment_fp_instruction(
-        CandidateNativeFpState&,CandidateNativeConditionState&,
-        const CandidateNativeEnvFpInstruction&,CandidateNativeEnvFpInstructionBackend&);
-    friend void commit_native_environment_fp_instruction(
-        CandidateNativeFpState&,CandidateNativeConditionState&,CandidateNativeEnvFpPrepared&);
+    friend CandidateNativeEnvFpPrepared
+    prepare_native_environment_fp_instruction(CandidateNativeFpState&, CandidateNativeConditionState&,
+                                              const CandidateNativeEnvFpInstruction&,
+                                              CandidateNativeEnvFpInstructionBackend&);
+    friend void commit_native_environment_fp_instruction(CandidateNativeFpState&,
+                                                         CandidateNativeConditionState&,
+                                                         CandidateNativeEnvFpPrepared&);
     // FC_ENV28_ADDITIVE_FRIEND_END
     void validate_opaque_call(const CandidateNativeCallBoundary& call) const;
     void complete_opaque_call_validated(const CandidateNativeCallBoundary& call) noexcept;
@@ -371,9 +453,8 @@ private:
 // LIFO over issued calls, never sorted by numeric phase ordinal.
 class CandidateNativeOpaqueFpCall final {
 public:
-    CandidateNativeOpaqueFpCall(const CandidateNativeCallBoundary& call,
-        CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
-        CandidateNativeConditionState& conditions);
+    CandidateNativeOpaqueFpCall(const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu,
+                                CandidateNativeFpState& fp, CandidateNativeConditionState& conditions);
     ~CandidateNativeOpaqueFpCall();
     CandidateNativeOpaqueFpCall(const CandidateNativeOpaqueFpCall&) = delete;
     CandidateNativeOpaqueFpCall& operator=(const CandidateNativeOpaqueFpCall&) = delete;
@@ -384,16 +465,16 @@ public:
     // before propagating. There is no mixed-state continuation or rollback.
     void complete();
     void fail() noexcept;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
 
-void evaluate_runtime_math_42030090_ordinary(
-    const CandidateNativeCallBoundary& entered_call,
-    CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
-    CandidateNativeConditionState& conditions,
-    CandidateNativeFpInstructionBackend& instructions,
-    CandidateNativeMathReporterEffects& reporters);
+void evaluate_runtime_math_42030090_ordinary(const CandidateNativeCallBoundary& entered_call,
+                                             CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                                             CandidateNativeConditionState& conditions,
+                                             CandidateNativeFpInstructionBackend& instructions,
+                                             CandidateNativeMathReporterEffects& reporters);
 
 } // namespace fc

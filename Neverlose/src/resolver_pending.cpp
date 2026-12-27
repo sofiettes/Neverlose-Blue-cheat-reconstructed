@@ -28,7 +28,8 @@ bool changed(float a, float b) {
 }
 
 View previous(const Input& in, std::size_t index) {
-    if (index >= in.older.size()) throw std::out_of_range("missing previous resolver record");
+    if (index >= in.older.size())
+        throw std::out_of_range("missing previous resolver record");
     return in.older[index];
 }
 
@@ -36,9 +37,7 @@ View previous(const Input& in, std::size_t index) {
 // accumulated evidence. The record deque survives until the spawn check.
 void replace_actor(const Input& in, Word active) {
     const auto o = in.owner;
-    const auto clear = [o](Word at, Word bytes) {
-        std::memset(o.data()+at, 0, bytes);
-    };
+    const auto clear = [o](Word at, Word bytes) { std::memset(o.data() + at, 0, bytes); };
     mark(o, 0xD76, false);
     put(o, 0xC, 0);
     clear(0x18, 16);
@@ -46,7 +45,7 @@ void replace_actor(const Input& in, Word active) {
     mark(o, 0x3F, false);
     put(o, 0, active);
     put(o, 0x48, 0);
-    std::memset(o.data()+0x54, 0xFF, 16);
+    std::memset(o.data() + 0x54, 0xFF, 16);
     clear(0x64, 16);
     put(o, 0x74, 0xFFFFFFFFu);
     clear(0x30, 8);
@@ -69,41 +68,47 @@ void clear_records(Image o) {
 }
 
 bool layers_changed(View live, View old) {
-    for (Word i = 0; i < 13*0x38; i += 0x38) {
+    for (Word i = 0; i < 13 * 0x38; i += 0x38) {
         for (Word at : {0x14u, 0x18u})
-            if (get(live, i+at) != get(old, 0xB0+i+at)) return true;
+            if (get(live, i + at) != get(old, 0xB0 + i + at))
+                return true;
         for (Word at = 0x1C; at <= 0x2C; at += 4)
-            if (changed(number(live, i+at), number(old, 0xB0+i+at))) return true;
+            if (changed(number(live, i + at), number(old, 0xB0 + i + at)))
+                return true;
     }
     return false;
 }
 
 // 4133AA80. Even identical layers can capture a new ground or shot time.
 bool event_changed(const Input& in, View old) {
-    if (get(in.owner, 0x44)) return false;
+    if (get(in.owner, 0x44))
+        return false;
     const float ground = number(in.actor, ground_accel_time);
-    if (changed(number(old, 0x6C), ground) && (get(in.actor, flags) & 1)
-        && number(in.owner, 0x28) >= ground)
+    if (changed(number(old, 0x6C), ground) && (get(in.actor, flags) & 1) &&
+        number(in.owner, 0x28) >= ground)
         return true;
-    return !in.weapon.empty() && get(old, 0x3C) == get(in.actor, active_weapon)
-        && changed(number(old, 0x54), number(in.weapon, last_shot));
+    return !in.weapon.empty() && get(old, 0x3C) == get(in.actor, active_weapon) &&
+           changed(number(old, 0x54), number(in.weapon, last_shot));
 }
 
 bool moved(View old, View other, Word at) {
     for (Word i = 0; i < 12; i += 4)
-        if (changed(number(old, 0x10+i), number(other, at+i))) return true;
+        if (changed(number(old, 0x10 + i), number(other, at + i)))
+            return true;
     return false;
 }
 
 // 41353BC7..41353D78 and the position continuation at 4135BA16.
 bool pending(const Input& in) {
     const auto o = in.owner;
-    if (!get(o, 0xB0)) return true;
+    if (!get(o, 0xB0))
+        return true;
     const auto old = previous(in, 0);
-    if (layers_changed(in.layers, old)) return true;
-    if (!(number(o, 0x24) >= number(o, 0x1C)) || event_changed(in, old)) return true;
-    if (old[0] == std::byte{} && moved(old, in.actor, origin)
-        && moved(old, previous(in, 1), 0x10)) {
+    if (layers_changed(in.layers, old))
+        return true;
+    if (!(number(o, 0x24) >= number(o, 0x1C)) || event_changed(in, old))
+        return true;
+    if (old[0] == std::byte{} && moved(old, in.actor, origin) && moved(old, previous(in, 1), 0x10)) {
         mark(o, 0x38, true);
         return true;
     }
@@ -118,7 +123,8 @@ bool pending(const Input& in) {
 ResolverPendingResult prepare_resolver_pending_ordinary(const ResolverPendingInput& in) {
     using namespace resolver_image;
     const auto o = in.owner;
-    if (!in.entity) throw std::invalid_argument("missing active resolver actor");
+    if (!in.entity)
+        throw std::invalid_argument("missing active resolver actor");
     require_size(o, 0, 0xF60);
     if (get(o, 0) != in.entity) {
         require_size(o, 0, 0x1078);
@@ -126,11 +132,12 @@ ResolverPendingResult prepare_resolver_pending_ordinary(const ResolverPendingInp
         put(o, 0x14, 0);
         replace_actor(in, in.entity);
     }
-    if (o[0x3F] != std::byte{}) return {};
+    if (o[0x3F] != std::byte{})
+        return {};
 
     mark(o, 0x38, false);
     put(o, 0x1C, get(o, 0x24));
-    put(in.actor, simulation_time+4, get(o, 0x1C));
+    put(in.actor, simulation_time + 4, get(o, 0x1C));
     put(o, 0x24, get(in.actor, simulation_time));
     if (in.dormant || !changed(number(o, 0x24), 0.0f)) {
         mark(o, 0x3E, true);
@@ -138,11 +145,12 @@ ResolverPendingResult prepare_resolver_pending_ordinary(const ResolverPendingInp
         mark(o, 0x3F, pending(in));
     }
     if (o[0x3F] == std::byte{}) {
-        if (o[0x3E] != std::byte{}) put(o, 0x4C, static_cast<Word>(in.tick));
+        if (o[0x3E] != std::byte{})
+            put(o, 0x4C, static_cast<Word>(in.tick));
         return {};
     }
 
-    put(o, 0xC, get(o, 0xC)+1);
+    put(o, 0xC, get(o, 0xC) + 1);
     mark(o, 0xF5F, false);
     const bool reset = changed(number(o, 0x18), number(in.actor, spawn_time));
     if (reset) {
@@ -151,17 +159,19 @@ ResolverPendingResult prepare_resolver_pending_ordinary(const ResolverPendingInp
     }
     const bool resumed = o[0x3E] != std::byte{};
     if (resumed) {
-        const auto start = std::bit_cast<std::int32_t>(static_cast<Word>(in.tick)-2);
-        put(o, 0x30, std::bit_cast<Word>(float(start)*in.interval));
+        const auto start = std::bit_cast<std::int32_t>(static_cast<Word>(in.tick) - 2);
+        put(o, 0x30, std::bit_cast<Word>(float(start) * in.interval));
         clear_records(o);
         mark(o, 0x3E, false);
         append_resolver_yaw_boundary_ordinary(o);
     } else {
         // 41353AFC..41353BC5 and 41353E40. Only the oldest slots drop.
-        if (in.tick_rate < 0) throw std::invalid_argument("negative resolver tick rate");
+        if (in.tick_rate < 0)
+            throw std::invalid_argument("negative resolver tick rate");
         const auto limit = static_cast<Word>(in.tick_rate);
         if (get(o, 0xB0) > limit) {
-            if (!limit) put(o, 0xAC, 0);
+            if (!limit)
+                put(o, 0xAC, 0);
             put(o, 0xB0, limit);
         }
     }
@@ -176,7 +186,8 @@ void clear_resolver_pending_actor(const ResolverPendingInput& in) {
         put(in.owner, 0x10, 0);
         put(in.owner, 0x14, 0);
     }
-    if (prior) replace_actor(in, 0);
+    if (prior)
+        replace_actor(in, 0);
 }
 
 namespace {
@@ -185,17 +196,15 @@ namespace {
 void insert_origin(Image actor, Image history, float sample, float now, Word allocation) {
     constexpr Word track = 0x3C4, width = 16;
     constexpr Word mask = 0xFFFF;
-    const auto ring = get(actor, track+0xC), sizes = get(actor, track+0x10);
+    const auto ring = get(actor, track + 0xC), sizes = get(actor, track + 0x10);
     Word capacity = ring & mask, head = ring >> 16;
     Word count = sizes & mask, increment = sizes >> 16;
-    if (actor[track+0x1D] != std::byte{1})
+    if (actor[track + 0x1D] != std::byte{1})
         throw std::invalid_argument("expected one origin vector");
     if (count > capacity || (head && head >= capacity))
         throw std::invalid_argument("resolver origin history ring");
-    require_size(history, 0, capacity*width);
-    const auto time = [&](Word i) {
-        return number(history, ((head+i) % capacity)*width);
-    };
+    require_size(history, 0, capacity * width);
+    const auto time = [&](Word i) { return number(history, ((head + i) % capacity) * width); };
     while (count && time(0) + 0.0001f > sample) {
         head = (head + 1) % capacity;
         --count;
@@ -204,43 +213,50 @@ void insert_origin(Image actor, Image history, float sample, float now, Word all
     // 101F0A40 adds the rounded *requested capacity* to the old one.
     // On growth every old physical slot is copied in logical order.
     if (count == capacity) {
-        if (!increment) throw std::invalid_argument("zero origin history increment");
-        const auto next = capacity + ((count + increment)/increment)*increment;
-        if (next > mask) throw std::out_of_range("resolver origin history capacity");
-        require_size(history, 0, next*width);
-        std::rotate(history.begin(), history.begin()+head*width, history.begin()+capacity*width);
+        if (!increment)
+            throw std::invalid_argument("zero origin history increment");
+        const auto next = capacity + ((count + increment) / increment) * increment;
+        if (next > mask)
+            throw std::out_of_range("resolver origin history capacity");
+        require_size(history, 0, next * width);
+        std::rotate(history.begin(), history.begin() + head * width,
+                    history.begin() + capacity * width);
         capacity = next;
         head = 0;
-        if (allocation) put(actor, track+8, allocation);
+        if (allocation)
+            put(actor, track + 8, allocation);
     }
 
-    head = head ? head-1 : capacity-1;
+    head = head ? head - 1 : capacity - 1;
     ++count;
-    put(history, head*width, std::bit_cast<Word>(sample));
-    store(history, head*width+4, actor.data()+0xAC, 12);
+    put(history, head * width, std::bit_cast<Word>(sample));
+    store(history, head * width + 4, actor.data() + 0xAC, 12);
 
     // 101EF8A0 removes expired entries. 101F0770 keeps up to three
     // older samples starting at the first one below the tighter cutoff.
-    const auto target = now - number(actor, track+0x24);
-    while (count && !(time(count-1) > target - 0.5f)) --count;
+    const auto target = now - number(actor, track + 0x24);
+    while (count && !(time(count - 1) > target - 0.5f))
+        --count;
     for (Word i = 0; i < count; ++i) {
         if (target - 0.05f > time(i)) {
-            count = std::min(count, i+3);
+            count = std::min(count, i + 3);
             break;
         }
     }
-    put(actor, track+0xC, capacity | (head << 16));
-    put(actor, track+0x10, count | (increment << 16));
+    put(actor, track + 0xC, capacity | (head << 16));
+    put(actor, track + 0x10, count | (increment << 16));
 }
 } // namespace
 
-bool update_resolver_origin_history_ordinary(const ResolverPendingInput& in,
-        std::byte& event, std::span<std::byte> history, float current_time,
-        std::uint32_t allocation) {
+bool update_resolver_origin_history_ordinary(const ResolverPendingInput& in, std::byte& event,
+                                             std::span<std::byte> history, float current_time,
+                                             std::uint32_t allocation) {
     using namespace resolver_image;
-    if (event == std::byte{}) return false;
+    if (event == std::byte{})
+        return false;
     require_size(in.owner, 0x3F, 1);
-    if (in.owner[0x3F] == std::byte{}) return false;
+    if (in.owner[0x3F] == std::byte{})
+        return false;
     require_size(in.actor, 0, 0x3EC);
     const auto type = get(in.actor, 0x3E0);
     if ((type & 2) && !(type & 4)) {
@@ -252,7 +268,8 @@ bool update_resolver_origin_history_ordinary(const ResolverPendingInput& in,
         const auto delta = _mm_cvtt_ss2si(_mm_set_ss(elapsed));
         float stamp = delta >= 5 ? tick_time : sim;
         // The player's +1F8 method at 1019C7A0 returns false.
-        if (in.actor[0x2EE] != std::byte{} || stamp == 0) stamp = current_time;
+        if (in.actor[0x2EE] != std::byte{} || stamp == 0)
+            stamp = current_time;
         insert_origin(in.actor, history, stamp, current_time, allocation);
     }
     event = std::byte{};

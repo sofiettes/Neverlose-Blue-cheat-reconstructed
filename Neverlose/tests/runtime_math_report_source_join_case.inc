@@ -1,19 +1,27 @@
 struct Case;
+
 struct Imported final : RuntimeMathRecordReportNativeUnresolvedCallBindings {
-    Case &c;
-    explicit Imported(Case &a) : c(a) {}
-    void call_420277f6(U, const Context &) override;
+    Case& c;
+
+    explicit Imported(Case& a) : c(a) {}
+
+    void call_420277f6(U, const Context&) override;
 };
+
 struct Handlers final : RuntimeMathHandlerDispatchNativeBindings {
-    Case &c;
+    Case& c;
     U checker_calls{}, callback_calls{};
-    explicit Handlers(Case &a) : c(a) {}
-    void call_42041d6c(U, const Context &) override;
-    void call_42041d72(U, const Context &) override;
+
+    explicit Handlers(Case& a) : c(a) {}
+
+    void call_42041d6c(U, const Context&) override;
+    void call_42041d72(U, const Context&) override;
 };
+
 std::set<U> wrapper_rows, lower_rows, constructed_wrapper_rows, constructed_lower_rows;
 constexpr U Pre = 0x100000u, ParentBP = 0xFFFF0u, P = 0xFFF70u, Wp = 0xFFF6Cu, WrapperEntry = 0xFFF44u,
             WrapperBP = 0xFFF40u, LowerEntry = 0xFFF20u, LowerBP = 0xFFF1Cu, ImportEntry = 0xFFEFCu;
+
 struct Case {
     Memory memory;
     Inputs inputs;
@@ -46,6 +54,7 @@ struct Case {
     CandidateNativeCallBoundary call{}, import_call{}, checker_call{}, callback_call{};
     std::vector<U> visited;
     std::function<void(U)> on_lower;
+
     explicit Case(U selected = 24u, U record_type = 8u)
         : cpu(memory,
               {0xE0000u, 0x120000u, "declared joined SS frames and scratch; no native pointer claim"},
@@ -87,21 +96,25 @@ struct Case {
         set(sw, 0);
         set(tw, 0xFFFFu);
         flags.apply({All, 0x895u, 0});
-        numeric.observe = [&](const I &) {
+        numeric.observe = [&](const I&) {
             if (callback_return_published)
                 throw UnsupportedCandidateNativeAbiPath(
                     "no FP instruction is qualified after callback packet");
         };
     }
+
     ~Case() { numerical_arms += numeric.fmod.instructions + numeric.report.instructions; }
+
     void set(K key, U value) {
         const auto b = bits(value, 2);
         fp.write_field(key, 0, bytes(b));
     }
+
     void enter() {
         call = cpu.begin_call(0x4205094Bu, 5);
         memory.events.clear();
     }
+
     void row(U pc, U layer) {
         last_pc = memory.site = pc;
         visited.push_back(pc);
@@ -129,6 +142,7 @@ struct Case {
         if (layer == 2u && on_lower)
             on_lower(pc);
     }
+
     void run(bool observed) {
         ++(constructed ? constructed_modes : normal_modes)[observed ? 1u : 0u];
         ++(constructed ? constructed_cases : normal_cases);
@@ -150,12 +164,14 @@ struct Case {
         active_wrapper_trace = {};
         active_lower_trace = {};
     }
+
     bool read_at(U at, CandidateNativeCallPhase phase) const {
-        return std::any_of(inputs.stack_reads.begin(), inputs.stack_reads.end(), [&](const auto &q) {
+        return std::any_of(inputs.stack_reads.begin(), inputs.stack_reads.end(), [&](const auto& q) {
             return q.phase == phase && q.at == at && q.count == 4u;
         });
     }
-    void handler_phase(const Context &actual, U eax, U declared_cw, std::optional<U> esi = {}) {
+
+    void handler_phase(const Context& actual, U eax, U declared_cw, std::optional<U> esi = {}) {
         Phase p{};
         p.identity = actual.native.call.phase;
         for (U n = 0; n < 8u; ++n)
@@ -170,6 +186,7 @@ struct Case {
         p.memory = memory.cells;
         inputs.phases.emplace(p.identity.ordinal, std::move(p));
     }
+
     void normal(bool observed) {
         check(cpu.reg(R::Esp).read() == Pre, "joined source restores actual original caller stack");
         for (R r : {R::Ebx, R::Esi, R::Edi, R::Ebp})
@@ -193,9 +210,11 @@ struct Case {
               "current control follows real parent update and any explicit later callback outcome");
         if (type == 6u) {
             check(import_calls == 0 && lower_origins.requests.empty() &&
-                      lower_numeric.requests.empty() && status.requests.empty() && inputs.phases.empty(),
+                      lower_numeric.requests.empty() && status.requests.empty() &&
+                      inputs.phases.empty(),
                   "bypass acquires no lower origin/status/import or phase packet");
-            check(memory.peek(packet + 24u, 8) == 0x3FF0000000000000ull, "bypass keeps original result");
+            check(memory.peek(packet + 24u, 8) == 0x3FF0000000000000ull,
+                  "bypass keeps original result");
             if (observed)
                 check(wrapper_hits == 0 && lower_hits == 0, "bypass never enters either joined child");
             return;
@@ -230,9 +249,9 @@ struct Case {
         check(memory.peek(Wp) == 0x27Fu && lower_numeric.requests.size() == 6 &&
                   status.requests.size() == 4,
               "real lower scalar/status sequence and current parent W are preserved");
-        check(memory.peek(packet + 24u, 8) ==
-                  (alternate ? 0x3FF0000000000000ull : 0x4014000000000000ull),
-              "normal result5.0 or declared alternate target leaves actual original result accordingly");
+        check(
+            memory.peek(packet + 24u, 8) == (alternate ? 0x3FF0000000000000ull : 0x4014000000000000ull),
+            "normal result5.0 or declared alternate target leaves actual original result accordingly");
         if (alternate)
             check(memory.peek(0x240000u) == 0x40800000u && memory.peek(0xF7100u) == 0x27Fu,
                   "current lower P/W/B/mode and alternate stack produce declared float4.0");

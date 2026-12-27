@@ -10,35 +10,72 @@ namespace {
 using U = std::uint32_t;
 using F = __m128;
 
-std::int32_t signed_word(U value) noexcept { return std::bit_cast<std::int32_t>(value); }
+std::int32_t signed_word(U value) noexcept {
+    return std::bit_cast<std::int32_t>(value);
+}
+
 F scalar_bits(U value) noexcept {
     return _mm_castsi128_ps(_mm_cvtsi32_si128(signed_word(value)));
 }
-F integer_scalar(U value) noexcept { return _mm_cvtsi32_ss(_mm_setzero_ps(), signed_word(value)); }
+
+F integer_scalar(U value) noexcept {
+    return _mm_cvtsi32_ss(_mm_setzero_ps(), signed_word(value));
+}
+
 U scalar_word(F value) noexcept {
     return std::bit_cast<U>(_mm_cvtsi128_si32(_mm_castps_si128(value)));
 }
-U truncate_scalar(F value) noexcept { return std::bit_cast<U>(_mm_cvttss_si32(value)); }
+
+U truncate_scalar(F value) noexcept {
+    return std::bit_cast<U>(_mm_cvttss_si32(value));
+}
 
 class Memory {
 public:
     explicit Memory(CandidateStorageEffects& storage) : storage_(storage) {}
-    U word(U token) { const auto bytes = bind(token, 4); U value; std::memcpy(&value, bytes.data(), 4); return value; }
-    U half(U token) { const auto bytes = bind(token, 2); std::uint16_t value; std::memcpy(&value, bytes.data(), 2); return value; }
+
+    U word(U token) {
+        const auto bytes = bind(token, 4);
+        U value;
+        std::memcpy(&value, bytes.data(), 4);
+        return value;
+    }
+
+    U half(U token) {
+        const auto bytes = bind(token, 2);
+        std::uint16_t value;
+        std::memcpy(&value, bytes.data(), 2);
+        return value;
+    }
+
     U byte(U token) { return bind(token, 1)[0]; }
-    void put(U token, U value) { const auto bytes = bind(token, 4); std::memcpy(bytes.data(), &value, 4); }
+
+    void put(U token, U value) {
+        const auto bytes = bind(token, 4);
+        std::memcpy(bytes.data(), &value, 4);
+    }
+
     void put_half(U token, U value) {
-        const auto bytes = bind(token, 2); const auto narrowed = static_cast<std::uint16_t>(value);
+        const auto bytes = bind(token, 2);
+        const auto narrowed = static_cast<std::uint16_t>(value);
         std::memcpy(bytes.data(), &narrowed, 2);
     }
+
     void put_byte(U token, std::uint8_t value) { bind(token, 1)[0] = value; }
-    void put_double(U token, double value) { const auto bytes = bind(token, 8); std::memcpy(bytes.data(), &value, 8); }
+
+    void put_double(U token, double value) {
+        const auto bytes = bind(token, 8);
+        std::memcpy(bytes.data(), &value, 8);
+    }
+
 private:
     CandidateStorageEffects& storage_;
+
     std::span<std::uint8_t> bind(U token, U count) {
         const auto bytes = storage_.bind_bytes(token, count);
         if (bytes.size() != count)
-            throw UnsupportedCandidatePreparationPath("candidate settings storage binding has the wrong extent");
+            throw UnsupportedCandidatePreparationPath(
+                "candidate settings storage binding has the wrong extent");
         return bytes;
     }
 };
@@ -46,15 +83,18 @@ private:
 [[noreturn]] void index_error() {
     throw UnsupportedCandidatePreparationPath("candidate settings index enters terminal412AF300");
 }
+
 void math_return(Memory& memory, U token, U expected) {
     if (memory.word(token) != expected)
-        throw UnsupportedCandidatePreparationPath("candidate settings CRT return leaves its ordinary continuation");
+        throw UnsupportedCandidatePreparationPath(
+            "candidate settings CRT return leaves its ordinary continuation");
 }
 } // namespace
 
 void prepare_candidate_settings_ordinary(U candidate, CandidateCollectionCallFrame frame,
-    CandidateStorageEffects& storage, CandidateEntryCollectionEffects& common,
-    CandidatePreparationRuntimeEffects& runtime) {
+                                         CandidateStorageEffects& storage,
+                                         CandidateEntryCollectionEffects& common,
+                                         CandidatePreparationRuntimeEffects& runtime) {
     Memory m(storage);
     const U bp = frame.frame_pointer, sp = frame.stack_base;
     m.put(bp - 0x1Cu, sp); //4149DFEB
@@ -66,12 +106,14 @@ void prepare_candidate_settings_ordinary(U candidate, CandidateCollectionCallFra
     U ebx = m.word(0x424F639Cu);
     U eax = m.word(ebx + 0x5D64u);
     eax = m.word(eax + 0x2CCu);
-    if (eax >= 16u) index_error();
+    if (eax >= 16u)
+        index_error();
     m.put(bp - 0x20u, eax);
     eax = m.word(ebx + 0x1012Cu);
     eax = m.word(eax + 0x2CCu);
     m.put(bp - 0x40u, eax);
-    if (eax >= 16u) index_error();
+    if (eax >= 16u)
+        index_error();
 
     U esi = m.word(0x425051E0u);
     const U first_epoch = m.word(0x424B03B4u);
@@ -79,7 +121,8 @@ void prepare_candidate_settings_ordinary(U candidate, CandidateCollectionCallFra
     const U first_thread_epoch = common.thread_epoch(first_tls);
     m.put(bp - 0x2Cu, ebx); //4149E066, before the initialized-epoch branch.
     if (signed_word(first_epoch) > signed_word(first_thread_epoch))
-        throw UnsupportedCandidatePreparationPath("candidate settings first epoch requires native initialization");
+        throw UnsupportedCandidatePreparationPath(
+            "candidate settings first epoch requires native initialization");
 
     U edx = ebx + 0x5DD0u;
     eax = m.word(0x424B0028u);
@@ -122,7 +165,8 @@ void prepare_candidate_settings_ordinary(U candidate, CandidateCollectionCallFra
                 const U second_thread_epoch = common.thread_epoch(second_tls);
                 m.put(bp - 0x3Cu, edx); //4149E142, before its branch.
                 if (signed_word(second_epoch) > signed_word(second_thread_epoch))
-                    throw UnsupportedCandidatePreparationPath("candidate settings second epoch requires native initialization");
+                    throw UnsupportedCandidatePreparationPath(
+                        "candidate settings second epoch requires native initialization");
                 eax = m.word(bp - 0x34u);
                 eax += 1u;
                 const F xmm0 = integer_scalar(eax);
@@ -133,20 +177,24 @@ void prepare_candidate_settings_ordinary(U candidate, CandidateCollectionCallFra
                 edx = m.word(bp - 0x38u);
                 ecx = m.half(ecx + edx);
                 if (ecx == 0x28u) {
-                    if (signed_word(eax) >= 70) eax = 70u;
+                    if (signed_word(eax) >= 70)
+                        eax = 70u;
                 } else if (ecx == 9u) {
-                    if (signed_word(eax) >= 105) eax = 105u;
+                    if (signed_word(eax) >= 105)
+                        eax = 105u;
                 }
                 ecx = m.word(0x42505204u);
                 edx = m.word(ecx + 0xF0u);
                 edx -= 5u;
                 ecx = signed_word(eax) >= 2 ? eax : 1u;
-                if (signed_word(edx) < signed_word(eax)) ecx = edx;
+                if (signed_word(edx) < signed_word(eax))
+                    ecx = edx;
                 edx = m.word(bp - 0x3Cu);
             }
             eax = m.word(candidate + 0x50u);
             eax += 5u;
-            if (signed_word(ecx) < signed_word(eax)) eax = ecx;
+            if (signed_word(ecx) < signed_word(eax))
+                eax = ecx;
         }
     }
 
@@ -183,7 +231,8 @@ void prepare_candidate_settings_ordinary(U candidate, CandidateCollectionCallFra
             F xmm0 = integer_scalar(eax);
             xmm0 = _mm_mul_ss(xmm0, scalar_bits(0x3F000000u));
             eax = truncate_scalar(xmm0);
-            if (ecx != 0xFFFFFFFFu) eax = ecx;
+            if (ecx != 0xFFFFFFFFu)
+                eax = ecx;
             m.put(candidate + 0x60u, eax);
         }
     } else {

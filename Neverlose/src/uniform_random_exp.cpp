@@ -9,17 +9,26 @@
 namespace fc {
 namespace {
 
-double as_double(std::uint64_t bits) noexcept { return std::bit_cast<double>(bits); }
-__m128d scalar(std::uint64_t bits) noexcept { return _mm_set_sd(as_double(bits)); }
+double as_double(std::uint64_t bits) noexcept {
+    return std::bit_cast<double>(bits);
+}
+
+__m128d scalar(std::uint64_t bits) noexcept {
+    return _mm_set_sd(as_double(bits));
+}
+
 __m128d pair(std::uint64_t low, std::uint64_t high) noexcept {
     return _mm_set_pd(as_double(high), as_double(low));
 }
+
 std::uint64_t low_bits(__m128d word) noexcept {
     return std::bit_cast<std::uint64_t>(_mm_cvtsd_f64(word));
 }
+
 __m128 from_bits(std::uint32_t bits) noexcept {
     return _mm_set_ss(std::bit_cast<float>(bits));
 }
+
 __m128 overflow_positive_infinity() noexcept {
     // Both native finite-saturation branches share 0x1002855c..0x10028572:
     // ECX=0, OR 0x7f7f, PINSRW word 1, then ADDSS the finite word to itself.
@@ -27,23 +36,25 @@ __m128 overflow_positive_infinity() noexcept {
     const __m128 large = from_bits(0x7f7f0000u);
     return _mm_add_ss(large, large);
 }
+
 __declspec(noinline) __m128 divide_positive_one(__m128 denominator) noexcept {
     // The installed helper executes DIVSS +1/+0 even though it returns an
     // independently formed +infinity. In the supported zero-factor branch,
     // the quotient has exactly the same bits and preserves MXCSR ZE.
     return _mm_div_ss(from_bits(0x3f800000u), denominator);
 }
+
 __declspec(noinline) __m128 underflow_positive_zero(__m128 minimum_normal) noexcept {
     // 0x1002857f squares binary32 minimum normal before returning +0. The
     // product is unused natively; XMM0 is zeroed separately afterward.
     // Force the discarded instruction result through a volatile store so
     // release optimization retains the MXCSR UE/PE side effects, then return
     // independent +0 even if a nondefault rounding mode changes the product.
-    volatile float discarded = _mm_cvtss_f32(_mm_mul_ss(minimum_normal,
-                                                         minimum_normal));
+    volatile float discarded = _mm_cvtss_f32(_mm_mul_ss(minimum_normal, minimum_normal));
     (void)discarded;
     return from_bits(0u);
 }
+
 __m128d doubled_word(std::uint16_t word) noexcept {
     return scalar(std::uint64_t{word} << 48);
 }
@@ -64,7 +75,8 @@ __m128 powered_factor(float factor, float exponent) {
 
     if (base_bits != 0 && (base_bits < 0x00800000u || base_bits > 0x3f7ffffeu))
         throw std::logic_error("factor outside proved default-stream domain");
-    if (magnitude == 0) return from_bits(0x3f800000u);
+    if (magnitude == 0)
+        return from_bits(0x3f800000u);
     if (magnitude > 0x7f800000u) {
         // 0x10028481..0x10028492 reloads the original float exponent and
         // executes ADDSS xmm1,xmm1, quieting a signaling NaN while retaining
@@ -82,8 +94,8 @@ __m128 powered_factor(float factor, float exponent) {
 
     // 0x10027f49..0x10027fb8: normal binary32 exponent/mantissa extraction.
     const auto exponent_word = base_bits >> 16;
-    const auto mantissa_bits = ((std::uint64_t{base_bits} << 29) &
-                                0x000fffffffffffffULL) | 0x3ff0000000000000ULL;
+    const auto mantissa_bits =
+        ((std::uint64_t{base_bits} << 29) & 0x000fffffffffffffULL) | 0x3ff0000000000000ULL;
     const unsigned table_index = ((((exponent_word & 0x7fu) + 1u) & 0xfeu) >> 1);
     const auto integer_log = (static_cast<std::int32_t>(exponent_word) - 0x3f3f) >> 7;
 
@@ -129,7 +141,8 @@ __m128 powered_factor(float factor, float exponent) {
     xmm6 = _mm_mul_pd(xmm6, xmm7);
     const auto first_gate = (0x41d0u - masked_word) | (masked_word - 0x3e60u);
     if (first_gate >= 0x80000000u) {
-        if (masked_word <= 0x3e60u) return from_bits(0x3f800000u);
+        if (masked_word <= 0x3e60u)
+            return from_bits(0x3f800000u);
         if (high_word & 0x8000u)
             return underflow_positive_zero(from_bits(0x00800000u));
         return overflow_positive_infinity();
@@ -146,10 +159,11 @@ __m128 powered_factor(float factor, float exponent) {
     xmm2 = pair(detail::kF0, detail::kF1);
     xmm4 = _mm_add_sd(xmm4, xmm1);
     xmm5 = _mm_unpacklo_pd(xmm4, xmm4);
-    const auto second_gate = (0xfbfu - static_cast<std::uint32_t>(lattice)) |
-                             (static_cast<std::uint32_t>(lattice) + 0xfa0u);
+    const auto second_gate =
+        (0xfbfu - static_cast<std::uint32_t>(lattice)) | (static_cast<std::uint32_t>(lattice) + 0xfa0u);
     const bool split_scale = second_gate >= 0x80000000u;
-    if (split_scale && lattice >= 0x2000) return overflow_positive_infinity();
+    if (split_scale && lattice >= 0x2000)
+        return overflow_positive_infinity();
     if (split_scale && lattice <= -0x2000)
         return underflow_positive_zero(from_bits(0x00800000u));
 
@@ -185,7 +199,8 @@ __m128 powered_factor(float factor, float exponent) {
     xmm0 = _mm_add_sd(xmm0, xmm5);
     xmm0 = _mm_mul_sd(xmm0, xmm4);
     xmm0 = _mm_add_sd(xmm0, xmm3);
-    if (split_scale) xmm0 = _mm_mul_sd(xmm0, final_scale);
+    if (split_scale)
+        xmm0 = _mm_mul_sd(xmm0, final_scale);
     return _mm_cvtpd_ps(xmm0);
 }
 

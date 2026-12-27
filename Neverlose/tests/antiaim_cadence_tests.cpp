@@ -17,9 +17,11 @@ using Pair = fc::CadencePair;
 constexpr auto nan_value = std::numeric_limits<float>::quiet_NaN();
 
 int checks{};
+
 void check(bool value, const char* message) {
     ++checks;
-    if (!value) throw std::runtime_error(message);
+    if (!value)
+        throw std::runtime_error(message);
 }
 
 struct Fixture final : fc::AntiAimCadenceEffects {
@@ -56,19 +58,27 @@ struct Fixture final : fc::AntiAimCadenceEffects {
     }
 
     void random_seed(U seed) override { seeds.push_back(seed); }
+
     I random_int(I low, I high) override {
         check(low == 0 && high > 0 && seeds.size() == bounds.size() + 1, "seed/bounds order");
         bounds.push_back(high);
-        if (throw_draw) throw std::logic_error("fixture draw");
+        if (throw_draw)
+            throw std::logic_error("fixture draw");
         return draw;
     }
-    fc::CadenceTrace trace_inputs() override { ++queries; return trace; }
+
+    fc::CadenceTrace trace_inputs() override {
+        ++queries;
+        return trace;
+    }
+
     bool test_pair(const Pair& pair, const Pair& subject, const Vec& offset) override {
         check(subject == trace.subject, "trace subject");
         pairs.push_back(pair);
         offsets.push_back(offset);
         return pairs.size() == 1 ? first_result : second_result;
     }
+
     void run() { fc::update_anti_aim_cadence(s, in, published, *this); }
 };
 
@@ -86,8 +96,8 @@ void limits() {
         }
         constexpr I low = std::numeric_limits<I>::min();
         constexpr I high = std::numeric_limits<I>::max();
-        constexpr I cases[][2] = {{low, low}, {-1, -1}, {0, 59}, {1, 1}, {2, 2},
-                                  {3, 3}, {17, 17}, {18, 17}, {high, 17}};
+        constexpr I cases[][2] = {{low, low}, {-1, -1}, {0, 59},  {1, 1},    {2, 2},
+                                  {3, 3},     {17, 17}, {18, 17}, {high, 17}};
         for (const auto& pair : cases) {
             fc::resolve_anti_aim_limits(inputs, false, 1, true, pair[0], second);
             check(inputs.hard_limit == pair[1], "signed hard limit and zero exception");
@@ -138,8 +148,9 @@ void reseed() {
         check(f.s.origin == f.in.saved_origin && !f.s.active && !f.s.full_limit, "opening reset");
         check(f.s.seed == f.in.seed && !f.s.target && f.s.countdown == 1, "opening fields");
         if (v == 100) {
-            check(f.s.reduction == 1 && f.seeds == std::vector<U>{f.in.seed}
-                && f.bounds == std::vector<I>{12}, "percentage draw before decision");
+            check(f.s.reduction == 1 && f.seeds == std::vector<U>{f.in.seed} &&
+                      f.bounds == std::vector<I>{12},
+                  "percentage draw before decision");
         } else {
             check(!f.s.reduction && f.bounds.empty(), "integer division precedes multiply");
         }
@@ -175,13 +186,20 @@ void priority() {
     }
     for (int gate = 0; gate < 7; ++gate) {
         Fixture f;
-        if (gate == 0) f.in.duck = true;
-        if (gate == 1) f.s.initial = 0;
-        if (gate == 2) f.in.fake_lag = false;
-        if (gate == 3) f.in.limit = 1;
-        if (gate == 4) f.in.flags = 0x40;
-        if (gate == 5) f.in.movement = 8;
-        if (gate == 6) f.in.freeze = true;
+        if (gate == 0)
+            f.in.duck = true;
+        if (gate == 1)
+            f.s.initial = 0;
+        if (gate == 2)
+            f.in.fake_lag = false;
+        if (gate == 3)
+            f.in.limit = 1;
+        if (gate == 4)
+            f.in.flags = 0x40;
+        if (gate == 5)
+            f.in.movement = 8;
+        if (gate == 6)
+            f.in.freeze = true;
         f.run();
         check(f.published == 7 && !f.queries && f.s.target == 9, "eligibility leaves byte");
         f.in.current = f.in.hard_limit;
@@ -231,7 +249,8 @@ void thresholds() {
         g.in.stamp = 2u + static_cast<U>(delta);
         g.run();
         const bool near = std::abs(delta) <= 4;
-        check(g.s.countdown == (near ? 2 : 0) && g.s.blocker == static_cast<Byte>(near), "wrapped recency");
+        check(g.s.countdown == (near ? 2 : 0) && g.s.blocker == static_cast<Byte>(near),
+              "wrapped recency");
         if (near) {
             check(g.published == 1 && g.s.target == 9, "recent stamp and positive count");
             g.in.current = 0;
@@ -271,11 +290,13 @@ void target() {
                     expected = expected > reduction ? expected - reduction : 0;
                     const bool tie = reduction && expected == previous;
                     const bool random = tie && expected;
-                    if (tie) expected += (!expected || coin) ? 1 : -1;
+                    if (tie)
+                        expected += (!expected || coin) ? 1 : -1;
                     check(f.s.target == expected, "adjusted target");
                     check(f.published == (expected > 1 ? 0 : 7), "reaching target preserves byte");
                     check(random ? f.bounds == std::vector<I>{1} && f.seeds == std::vector<U>{505}
-                                 : f.bounds.empty(), "tie draw");
+                                 : f.bounds.empty(),
+                          "tie draw");
                 }
             }
         }
@@ -304,8 +325,10 @@ void triggers() {
     for (I trigger = 0; trigger < 11; ++trigger) {
         Fixture g;
         g.s.reduction = 4;
-        if (trigger == 0) g.s.last_transition = 80;
-        if (trigger == 1) g.in.flags = 0;
+        if (trigger == 0)
+            g.s.last_transition = 80;
+        if (trigger == 1)
+            g.in.flags = 0;
         if (trigger == 2) {
             g.in.velocity = {6, 0, 0};
             g.in.saved_velocity = {0, 6, 0};
@@ -330,7 +353,8 @@ void triggers() {
             g.in.velocity = {3, 0, 0};
             g.in.saved_velocity = {nan_value, 0, 0};
         }
-        if (trigger == 8) g.s.last_transition = 79;
+        if (trigger == 8)
+            g.s.last_transition = 79;
         if (trigger == 9) {
             g.in.velocity = {6, 0, 0};
             g.in.saved_velocity = {3, 0, 0};
@@ -342,7 +366,8 @@ void triggers() {
         }
         g.run();
         check(g.s.active == (trigger < 8) && !g.s.full_limit, "non-full trigger");
-        if (trigger < 8) check(g.s.target == 8, "reduction honored");
+        if (trigger < 8)
+            check(g.s.target == 8, "reduction honored");
     }
     Fixture g;
     g.in.velocity = {6, 0, 0};

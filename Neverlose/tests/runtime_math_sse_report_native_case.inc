@@ -1,46 +1,57 @@
-const sse_lit::Normal &normal_named(std::string_view id) {
+const sse_lit::Normal& normal_named(std::string_view id) {
     const auto it = std::find_if(sse_lit::NormalProfiles.begin(), sse_lit::NormalProfiles.end(),
-                                 [&](const auto &p) { return p.id == id; });
+                                 [&](const auto& p) { return p.id == id; });
     if (it == sse_lit::NormalProfiles.end())
         throw std::runtime_error("unknown frozen base profile");
     return *it;
 }
 enum class Mutation { None, CallbackValue, ContextFinal, Selector, DecoderCapture };
 struct Case;
+
 struct Indirect final : RuntimeMathSseReportNativeUnresolvedCallBindings {
-    Case &c;
-    explicit Indirect(Case &a) : c(a) {}
-    void call_420454f0(U, const Context &) override;
-    void call_checker(RuntimeMathSseReportNativeCheckerSite, U, const Context &) override;
-    void call_handler(RuntimeMathSseReportNativeHandlerSite, U, const Context &) override;
+    Case& c;
+
+    explicit Indirect(Case& a) : c(a) {}
+
+    void call_420454f0(U, const Context&) override;
+    void call_checker(RuntimeMathSseReportNativeCheckerSite, U, const Context&) override;
+    void call_handler(RuntimeMathSseReportNativeHandlerSite, U, const Context&) override;
 };
+
 struct ContextCalls final : RuntimeMathErrorContextComposedNativeUnresolvedCallBindings {
-    Case &c;
-    explicit ContextCalls(Case &a) : c(a) {}
-    void unresolved_direct_call(U, const Context &) override;
-    void unresolved_indirect_call(U, const Context &) override;
+    Case& c;
+
+    explicit ContextCalls(Case& a) : c(a) {}
+
+    void unresolved_direct_call(U, const Context&) override;
+    void unresolved_indirect_call(U, const Context&) override;
 };
+
 struct InnerHandlers final : RuntimeMathHandlerDispatchNativeBindings {
     U calls{};
-    void call_42041d6c(U, const Context &) override {
+
+    void call_42041d6c(U, const Context&) override {
         ++calls;
         throw UnsupportedCandidateNativeAbiPath("unselected inner checker");
     }
-    void call_42041d72(U, const Context &) override {
+
+    void call_42041d72(U, const Context&) override {
         ++calls;
         throw UnsupportedCandidateNativeAbiPath("unselected inner handler");
     }
 };
+
 struct FieldSnapshot {
     K key;
     U width;
     std::optional<B> value;
 };
+
 struct Case {
-    const sse_lit::Normal &base;
-    const sse_lit::Normal &effective;
+    const sse_lit::Normal& base;
+    const sse_lit::Normal& effective;
     Mutation mutation;
-    const sse_lit::Failure *fault;
+    const sse_lit::Failure* fault;
     Memory memory;
     Inputs inputs;
     CandidateNativeAbiState cpu;
@@ -69,8 +80,9 @@ struct Case {
     W store_value{};
     std::size_t before_arms{}, before_requests{};
     U before_constructors{};
-    explicit Case(const sse_lit::Normal &p, Mutation m = Mutation::None,
-                  const sse_lit::Failure *f = nullptr)
+
+    explicit Case(const sse_lit::Normal& p, Mutation m = Mutation::None,
+                  const sse_lit::Failure* f = nullptr)
         : base(p), effective(m == Mutation::Selector ? normal_named("SUP_26") : p), mutation(m),
           fault(f), cpu(memory,
                         {0x170000u, 0x1A0000u,
@@ -148,7 +160,7 @@ struct Case {
                     "output-only result backing is unavailable as input");
         };
         inputs.on_stack_read = [&](U at, U count) { read_checkpoint(at, count); };
-        numeric.observe = [&](const I &i, const CandidateNativeFpReadView &before) {
+        numeric.observe = [&](const I& i, const CandidateNativeFpReadView& before) {
             on_numeric(i, before);
         };
         if (m == Mutation::DecoderCapture)
@@ -163,17 +175,20 @@ struct Case {
         before_arms = pool.own_arms();
         before_constructors = pool.constructors;
     }
+
     bool is_fault(std::string_view id) const { return fault && fault->id == id; }
+
     void set(K key, U value) {
         const auto b = bits(value, 2);
         fp.write_field(key, 0, bytes(b));
     }
+
     void arithmetic_checkpoint() {
         if (arithmetic_done)
             return;
         arithmetic_done = true;
         ++checkpoint_count;
-        const auto &a = effective.arithmetic;
+        const auto& a = effective.arithmetic;
         check(cpu.reg(R::Eax).read() == a.eax,
               "literal signed-selector reduction is observed before pointer overwrite");
         if (a.ecx_available)
@@ -181,15 +196,18 @@ struct Case {
         check(flag_bits(conditions) == Flags{a.known, a.value},
               "literal independent selector arithmetic condition mask/value");
     }
+
     void read_checkpoint(U at, U count) {
         if (inputs.running && at == S + 4u && count == 4u && effective.numeric_count)
             arithmetic_checkpoint();
     }
+
     void enter() {
         call = cpu.begin_call(0x690454D7u, 5);
         check(call.entry_esp == S, "virtual caller issues exact planned SSE entry stack");
         memory.events.clear();
     }
+
     void run(bool observed) {
         ++(constructed ? constructed_modes : normal_modes)[observed ? 1u : 0u];
         inputs.running = true;
@@ -244,7 +262,8 @@ struct Case {
         parent_trace = {};
         child_trace = {};
     }
-    U word(const Context &c, U at) {
+
+    U word(const Context& c, U at) {
         const auto data = c.native.storage.read_bytes(at, 4);
         check(data.size() == 4, "actual physical formal DWORD extent");
         U value{};
@@ -252,7 +271,8 @@ struct Case {
             value |= U(data[n]) << (8u * n);
         return value;
     }
-    void entry(const Context &actual, U site, U size, U pre, U target, U expected_target) {
+
+    void entry(const Context& actual, U site, U size, U pre, U target, U expected_target) {
         check(actual.native.call.instruction == site && actual.native.call.return_eip == site + size &&
                   actual.native.call.pre_call_esp == pre && actual.native.call.entry_esp == pre - 4u,
               "actual issued CALL site/size/physical frame");
@@ -263,17 +283,21 @@ struct Case {
         check(memory.peek(pre - 4u) == site + size, "checked CALL return word precedes binding entry");
         opaque_calls.push_back(actual.native.call);
     }
+
     void publish(Packet packet) {
         check(inputs.packets.emplace(packet.identity.ordinal, std::move(packet)).second,
               "each actual opaque phase is published only once");
     }
-    void stack_image(Packet &packet) { packet.stack = memory.cells; }
-    void fp_image(Packet &packet, U control) {
+
+    void stack_image(Packet& packet) { packet.stack = memory.cells; }
+
+    void fp_image(Packet& packet, U control) {
         packet.fp.emplace(key_id(cw), bits(control, 2));
         packet.fp.emplace(key_id(sw), bits(0, 2));
         packet.fp.emplace(key_id(tw), bits(0xFFFFu, 2));
     }
-    void maybe_throw(const Context &actual) {
+
+    void maybe_throw(const Context& actual) {
         if (fault && fault->kind == sse_lit::FailureKind::LowerThrow &&
             fault->site == actual.native.call.instruction) {
             const auto prefix = bits(0x39A7u, 2);
@@ -281,8 +305,9 @@ struct Case {
             throw UnsupportedCandidateNativeAbiPath("declared reached lower call throws");
         }
     }
+
     void configure_fault();
-    void on_numeric(const I &, const CandidateNativeFpReadView &);
+    void on_numeric(const I&, const CandidateNativeFpReadView&);
     void complete(bool observed);
     void verify_failure(bool observed);
 };

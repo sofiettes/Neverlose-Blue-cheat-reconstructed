@@ -14,34 +14,37 @@ using Evidence = RuntimeMathFrameReportNativeEvidenceCallee;
 constexpr U CF = 1u, PF = 4u, AF = 0x10u, ZF = 0x40u, SF = 0x80u, OF = 0x800u;
 constexpr U All = 0x8D5u;
 
-[[noreturn]] void reject(const char *reason) {
+[[noreturn]] void reject(const char* reason) {
     throw UnsupportedCandidateNativeAbiPath(reason);
 }
 
 struct RecordBinding {
-    RuntimeMathFrameReportNativeUnresolvedCallBindings &binding;
-};
-struct RecordSource {
-    RuntimeMathRecordReportNativeComponents &components;
+    RuntimeMathFrameReportNativeUnresolvedCallBindings& binding;
 };
 
-void call_record(RecordBinding route, const CandidateNativeCallBoundary &call,
-                 CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-                 CandidateNativeConditionState &conditions) {
+struct RecordSource {
+    RuntimeMathRecordReportNativeComponents& components;
+};
+
+void call_record(RecordBinding route, const CandidateNativeCallBoundary& call,
+                 CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                 CandidateNativeConditionState& conditions) {
     CandidateNativeOpaqueFpCall joint(call, cpu, fp, conditions);
     route.binding.unresolved_direct_call(Evidence::Direct420275c9, joint.context());
     joint.complete();
 }
-void call_record(RecordSource route, const CandidateNativeCallBoundary &call,
-                 CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-                 CandidateNativeConditionState &conditions) {
+
+void call_record(RecordSource route, const CandidateNativeCallBoundary& call,
+                 CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                 CandidateNativeConditionState& conditions) {
     report_runtime_math_record_420275c9_ordinary(call, cpu, fp, conditions, route.components);
 }
+
 template <class RecordRoute> class FrameReportSource {
     const CandidateNativeCallBoundary entered;
-    CandidateNativeAbiState &cpu;
-    CandidateNativeFpState &fp;
-    CandidateNativeConditionState &conditions;
+    CandidateNativeAbiState& cpu;
+    CandidateNativeFpState& fp;
+    CandidateNativeConditionState& conditions;
     const RecordRoute route;
 
     U stack_word(U address) {
@@ -94,9 +97,9 @@ template <class RecordRoute> class FrameReportSource {
         conditions.apply({All, flags, 0});
     }
 
-  public:
-    FrameReportSource(const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu,
-                      CandidateNativeFpState &fp, CandidateNativeConditionState &conditions,
+public:
+    FrameReportSource(const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu,
+                      CandidateNativeFpState& fp, CandidateNativeConditionState& conditions,
                       RecordRoute route)
         : entered(call), cpu(cpu), fp(fp), conditions(conditions), route(route) {
         (void)cpu.primitive_context(entered);
@@ -172,16 +175,17 @@ template <class RecordRoute> class FrameReportSource {
 } // namespace
 
 void report_runtime_math_frame_42027506_ordinary(
-    const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-    CandidateNativeConditionState &conditions,
-    RuntimeMathFrameReportNativeUnresolvedCallBindings &bindings) {
+    const CandidateNativeCallBoundary& call, CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+    CandidateNativeConditionState& conditions,
+    RuntimeMathFrameReportNativeUnresolvedCallBindings& bindings) {
     FrameReportSource<RecordBinding>(call, cpu, fp, conditions, RecordBinding{bindings}).run();
 }
-void report_runtime_math_frame_42027506_ordinary(const CandidateNativeCallBoundary &call,
-                                                 CandidateNativeAbiState &cpu,
-                                                 CandidateNativeFpState &fp,
-                                                 CandidateNativeConditionState &conditions,
-                                                 RuntimeMathRecordReportNativeComponents &components) {
+
+void report_runtime_math_frame_42027506_ordinary(const CandidateNativeCallBoundary& call,
+                                                 CandidateNativeAbiState& cpu,
+                                                 CandidateNativeFpState& fp,
+                                                 CandidateNativeConditionState& conditions,
+                                                 RuntimeMathRecordReportNativeComponents& components) {
     FrameReportSource<RecordSource>(call, cpu, fp, conditions, RecordSource{components}).run();
 }
 } // namespace fc

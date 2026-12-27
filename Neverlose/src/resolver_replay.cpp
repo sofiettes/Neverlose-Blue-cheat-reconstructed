@@ -25,6 +25,7 @@ struct SavedPlayer {
     Word flags, scalar;
     std::array<std::byte, 0x1800> matrices;
 };
+
 static_assert(offsetof(SavedPlayer, matrices) == 0x50);
 
 // 41573520 uses double sin/cos with a binary32 angle and rounds the
@@ -37,15 +38,13 @@ Matrix row_rotation(Vec degrees) {
     const auto [sy, cy] = trig(degrees[1]);
     const auto [sp, cp] = trig(degrees[0]);
     const auto [sr, cr] = trig(degrees[2]);
-    return {{
-        {cp*cy, (cy*sr)*sp - cr*sy, (cr*cy)*sp + sy*sr, 0},
-        {cp*sy, (sy*sr)*sp + cr*cy, (cr*sy)*sp - cy*sr, 0},
-        {-sp, cp*sr, cp*cr, 0}
-    }};
+    return {{{cp * cy, (cy * sr) * sp - cr * sy, (cr * cy) * sp + sy * sr, 0},
+             {cp * sy, (sy * sr) * sp + cr * cy, (cr * sy) * sp - cy * sr, 0},
+             {-sp, cp * sr, cp * cr, 0}}};
 }
 
 Word row_category(Word group) {
-    constexpr std::array<Word, 8> groups{0,2,1,4,4,6,6,3}; // 42079F64
+    constexpr std::array<Word, 8> groups{0, 2, 1, 4, 4, 6, 6, 3}; // 42079F64
     return group - 1 < groups.size() ? groups[group - 1] : 5u;
 }
 
@@ -59,42 +58,48 @@ class PlayerReplay final : public ResolverHistoryEffects {
 
     Bytes tail(Word address) const {
         for (const auto& region : storage.regions) {
-            if (address < region.address) continue;
+            if (address < region.address)
+                continue;
             const auto offset = address - region.address;
-            if (offset < region.bytes.size()) return region.bytes.subspan(offset);
+            if (offset < region.bytes.size())
+                return region.bytes.subspan(offset);
         }
         throw std::out_of_range("unmapped resolver replay address");
     }
 
     Bytes bytes(Word address, std::size_t count) const {
-        if (!count) return {};
+        if (!count)
+            return {};
         const auto region = tail(address);
         if (count > region.size() || count - 1 > 0xFFFFFFFFu - address)
             throw std::out_of_range("short resolver replay region");
         return region.first(count);
     }
 
-    template<class T>
-    T get(Word address) const {
+    template <class T> T get(Word address) const {
         T value;
         std::memcpy(&value, bytes(address, sizeof(T)).data(), sizeof(T));
         return value;
     }
 
-    template<class T>
-    void put(Word address, const T& value) {
+    template <class T> void put(Word address, const T& value) {
         std::memcpy(bytes(address, sizeof(T)).data(), &value, sizeof(T));
     }
 
     Word read_word(Word a) override { return get<Word>(a); }
+
     std::uint8_t read_byte(Word a) override { return get<std::uint8_t>(a); }
+
     void write_word(Word a, Word v) override { put(a, v); }
+
     void write_byte(Word a, std::uint8_t v) override { put(a, v); }
+
     bool environment_matches() override { return storage.environment_matches; }
 
     Word integer_virtual34(Word receiver) override {
         for (const auto& item : storage.integers)
-            if (item.receiver == receiver) return item.value;
+            if (item.receiver == receiver)
+                return item.value;
         throw std::out_of_range("missing replay virtual +34 result");
     }
 
@@ -106,7 +111,8 @@ class PlayerReplay final : public ResolverHistoryEffects {
 
     std::uint8_t gate_41b71c70() override {
         const auto owner = read_word(0x424F639Cu);
-        if (read_byte(owner + (read_byte(owner + 0x296D6u) ? 0x296D5u : 0x296D4u))) return 1;
+        if (read_byte(owner + (read_byte(owner + 0x296D6u) ? 0x296D5u : 0x296D4u)))
+            return 1;
         // 41B6CF80 with its property offset already initialized.
         const auto cell = read_word(0x4223FE60u);
         const auto object = cell ? read_word(cell) : 0u;
@@ -114,16 +120,21 @@ class PlayerReplay final : public ResolverHistoryEffects {
     }
 
     Word field(Word offset_cell) { return entity + read_word(offset_cell); }
+
     Word collision() { return field(0x425006E8u); }
+
     Word matrix_size() {
         const auto count = read_word(entity + 0x2920u);
-        if (count > 128) throw std::out_of_range("resolver replay exceeds one matrix bank");
+        if (count > 128)
+            throw std::out_of_range("resolver replay exceeds one matrix bank");
         return count * 48u;
     }
+
     Word table() {
         // Networkable +28 at 101798A0 reads this+5C from entity+8.
         const auto index = read_word(entity + 0x64u);
-        if (index >= 65u) throw std::out_of_range("resolver player index outside replay table");
+        if (index >= 65u)
+            throw std::out_of_range("resolver player index outside replay table");
         return 0x424B34F0u + index * 72u;
     }
 
@@ -131,7 +142,8 @@ class PlayerReplay final : public ResolverHistoryEffects {
 
     void set_transform(Vec angles, Vec origin) {
         auto transform = resolver_client_angle_matrix_ordinary(angles);
-        for (unsigned i = 0; i < 3; ++i) transform[i][3] = origin[i];
+        for (unsigned i = 0; i < 3; ++i)
+            transform[i][3] = origin[i];
         put(entity + 0x444u, transform);
     }
 
@@ -148,8 +160,10 @@ class PlayerReplay final : public ResolverHistoryEffects {
             set_transform(angles, origin);
             put(entity + 0xA0u, origin);
             for (float& angle : angles) {
-                if (angle > 180) angle -= 360;
-                else if (angle < -180) angle += 360;
+                if (angle > 180)
+                    angle -= 360;
+                else if (angle < -180)
+                    angle += 360;
             }
             put(entity + 0xC4u, angles);
         }
@@ -175,7 +189,7 @@ class PlayerReplay final : public ResolverHistoryEffects {
     // 414B53F0 always rebuilds from primary banks, including for a shot
     // whose +184 marker suppresses the later 413F3AC0 call.
     void correct_replay_record_414b53f0(Word source, Word record, float time,
-                                      bool use_entry_height) override {
+                                        bool use_entry_height) override {
         ResolverMatrixModel model{};
         ResolverCorrectionBones bones{};
         std::array<Word, 128> masks{};
@@ -186,21 +200,21 @@ class PlayerReplay final : public ResolverHistoryEffects {
             const auto cache = table() - 0x28u;
             bones.active = read_byte(cache) != 0;
             if (bones.active) {
-                bones.head = get<std::int32_t>(cache+4);
+                bones.head = get<std::int32_t>(cache + 4);
                 if (bones.head >= 0) {
-                    bones.ankles = get<decltype(bones.ankles)>(cache+0xC);
-                    bones.weighted = get<decltype(bones.weighted)>(cache+0x18);
-                    const auto n = std::min(128u, read_word(studio+0x9C));
-                    if (const auto array = read_word(wrapper+0x30); array && n) {
-                        const auto flags = bytes(array, 4u*n);
+                    bones.ankles = get<decltype(bones.ankles)>(cache + 0xC);
+                    bones.weighted = get<decltype(bones.weighted)>(cache + 0x18);
+                    const auto n = std::min(128u, read_word(studio + 0x9C));
+                    if (const auto array = read_word(wrapper + 0x30); array && n) {
+                        const auto flags = bytes(array, 4u * n);
                         std::memcpy(masks.data(), flags.data(), flags.size());
                         model.flags = std::span(masks).first(n);
                     }
                 }
             }
         }
-        correct_resolver_shot_record_ordinary(bytes(source, 0xF0C0u), bytes(record, 0x98u),
-            time, use_entry_height, model, bones);
+        correct_resolver_shot_record_ordinary(bytes(source, 0xF0C0u), bytes(record, 0x98u), time,
+                                              use_entry_height, model, bones);
     }
 
     void fields(Word scalar, Word flags, Vec network, Vec velocity) {
@@ -211,7 +225,7 @@ class PlayerReplay final : public ResolverHistoryEffects {
     }
 
     void dirty(Word owner, Word mask) {
-        if (owner && read_word(owner+0x64u))
+        if (owner && read_word(owner + 0x64u))
             write_word(owner + 0xE8u, read_word(owner + 0xE8u) | mask);
     }
 
@@ -221,10 +235,10 @@ class PlayerReplay final : public ResolverHistoryEffects {
     void position(Vec angles, Vec origin) {
         const auto previous = get<Vec>(entity + 0xA0u);
         if (get<Vec>(entity + 0xC4u) != angles) {
-            const auto box = entity+0x320u;
-            if (resolver_angle_changes_bounds_ordinary(get<std::uint16_t>(box+0x20),
-                    read_byte(box+0x22), read_byte(box+0x2A)))
-                dirty(read_word(box+4), 0xC000u);
+            const auto box = entity + 0x320u;
+            if (resolver_angle_changes_bounds_ordinary(get<std::uint16_t>(box + 0x20),
+                                                       read_byte(box + 0x22), read_byte(box + 0x2A)))
+                dirty(read_word(box + 4), 0xC000u);
             write_word(entity + 0xE8u, read_word(entity + 0xE8u) & ~0x800u);
             put(entity + 0xC4u, angles);
             set_transform(angles, previous);
@@ -232,12 +246,14 @@ class PlayerReplay final : public ResolverHistoryEffects {
         }
         if (previous != origin) {
             if (read_word(entity + 0x64u)) {
-                const auto owner = read_word(entity+0x324u);
-                if (owner) write_word(owner+0xE8u, read_word(owner+0xE8u) | 0x8000u);
+                const auto owner = read_word(entity + 0x324u);
+                if (owner)
+                    write_word(owner + 0xE8u, read_word(owner + 0xE8u) | 0x8000u);
             }
             write_word(entity + 0xE8u, read_word(entity + 0xE8u) & ~0x800u);
             put(entity + 0xA0u, origin);
-            for (Word i = 0; i < 3; ++i) put(entity + 0x450u + 16u * i, origin[i]);
+            for (Word i = 0; i < 3; ++i)
+                put(entity + 0x450u + 16u * i, origin[i]);
             put(entity + 0xACu, origin);
         }
     }
@@ -253,8 +269,10 @@ class PlayerReplay final : public ResolverHistoryEffects {
         const bool lower_changed = minimum != get<Vec>(box + 8);
         const bool upper_changed = maximum != get<Vec>(box + 0x14u);
         if (lower_changed || upper_changed) {
-            if (lower_changed) put(box + 8, minimum);
-            if (upper_changed) put(box + 0x14u, maximum);
+            if (lower_changed)
+                put(box + 8, minimum);
+            if (upper_changed)
+                put(box + 0x14u, maximum);
             put(box + 0x24u, resolver_bounds_radius_ordinary(minimum, maximum));
             dirty(owner, 0xC000u);
         }
@@ -268,8 +286,8 @@ class PlayerReplay final : public ResolverHistoryEffects {
         if (a.expected_entity != entity || a.trailing_one != 1)
             throw std::invalid_argument("unsupported resolver replay call");
         snapshot = source;
-        fields(read_word(snapshot + 0x94u), read_word(snapshot + 0x80u),
-               get<Vec>(snapshot), get<Vec>(snapshot + 0x18u));
+        fields(read_word(snapshot + 0x94u), read_word(snapshot + 0x80u), get<Vec>(snapshot),
+               get<Vec>(snapshot + 0x18u));
     }
 
     void apply_replay_angles(Word, ShotPairBits3 angles) override {
@@ -282,8 +300,10 @@ class PlayerReplay final : public ResolverHistoryEffects {
 
     void prepare_replay_history_413f3ac0(Word source) override {
         const auto receiver = read_word(0x42508430u);
-        if (receiver && integer_virtual34(receiver)) return;
-        if (read_word(source + 0xB4u) == 0x7FFFFFFFu) return;
+        if (receiver && integer_virtual34(receiver))
+            return;
+        if (read_word(source + 0xB4u) == 0x7FFFFFFFu)
+            return;
         if (!storage.preparation)
             throw std::invalid_argument("missing resolver preparation for replacement entry");
         auto inputs = *storage.preparation;
@@ -291,17 +311,20 @@ class PlayerReplay final : public ResolverHistoryEffects {
         inputs.actor_time.reset();
         inputs.actor.flags = read_word(field(0x424F6398u));
         if (inputs.context) {
-            const auto slot = read_word(0x424B1C98u) + read_word(source+0x3C)*0x44u;
-            if (read_byte(slot+8)) inputs.context->index_override = read_byte(slot+9) != 0;
+            const auto slot = read_word(0x424B1C98u) + read_word(source + 0x3C) * 0x44u;
+            if (read_byte(slot + 8))
+                inputs.context->index_override = read_byte(slot + 9) != 0;
         }
         prepare_resolver_entry_ordinary(bytes(source, 0xF0C0u), inputs);
     }
 
     // Initialized 413F77E0, including the FSTP32 narrowing at 413FC5C0.
     float scale(Word studio) {
-        if (read_word(field(0x42501CA8u)) && read_word(studio + 0x9Cu) != 1) return 1.0f;
+        if (read_word(field(0x42501CA8u)) && read_word(studio + 0x9Cu) != 1)
+            return 1.0f;
         auto value = read_word(field(0x42501CB0u));
-        if ((value & 0x7FFFFFFFu) > 0x7F800000u) value |= 0x00400000u;
+        if ((value & 0x7FFFFFFFu) > 0x7F800000u)
+            value |= 0x00400000u;
         return std::bit_cast<float>(value);
     }
 
@@ -311,18 +334,22 @@ class PlayerReplay final : public ResolverHistoryEffects {
     }
 
     void finish_replay(Word, ResolverReplayMatrixCopy copy) override {
-        if (copy.bytes != matrix_size()) throw std::invalid_argument("inconsistent replay matrix count");
+        if (copy.bytes != matrix_size())
+            throw std::invalid_argument("inconsistent replay matrix count");
         const auto src = bytes(copy.source, copy.bytes);
         const auto dst = bytes(copy.destination, copy.bytes);
         std::copy(src.begin(), src.end(), dst.begin());
 
         const auto studio = header(field(0x424F4AE8u));
-        if (!studio) return;
+        if (!studio)
+            return;
         const auto rows = table();
         const auto index = get<std::int32_t>(field(0x424F4ABCu));
-        if (get<std::int32_t>(studio + 0xACu) < index) return;
-        const auto set = studio + read_word(studio + 0xB0u) + static_cast<Word>(index)*12u;
-        if (get<std::int32_t>(set + 4) <= 0) return;
+        if (get<std::int32_t>(studio + 0xACu) < index)
+            return;
+        const auto set = studio + read_word(studio + 0xB0u) + static_cast<Word>(index) * 12u;
+        if (get<std::int32_t>(set + 4) <= 0)
+            return;
         const float factor = scale(studio);
         const auto begin = read_word(rows), end = read_word(rows + 4);
         if (end < begin || (end - begin) % 64u)
@@ -331,9 +358,11 @@ class PlayerReplay final : public ResolverHistoryEffects {
             const auto origin = get<Vec>(snapshot);
             for (Word row = begin; row != end; row += 64u) {
                 const auto bone = read_word(read_word(row + 0x30u));
-                if (bone >= copy.bytes / 48u) throw std::out_of_range("transform outside replay bank");
+                if (bone >= copy.bytes / 48u)
+                    throw std::out_of_range("transform outside replay bank");
                 const auto target = copy.destination + bone * 48u;
-                put(target, compose_resolver_row_ordinary(get<Matrix>(target), get<Matrix>(row), origin, factor));
+                put(target, compose_resolver_row_ordinary(get<Matrix>(target), get<Matrix>(row), origin,
+                                                          factor));
             }
         }
         write_byte(rows + 0xCu, 1);
@@ -342,8 +371,8 @@ class PlayerReplay final : public ResolverHistoryEffects {
     // 414F4720 processes the 40h-byte rows in storage order. Category zero
     // waits for a strictly closer category 1/2. Once another category wins,
     // only its contiguous run can shorten that category's fraction.
-    ShotPairTraceResult trace_rows(const ShotPairTraceRequest& request, Word rows,
-                                   Word set, Word studio) {
+    ShotPairTraceResult trace_rows(const ShotPairTraceRequest& request, Word rows, Word set,
+                                   Word studio) {
         const auto factor = scale(studio);
         const auto origin = get<Vec>(field(0x424F4B24u));
         const auto matrices = read_word(field(0x424F4AA8u));
@@ -355,14 +384,18 @@ class PlayerReplay final : public ResolverHistoryEffects {
             const auto inverse = 1.0f / factor;
             Vec scaled, direction;
             for (unsigned i = 0; i < 3; ++i) {
-                scaled[i] = (start[i] - origin[i])*inverse + origin[i];
-                direction[i] = delta[i]*inverse;
+                scaled[i] = (start[i] - origin[i]) * inverse + origin[i];
+                direction[i] = delta[i] * inverse;
             }
             ray.start = std::bit_cast<ShotPairBits3>(scaled);
             ray.delta = std::bit_cast<ShotPairBits3>(direction);
         }
 
-        struct Category { float fraction{1.0f}; Word index{}; };
+        struct Category {
+            float fraction{1.0f};
+            Word index{};
+        };
+
         std::array<Category, 7> hits{};
         Word selected = 7;
         bool first = false;
@@ -371,21 +404,27 @@ class PlayerReplay final : public ResolverHistoryEffects {
             throw std::invalid_argument("invalid resolver trace rows");
         for (auto row = begin; row != end; row += 64u) {
             const auto category = read_word(row + 0x38u);
-            if (selected != 7 && selected != category) break;
-            if (first && category >= 3) break;
-            if (category >= hits.size()) throw std::out_of_range("invalid replay category");
+            if (selected != 7 && selected != category)
+                break;
+            if (first && category >= 3)
+                break;
+            if (category >= hits.size())
+                throw std::out_of_range("invalid replay category");
             const auto box = read_word(row + 0x30u);
             const auto bone = read_word(box);
             if (bone >= read_word(entity + 0x2920u))
                 throw std::out_of_range("resolver trace bone outside bank");
-            auto matrix = get<Matrix>(matrices + bone*48u);
-            if (!prepared) matrix = compose_resolver_row_ordinary(matrix, get<Matrix>(row), origin, factor);
+            auto matrix = get<Matrix>(matrices + bone * 48u);
+            if (!prepared)
+                matrix = compose_resolver_row_ordinary(matrix, get<Matrix>(row), origin, factor);
             auto& current = hits[category];
-            const auto fraction = clip_resolver_hitbox_ordinary(ray, matrix, bytes(box, 0x34u),
-                                                               current.fraction);
-            if (!fraction) continue;
+            const auto fraction =
+                clip_resolver_hitbox_ordinary(ray, matrix, bytes(box, 0x34u), current.fraction);
+            if (!fraction)
+                continue;
             current = {*fraction, read_word(row + 0x34u)};
-            if (!category) first = true;
+            if (!category)
+                first = true;
             else if (!first || category > 2 || !(current.fraction >= hits[0].fraction))
                 selected = category;
         }
@@ -393,17 +432,19 @@ class PlayerReplay final : public ResolverHistoryEffects {
         // intact. Adding the zero offset changes a negative-zero start.
         // A hit reconstructs the endpoint with the original unscaled ray.
         // Metadata comes from set[index], not the geometry pointer at row+30.
-        if (selected == 7 && first) selected = 0;
+        if (selected == 7 && first)
+            selected = 0;
         const bool found = selected != 7;
         const auto fraction = found ? hits[selected].fraction : 1.0f;
         Vec endpoint;
         for (unsigned i = 0; i < 3; ++i)
-            endpoint[i] = found ? delta[i]*fraction + start[i] : delta[i] + (start[i] + 0.0f);
+            endpoint[i] = found ? delta[i] * fraction + start[i] : delta[i] + (start[i] + 0.0f);
         Word group{};
         if (found) {
             const auto index = hits[selected].index;
-            if (index >= read_word(set + 4)) throw std::out_of_range("resolver hitbox metadata");
-            group = read_word(set + read_word(set + 8) + index*0x44u + 4);
+            if (index >= read_word(set + 4))
+                throw std::out_of_range("resolver hitbox metadata");
+            group = read_word(set + read_word(set + 8) + index * 0x44u + 4);
         }
         return {std::bit_cast<ShotPairBits3>(endpoint), group, found ? entity : 0u};
     }
@@ -412,8 +453,8 @@ class PlayerReplay final : public ResolverHistoryEffects {
         const auto box = collision();
         const auto origin = get<Vec>(entity + 0xA0u);
         ResolverTraceModel model{};
-        model.solid_type = read_byte(box+0x22u);
-        model.solid_flags = get<std::uint16_t>(box+0x20u);
+        model.solid_type = read_byte(box + 0x22u);
+        model.solid_flags = get<std::uint16_t>(box + 0x20u);
         if (model.solid_type == 5 && !(model.solid_flags & 1))
             return trace_resolver_player_ordinary(request, model);
         if (model.solid_type == 2 && !(model.solid_flags & 1))
@@ -425,9 +466,10 @@ class PlayerReplay final : public ResolverHistoryEffects {
                 if (studio) {
                     const auto index = get<std::int32_t>(field(0x424F4ABCu));
                     if (get<std::int32_t>(studio + 0xACu) >= index) {
-                        const auto set = studio + read_word(studio + 0xB0u) +
-                                         static_cast<Word>(index)*12u;
-                        if (read_word(set + 4)) return trace_rows(request, rows, set, studio);
+                        const auto set =
+                            studio + read_word(studio + 0xB0u) + static_cast<Word>(index) * 12u;
+                        if (read_word(set + 4))
+                            return trace_rows(request, rows, set, studio);
                     }
                 }
             }
@@ -468,21 +510,24 @@ class PlayerReplay final : public ResolverHistoryEffects {
     // caller-owned monotonic range substitutes for the process allocator.
     void grow_insert_414babe0(Word descriptor, Word end, ShotPairBits2 pair) override {
         const auto old = read_word(descriptor);
-        if (end < old || (end - old) % 8u) throw std::invalid_argument("invalid history vector");
+        if (end < old || (end - old) % 8u)
+            throw std::invalid_argument("invalid history vector");
         const auto size = (end - old) / 8u;
-        const auto capacity = std::max(size + 1u, size + size/2u);
-        if (capacity >= 0x1FFFFFFCu) throw std::length_error("resolver history vector overflow");
+        const auto capacity = std::max(size + 1u, size + size / 2u);
+        if (capacity >= 0x1FFFFFFCu)
+            throw std::length_error("resolver history vector overflow");
         const bool large = capacity >= 0x200u;
         const auto needed = capacity * 8u + (large ? 0x23u : 0u);
         const auto base = allocate(needed, 1);
         const auto dest = large ? (base + 0x23u) & ~31u : base;
-        if (large) write_word(dest - 4, base);
-        put(dest + size*8u, pair);
-        const auto previous = bytes(old, size*8u);
-        std::copy(previous.begin(), previous.end(), bytes(dest, size*8u).begin());
+        if (large)
+            write_word(dest - 4, base);
+        put(dest + size * 8u, pair);
+        const auto previous = bytes(old, size * 8u);
+        std::copy(previous.begin(), previous.end(), bytes(dest, size * 8u).begin());
         write_word(descriptor, dest);
-        write_word(descriptor + 4, dest + (size+1u)*8u);
-        write_word(descriptor + 8, dest + capacity*8u);
+        write_word(descriptor + 4, dest + (size + 1u) * 8u);
+        write_word(descriptor + 8, dest + capacity * 8u);
     }
 
 public:
@@ -493,28 +538,31 @@ public:
         write_byte(rows - 0x28u, 0);
         const auto wrapper = read_word(field(0x424F4AE8u));
         const auto studio = wrapper ? read_word(wrapper) : 0;
-        if (!studio) return;
+        if (!studio)
+            return;
         // 413529BD..41352D0B initializes the correction fields in the
         // same record. A subsequent 414B53F0 consumes this cached state.
         ResolverMatrixModel model{};
         model.model.studio = tail(studio);
         std::array<std::int32_t, 128> parents{};
-        if (get<std::int32_t>(wrapper+0x50) > 0) {
-            const auto count = read_word(studio+0x9C);
-            if (count > parents.size()) throw std::out_of_range("invalid replay hierarchy");
-            const auto src = bytes(read_word(wrapper+0x44), count*4u);
-            if (count) std::memcpy(parents.data(), src.data(), src.size());
+        if (get<std::int32_t>(wrapper + 0x50) > 0) {
+            const auto count = read_word(studio + 0x9C);
+            if (count > parents.size())
+                throw std::out_of_range("invalid replay hierarchy");
+            const auto src = bytes(read_word(wrapper + 0x44), count * 4u);
+            if (count)
+                std::memcpy(parents.data(), src.data(), src.size());
             model.parents = std::span(parents).first(count);
         }
         const auto bones = resolver_correction_bones_ordinary(model);
-        put(rows-0x24, bones.head);
-        put(rows-0x20, bones.spine);
-        put(rows-0x1C, bones.ankles);
-        put(rows-0x10, bones.weighted);
+        put(rows - 0x24, bones.head);
+        put(rows - 0x20, bones.spine);
+        put(rows - 0x1C, bones.ankles);
+        put(rows - 0x10, bones.weighted);
         const auto index = get<std::int32_t>(field(0x424F4ABCu));
         if (index < 0 || get<std::int32_t>(studio + 0xACu) < index)
             throw std::out_of_range("invalid replay hitbox set");
-        const auto set = studio + read_word(studio + 0xB0u) + static_cast<Word>(index)*12u;
+        const auto set = studio + read_word(studio + 0xB0u) + static_cast<Word>(index) * 12u;
         const auto count = static_cast<Word>(std::max(0, get<std::int32_t>(set + 4)));
         auto base = read_word(rows);
         const auto limit = read_word(rows + 8);
@@ -525,10 +573,10 @@ public:
         if (capacity < count) {
             // Same final capacity as repeated append at 414F3B40.
             while (capacity < count)
-                capacity = std::min(0x3FFFFFFu, std::max(capacity + 1u, capacity + capacity/2u));
-            base = allocate(capacity*64u, capacity >= 64 ? 32u : 16u);
+                capacity = std::min(0x3FFFFFFu, std::max(capacity + 1u, capacity + capacity / 2u));
+            base = allocate(capacity * 64u, capacity >= 64 ? 32u : 16u);
             write_word(rows, base);
-            write_word(rows + 8, base + capacity*64u);
+            write_word(rows + 8, base + capacity * 64u);
         }
         // 414F3EC0 orders by signed category then original hitbox index.
         // Emit each category in that order directly. The unused +3C
@@ -537,8 +585,9 @@ public:
         auto end = base;
         for (Word group = 0; group < 7; ++group) {
             for (Word i = 0; i < count; ++i) {
-                const auto hitbox = first + i*0x44u;
-                if (row_category(read_word(hitbox + 4)) != group) continue;
+                const auto hitbox = first + i * 0x44u;
+                if (row_category(read_word(hitbox + 4)) != group)
+                    continue;
                 put(end, row_rotation(get<Vec>(hitbox + 0x24u)));
                 write_word(end + 0x30u, hitbox);
                 write_word(end + 0x34u, i);
@@ -558,7 +607,8 @@ public:
         position(saved.angles, saved.origin);
         bounds(saved.minimum, saved.maximum);
         const auto size = matrix_size();
-        if (!captured || size > saved_size) throw std::out_of_range("short saved resolver pose");
+        if (!captured || size > saved_size)
+            throw std::out_of_range("short saved resolver pose");
         const auto dest = bytes(read_word(entity + 0x2914u), size);
         std::copy_n(saved.matrices.begin(), size, dest.begin());
     }
@@ -570,13 +620,20 @@ void prepare_resolver_replay_rows_ordinary(ShotPairEntity entity, ResolverReplay
     PlayerReplay(storage, entity).prepare_rows();
 }
 
-bool resolver_angle_changes_bounds_ordinary(std::uint16_t flags, std::uint8_t type,
-                                           std::uint8_t mode) {
-    if (flags & 0x100u) return true;
+bool resolver_angle_changes_bounds_ordinary(std::uint16_t flags, std::uint8_t type, std::uint8_t mode) {
+    if (flags & 0x100u)
+        return true;
     switch (mode) {
-    case 0: case 1: case 6: return !(flags & 0x40u) && type != 0 && type != 2;
-    case 3: case 5: case 7: return false;
-    default: return true;
+        case 0:
+        case 1:
+        case 6:
+            return !(flags & 0x40u) && type != 0 && type != 2;
+        case 3:
+        case 5:
+        case 7:
+            return false;
+        default:
+            return true;
     }
 }
 
@@ -584,24 +641,26 @@ float resolver_bounds_radius_ordinary(Vec minimum, Vec maximum) {
     const auto x = maximum[0] - minimum[0];
     const auto y = maximum[1] - minimum[1];
     const auto z = maximum[2] - minimum[2];
-    return std::sqrt((x*x + y*y) + z*z) * 0.5f;
+    return std::sqrt((x * x + y * y) + z * z) * 0.5f;
 }
 
-ShotPairTraceResult trace_resolver_replay_ordinary(
-    const ShotPairTraceRequest& request, ResolverReplayStorage& storage) {
-    if (request.ray.is_ray != 1 || request.ray.transform_token || request.ray.extents != ShotPairBits3{} ||
-        request.ray.start_offset != ShotPairBits3{} || request.mask != 0x4600400Bu || !request.expected_entity)
+ShotPairTraceResult trace_resolver_replay_ordinary(const ShotPairTraceRequest& request,
+                                                   ResolverReplayStorage& storage) {
+    if (request.ray.is_ray != 1 || request.ray.transform_token ||
+        request.ray.extents != ShotPairBits3{} || request.ray.start_offset != ShotPairBits3{} ||
+        request.mask != 0x4600400Bu || !request.expected_entity)
         throw std::invalid_argument("unsupported resolver replay request");
     PlayerReplay replay(storage, request.expected_entity);
     ResolverHistoryEffects& effects = replay;
     return effects.trace(request);
 }
 
-std::optional<ResolverHistoryResult> update_resolver_replay_ordinary(
-    const ResolverHistoryInput& input, ResolverReplayStorage& storage) {
+std::optional<ResolverHistoryResult> update_resolver_replay_ordinary(const ResolverHistoryInput& input,
+                                                                     ResolverReplayStorage& storage) {
     PlayerReplay replay(storage, input.entity);
     const auto result = update_resolver_history_ordinary(input, replay);
-    if (result) replay.restore();
+    if (result)
+        replay.restore();
     return result;
 }
 

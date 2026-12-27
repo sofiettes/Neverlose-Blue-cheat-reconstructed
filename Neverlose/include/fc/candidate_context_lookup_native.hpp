@@ -14,15 +14,16 @@ struct CandidateContextGeneratorComponents;
 class CandidateContextLookupNativeEffects {
 public:
     virtual ~CandidateContextLookupNativeEffects() = default;
-    virtual std::uint32_t entity_virtual0c_from_target(std::uint32_t receiver,
-        std::uint32_t table, std::uint32_t target, std::uint32_t index,
-        const CandidateNativePrimitiveCallContext&) = 0;
-    virtual std::uint8_t actor_virtual278_al_from_target(std::uint32_t receiver,
-        std::uint32_t table, std::uint32_t target,
-        const CandidateNativePrimitiveCallContext&) = 0;
-    virtual std::uint32_t actor_network_virtual28_from_target(std::uint32_t receiver,
-        std::uint32_t table, std::uint32_t target,
-        const CandidateNativePrimitiveCallContext&) = 0;
+    virtual std::uint32_t entity_virtual0c_from_target(std::uint32_t receiver, std::uint32_t table,
+                                                       std::uint32_t target, std::uint32_t index,
+                                                       const CandidateNativePrimitiveCallContext&) = 0;
+    virtual std::uint8_t
+    actor_virtual278_al_from_target(std::uint32_t receiver, std::uint32_t table, std::uint32_t target,
+                                    const CandidateNativePrimitiveCallContext&) = 0;
+    virtual std::uint32_t
+    actor_network_virtual28_from_target(std::uint32_t receiver, std::uint32_t table,
+                                        std::uint32_t target,
+                                        const CandidateNativePrimitiveCallContext&) = 0;
 };
 
 // Full selected lookup entry and GP/stack path. ECX and [entryESP+4] are actual
@@ -31,8 +32,10 @@ public:
 // RET4. Current returned ESP/register data drives each subsequent instruction.
 // Fixed-page SIMD integer reduction has no FP arithmetic; this route projects
 // its exact loads and GP result, not a shared outgoing SIMD/condition state.
-void find_candidate_history_with_abi_baseline_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateEntryCollectionEffects&, CandidateContextLookupNativeEffects&,
-    CandidateContextGeneratorComponents&, WrapperInstructionOperands&);
+void find_candidate_history_with_abi_baseline_ordinary(const CandidateNativeCallBoundary&,
+                                                       CandidateNativeAbiState&,
+                                                       CandidateEntryCollectionEffects&,
+                                                       CandidateContextLookupNativeEffects&,
+                                                       CandidateContextGeneratorComponents&,
+                                                       WrapperInstructionOperands&);
 } // namespace fc

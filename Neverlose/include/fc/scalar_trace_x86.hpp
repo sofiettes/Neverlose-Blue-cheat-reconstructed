@@ -24,11 +24,11 @@ public:
     static constexpr std::size_t trace_bytes = 0x54;
 
     std::uint32_t point_contents(const PointScalarBits3& point, std::uint32_t mask,
-                                PointScalarToken* entity_output = nullptr);
-    void trace_ray(const PointScalarActorRay& ray, std::uint32_t mask,
-                   PointScalarToken filter, std::span<std::uint8_t> output);
-    void clip_ray_to_entity(const PointScalarActorRay& ray, std::uint32_t mask,
-                            PointScalarToken entity, std::span<std::uint8_t> output);
+                                 PointScalarToken* entity_output = nullptr);
+    void trace_ray(const PointScalarActorRay& ray, std::uint32_t mask, PointScalarToken filter,
+                   std::span<std::uint8_t> output);
+    void clip_ray_to_entity(const PointScalarActorRay& ray, std::uint32_t mask, PointScalarToken entity,
+                            std::span<std::uint8_t> output);
 
 private:
     void* engine_trace_{};

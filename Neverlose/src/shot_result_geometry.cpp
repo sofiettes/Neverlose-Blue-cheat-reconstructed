@@ -37,10 +37,9 @@ __m128 negative(__m128 value) noexcept {
 
 } // namespace
 
-bool shot_result_geometry_predicate(
-    const ShotResultGeometryVector3& point,
-    const ShotResultGeometryVector3& first_impact,
-    const ShotResultGeometryVector3& last_impact) noexcept {
+bool shot_result_geometry_predicate(const ShotResultGeometryVector3& point,
+                                    const ShotResultGeometryVector3& first_impact,
+                                    const ShotResultGeometryVector3& last_impact) noexcept {
     const auto zero = _mm_setzero_ps();
     const auto one = _mm_set_ss(1.0f);
     const auto first_xy = xy(first_impact);
@@ -50,8 +49,7 @@ bool shot_result_geometry_predicate(
 
     // First length has a different native grouping: (y*y + z*z) + x*x.
     const auto delta_squares_xy = _mm_mul_ps(delta_xy, delta_xy);
-    const auto delta_y_plus_z = _mm_add_ss(lane_y(delta_squares_xy),
-                                         _mm_mul_ss(delta_z, delta_z));
+    const auto delta_y_plus_z = _mm_add_ss(lane_y(delta_squares_xy), _mm_mul_ss(delta_z, delta_z));
     const auto delta_length = scalar_sqrt(_mm_add_ss(delta_y_plus_z, delta_squares_xy));
     const auto divisor = _mm_add_ss(delta_length, _mm_set_ss(0x1p-23f));
     const auto scale = _mm_div_ss(_mm_set_ss(4096.0f), divisor);
@@ -62,8 +60,7 @@ bool shot_result_geometry_predicate(
     // CMPNEQSS is true for unordered lengths as well as nonzero lengths.
     // The explicit mask reproduces the observed zero-denominator fallback.
     const auto nonzero = _mm_cmpneq_ss(scaled_length, zero);
-    const auto denominator = _mm_or_ps(_mm_and_ps(nonzero, scaled_length),
-                                        _mm_andnot_ps(nonzero, one));
+    const auto denominator = _mm_or_ps(_mm_and_ps(nonzero, scaled_length), _mm_andnot_ps(nonzero, one));
     const auto reciprocal = _mm_div_ss(one, denominator);
     const auto normal_xy = _mm_mul_ps(scaled_xy, _mm_shuffle_ps(reciprocal, reciprocal, 0));
     const auto normal_z = _mm_mul_ss(scaled_z, reciprocal);
@@ -83,19 +80,18 @@ bool shot_result_geometry_predicate(
     } else if (_mm_ucomigt_ss(projection, scaled_length) != 0) {
         const auto end_xy = _mm_add_ps(first_xy, scaled_xy);
         const auto end_z = _mm_add_ss(first_z, scaled_z);
-        selected_distance = negative(distance(_mm_sub_ps(point_xy, end_xy),
-                                               _mm_sub_ss(point_z, end_z)));
+        selected_distance =
+            negative(distance(_mm_sub_ps(point_xy, end_xy), _mm_sub_ss(point_z, end_z)));
     } else {
-        const auto closest_xy = _mm_add_ps(first_xy,
-            _mm_mul_ps(normal_xy, _mm_shuffle_ps(projection, projection, 0)));
+        const auto closest_xy =
+            _mm_add_ps(first_xy, _mm_mul_ps(normal_xy, _mm_shuffle_ps(projection, projection, 0)));
         const auto closest_z = _mm_add_ss(first_z, _mm_mul_ss(normal_z, projection));
-        selected_distance = distance(_mm_sub_ps(point_xy, closest_xy),
-                                     _mm_sub_ss(point_z, closest_z));
+        selected_distance = distance(_mm_sub_ps(point_xy, closest_xy), _mm_sub_ss(point_z, closest_z));
     }
 
     const auto above_one = _mm_cmplt_ss(one, selected_distance);
-    const auto below_max = _mm_cmplt_ss(selected_distance,
-        _mm_set_ss(std::numeric_limits<float>::max()));
+    const auto below_max =
+        _mm_cmplt_ss(selected_distance, _mm_set_ss(std::numeric_limits<float>::max()));
     const auto result = _mm_and_ps(above_one, below_max);
     return (_mm_cvtsi128_si32(_mm_castps_si128(result)) & 1) != 0;
 }

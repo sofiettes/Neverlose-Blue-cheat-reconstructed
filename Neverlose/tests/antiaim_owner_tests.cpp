@@ -13,13 +13,19 @@
 namespace {
 using namespace fc;
 int checks = 0;
+
 void check(bool value, int line) {
     ++checks;
-    if (!value) throw std::runtime_error("anti-aim check failed at line " + std::to_string(line));
+    if (!value)
+        throw std::runtime_error("anti-aim check failed at line " + std::to_string(line));
 }
+
 #define CHECK(value) check((value), __LINE__)
 
-struct Fixture final : AntiAimOwnerEffects, AntiAimSideEffects, AntiAimHiddenEffects, AntiAimCadenceEffects {
+struct Fixture final : AntiAimOwnerEffects,
+                       AntiAimSideEffects,
+                       AntiAimHiddenEffects,
+                       AntiAimCadenceEffects {
     AntiAimSettings c;
     AntiAimState s;
     AntiAimFrame f;
@@ -33,6 +39,7 @@ struct Fixture final : AntiAimOwnerEffects, AntiAimSideEffects, AntiAimHiddenEff
     std::size_t next_draw{}, next_sample{};
     int drops{}, histories{}, current{}, side_queries{}, refreshes{};
     bool fail{};
+
     Fixture() {
         c.enabled = true;
         c.yaw = AntiAimYaw::Static;
@@ -45,49 +52,85 @@ struct Fixture final : AntiAimOwnerEffects, AntiAimSideEffects, AntiAimHiddenEff
     }
 
     AntiAimResult run() { return anti_aim_owner(s, cmd, c, f, w, *this); }
+
     std::uint8_t read_flag(AntiAimVetoFlag) override { return 0; }
+
     void write_published_byte(std::uint8_t x) override { writes.push_back(x); }
+
     bool environment_matches() override { return true; }
-    void command(std::string_view x) override { CHECK(x == "drop"); ++drops; }
+
+    void command(std::string_view x) override {
+        CHECK(x == "drop");
+        ++drops;
+    }
+
     void seed(std::uint32_t value) override { seeds.push_back(value); }
+
     void random_seed(std::uint32_t value) override { seed(value); }
+
     std::int32_t random_int(std::int32_t low, std::int32_t high) override {
         const auto n = draws.at(next_draw++);
         CHECK(n >= low && n <= high);
         return n;
     }
+
     float random_float(float low, float high) override {
-        if (fail) throw std::domain_error("draw failed");
+        if (fail)
+            throw std::domain_error("draw failed");
         const auto x = samples.at(next_sample++);
         CHECK(low == -static_cast<float>(std::abs(c.amount)) && high == -low);
         return x;
     }
-    AntiAimSideEffects& sides() override { ++side_queries; return *this; }
+
+    AntiAimSideEffects& sides() override {
+        ++side_queries;
+        return *this;
+    }
+
     bool reuse_yaw() override { return s.interaction; }
+
     void refresh_targets() override { ++refreshes; }
+
     std::optional<AntiAimPosition> target() override {
-        if (c.freestanding) return std::nullopt;
+        if (c.freestanding)
+            return std::nullopt;
         return AntiAimPosition{0, 100, 0};
     }
+
     AntiAimPosition local_origin() override { return {}; }
+
     bool nested_active() override { return false; }
+
     float view_offset_z() override { return 60; }
+
     float hull_fraction(AntiAimPosition, AntiAimPosition, float) override { return 1; }
+
     bool prepare_probes() override { return false; }
+
     std::uint32_t contents(AntiAimPosition) override { return 0; }
+
     AntiAimSideTrace trace(const AntiAimSideProbe&) override { return {}; }
+
     float radians(double y, double x) override { return static_cast<float>(std::atan2(y, x)); }
+
     AntiAimAngles* previous(std::uint32_t stamp) override {
         const auto i = stamp - f.sequence - 1u;
-        if (fail) throw std::domain_error("previous failed");
+        if (fail)
+            throw std::domain_error("previous failed");
         return i == 1 ? nullptr : &prior.at(static_cast<std::size_t>(i));
     }
+
     void finish(AntiAimAngles, AntiAimAngles&, bool historical) override {
-        if (historical) ++histories;
-        else ++current;
+        if (historical)
+            ++histories;
+        else
+            ++current;
     }
+
     bool hidden() { return hidden_anti_aim(s, cmd, c, f, timing, *this); }
+
     CadenceTrace trace_inputs() override { return {}; }
+
     bool test_pair(const CadencePair&, const CadencePair&, const CadenceVector&) override {
         return false;
     }
@@ -111,8 +154,8 @@ void use_radius() {
 
 void angle_limit() {
     for (int mask = 0; mask < 64; ++mask) {
-        AntiAimModeInputs mode{mask & 1, mask & 2, mask & 4, mask & 8,
-                               (mask & 16) ? 6 : 0, (mask & 32) != 0};
+        AntiAimModeInputs mode{mask & 1,        mask & 2, mask & 4, mask & 8, (mask & 16) ? 6 : 0,
+                               (mask & 32) != 0};
         const bool low = (mask & 3) ? (mask & 4) != 0 : true;
         const bool high = (mask & 24) != 16;
         CHECK(anti_aim_angle_mode(mode) == (low && high && mask >= 32));
@@ -361,7 +404,11 @@ void random_modes() {
     t.fail = true;
     ++t.f.sequence;
     t.draws.push_back(5);
-    try { t.run(); CHECK(false); } catch (const std::domain_error&) {}
+    try {
+        t.run();
+        CHECK(false);
+    } catch (const std::domain_error&) {
+    }
     CHECK(t.s.random_stamp == t.f.sequence && t.s.random_offset == 55);
     t.c.amount = 0;
     ++t.f.sequence;
@@ -517,13 +564,17 @@ void consumers() {
     t.fail = true;
     t.s.hidden_yaw = 10.0f;
     t.s.hidden_pitch = 20.0f;
-    try { t.hidden(); CHECK(false); } catch (const std::domain_error&) {}
+    try {
+        t.hidden();
+        CHECK(false);
+    } catch (const std::domain_error&) {
+    }
     CHECK(!t.s.hidden_yaw && t.s.hidden_pitch);
     reset_anti_aim_overrides(t.s, 1);
     CHECK(t.s.hidden_pitch && t.s.extended_pitch);
     reset_anti_aim_overrides(t.s, 0);
-    CHECK(!t.s.hidden_pitch && !t.s.extended_pitch && !t.s.extended_yaw &&
-          !t.s.extended_roll && !t.s.saved_extended);
+    CHECK(!t.s.hidden_pitch && !t.s.extended_pitch && !t.s.extended_yaw && !t.s.extended_roll &&
+          !t.s.saved_extended);
 }
 
 void cadence_join() {
@@ -585,7 +636,11 @@ void feedback_join() {
     t.f.target_entry = feedback.selected(t.f.target_index);
     CHECK(t.run().body_write && !t.s.inverter_active && t.cmd.angles.yaw == -120);
     t.f.target_index = 65;
-    try { t.run(); CHECK(false); } catch (const std::out_of_range&) {}
+    try {
+        t.run();
+        CHECK(false);
+    } catch (const std::out_of_range&) {
+    }
     t.s.inverter_stamp = t.f.stamp;
     t.s.inverter_request = true;
     CHECK(t.run().body_write && t.s.inverter_active);
@@ -614,11 +669,14 @@ void drop_and_cache() {
         AntiAimAngles original{15, 5, 6}, other{}, observed{};
         int reads{};
         bool switch_object{};
+
         AntiAimAngles& actor_angles() override {
             return (++reads == 2 && switch_object) ? other : original;
         }
+
         void invoke() override { observed = original; }
     } backend;
+
     t.f.writable = true;
     t.f.published = 0;
     save_anti_aim_yaw(t.s, t.f, t.cmd);

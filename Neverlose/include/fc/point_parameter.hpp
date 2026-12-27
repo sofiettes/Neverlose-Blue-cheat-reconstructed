@@ -29,6 +29,7 @@ public:
 // FLD32 and a caller's FSTP32.
 // No exception unwinding, runtime initialization or alternate control modes.
 std::uint32_t calculate_point_parameter_ordinary(PointScalarToken identifier,
-    PointScalarToken parameters, std::uint32_t option, PointParameterInputs& inputs);
+                                                 PointScalarToken parameters, std::uint32_t option,
+                                                 PointParameterInputs& inputs);
 
 } // namespace fc

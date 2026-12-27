@@ -1,7 +1,8 @@
 std::size_t ordinary_success_requests{}, constructed_success_requests{};
+
 void normal_suite() {
     constructed = false;
-    for (const auto &profile : sse_lit::NormalProfiles)
+    for (const auto& profile : sse_lit::NormalProfiles)
         for (bool observed : {false, true}) {
             active_id = std::string(profile.id);
             Case c(profile);
@@ -11,6 +12,7 @@ void normal_suite() {
             ordinary_success_requests += c.numeric.requests.size();
         }
 }
+
 Mutation mutation_named(std::string_view id) {
     if (id == "CURRENT_CALLBACK_RETVAL_AND_ESI")
         return Mutation::CallbackValue;
@@ -22,9 +24,10 @@ Mutation mutation_named(std::string_view id) {
         return Mutation::DecoderCapture;
     throw std::runtime_error("unknown frozen constructed profile");
 }
+
 void constructed_suite() {
     constructed = true;
-    for (const auto &profile : sse_lit::ConstructedProfiles)
+    for (const auto& profile : sse_lit::ConstructedProfiles)
         for (bool observed : {false, true}) {
             active_id = std::string(profile.id);
             Case c(normal_named(profile.base), mutation_named(profile.id));
@@ -36,9 +39,10 @@ void constructed_suite() {
             constructed_success_requests += c.numeric.requests.size();
         }
 }
+
 void failure_suite() {
     constructed = true;
-    for (const auto &profile : sse_lit::FailureProfiles)
+    for (const auto& profile : sse_lit::FailureProfiles)
         for (bool observed : {false, true}) {
             active_id = std::string(profile.id);
             Case c(normal_named(profile.base), Mutation::None, &profile);
@@ -50,11 +54,12 @@ void failure_suite() {
         }
     constructed = false;
 }
+
 void coverage() {
     const std::set<U> expected(sse_lit::OriginalRows.begin(), sse_lit::OriginalRows.end());
     const std::set<std::pair<U, U>> edges(sse_lit::OriginalEdges.begin(), sse_lit::OriginalEdges.end());
     std::set<U> numeric_expected;
-    for (const auto &site : sse_lit::NumericSites)
+    for (const auto& site : sse_lit::NumericSites)
         numeric_expected.insert(site.pc);
     check(normal_modes == std::array<std::size_t, 2>{41, 41} &&
               constructed_modes == std::array<std::size_t, 2>{132, 132},
@@ -79,7 +84,8 @@ void coverage() {
     std::cout << "normal rows=" << normal_rows.size() << "/147 edges=" << normal_edges.size()
               << "/167 numeric_sites=" << normal_numeric_sites.size() << "/23\n";
     std::cout << "normal ordinary=" << normal_modes[0] << " observed=" << normal_modes[1]
-              << " constructed ordinary=" << constructed_modes[0] << " observed=" << constructed_modes[1]
+              << " constructed ordinary=" << constructed_modes[0]
+              << " observed=" << constructed_modes[1]
               << " successful_own_requests=" << ordinary_success_requests + constructed_success_requests
               << '\n';
     std::cout << "native_fld64=" << pool.fld64 << " native_fstp64=" << pool.fstp64
@@ -88,18 +94,21 @@ void coverage() {
               << " admission_instructions=" << pool.admissions
               << " original_external_target_execution=0\n";
 }
-void trace_parent(U pc, CandidateNativeAbiState &, CandidateNativeFpState &,
-                  CandidateNativeConditionState &) {
+
+void trace_parent(U pc, CandidateNativeAbiState&, CandidateNativeFpState&,
+                  CandidateNativeConditionState&) {
     if (parent_trace)
         parent_trace(pc);
 }
-void trace_handler(U pc, CandidateNativeAbiState &, CandidateNativeFpState &,
-                   CandidateNativeConditionState &) {
+
+void trace_handler(U pc, CandidateNativeAbiState&, CandidateNativeFpState&,
+                   CandidateNativeConditionState&) {
     if (child_trace)
         child_trace(pc);
 }
-void trace_context(U pc, CandidateNativeAbiState &, CandidateNativeFpState &,
-                   CandidateNativeConditionState &, const CandidateNativeCallBoundary &) {
+
+void trace_context(U pc, CandidateNativeAbiState&, CandidateNativeFpState&,
+                   CandidateNativeConditionState&, const CandidateNativeCallBoundary&) {
     if (child_trace)
         child_trace(pc);
 }

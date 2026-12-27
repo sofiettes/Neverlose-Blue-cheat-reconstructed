@@ -16,37 +16,58 @@ using Ref = ResolverStudioRef;
 using Model = ResolverStudioModel;
 using Pose = ResolverStudioPose;
 
-float scalar(Word value) { return std::bit_cast<float>(value); }
-Word bits(float value) { return std::bit_cast<Word>(value); }
-I integer(View v, std::size_t offset) { return std::bit_cast<I>(get(v, offset)); }
-float real(View v, std::size_t offset) { return scalar(get(v, offset)); }
+float scalar(Word value) {
+    return std::bit_cast<float>(value);
+}
+
+Word bits(float value) {
+    return std::bit_cast<Word>(value);
+}
+
+I integer(View v, std::size_t offset) {
+    return std::bit_cast<I>(get(v, offset));
+}
+
+float real(View v, std::size_t offset) {
+    return scalar(get(v, offset));
+}
+
 I small(View v, std::size_t offset) {
     require_size(v, offset, 2);
     std::int16_t result;
     std::memcpy(&result, v.data() + offset, 2);
     return result;
 }
-template<class T, std::size_t N>
-const T& checked(std::span<const T, N> values, std::size_t index) {
-    if (index >= values.size()) throw std::out_of_range("resolver studio index");
+
+template <class T, std::size_t N> const T& checked(std::span<const T, N> values, std::size_t index) {
+    if (index >= values.size())
+        throw std::out_of_range("resolver studio index");
     return values[index];
 }
-Word at(const Ref& ref, std::size_t offset) { return get(ref.studio, ref.offset + offset); }
-float value(const Ref& ref, std::size_t offset) { return scalar(at(ref, offset)); }
+
+Word at(const Ref& ref, std::size_t offset) {
+    return get(ref.studio, ref.offset + offset);
+}
+
+float value(const Ref& ref, std::size_t offset) {
+    return scalar(at(ref, offset));
+}
 
 // 1036B600, 1024DB80 and 1036B690. Only the sequence and clip accessors
 // substitute local row zero on an invalid index. Pose indices are direct.
-Ref descriptor(const Model& m, std::span<const ResolverStudioIndex> table, I index,
-               Word count_offset, Word stride) {
+Ref descriptor(const Model& m, std::span<const ResolverStudioIndex> table, I index, Word count_offset,
+               Word stride) {
     ResolverStudioIndex source{0, index};
     if (!m.groups.empty()) {
-        if (count_offset == 0xBC && static_cast<Word>(index) >= table.size()) index = 0;
+        if (count_offset == 0xBC && static_cast<Word>(index) >= table.size())
+            index = 0;
         source = checked(table, static_cast<Word>(index));
     }
     const auto v = source.group == 0 ? m.studio : checked(m.groups, source.group).studio;
     const auto count = integer(v, count_offset);
     if (source.index < 0 || source.index >= count) {
-        if (count <= 0 || count_offset == 0x12C) throw std::out_of_range("resolver studio descriptor");
+        if (count <= 0 || count_offset == 0x12C)
+            throw std::out_of_range("resolver studio descriptor");
         source.index = 0;
     }
     const auto start = get(v, count_offset + 4) + static_cast<Word>(source.index) * stride;
@@ -55,24 +76,30 @@ Ref descriptor(const Model& m, std::span<const ResolverStudioIndex> table, I ind
 }
 
 std::size_t sequence_count(const Model& m) {
-    if (!m.groups.empty()) return m.sequences.size();
+    if (!m.groups.empty())
+        return m.sequences.size();
     return m.studio.empty() ? 0u : static_cast<Word>(std::max(0, integer(m.studio, 0xBC)));
 }
 
 I master_pose(const Model& m, Word group, I index) {
-    if (index == -1 || m.groups.empty()) return index;
+    if (index == -1 || m.groups.empty())
+        return index;
     return checked(checked(m.groups, group).poses, static_cast<Word>(index));
 }
 
-float clamped(float x) { return x < 0 ? 0.0f : x > 1 ? 1.0f : x; }
+float clamped(float x) {
+    return x < 0 ? 0.0f : x > 1 ? 1.0f : x;
+}
 
 // 107DE2B0. The keyed branch searches in physical parameter units. The
 // uniform branch first transforms both sequence endpoints into pose space.
 ResolverStudioAxis axis(const Model& m, const Ref& seq, Pose pose, Word d) {
-    if (d > 1) throw std::out_of_range("resolver blend dimension");
+    if (d > 1)
+        throw std::out_of_range("resolver blend dimension");
     const auto local = integer(seq.studio, seq.offset + 0x4C + d * 4);
     const auto key = master_pose(m, seq.group, local);
-    if (key == -1) return {};
+    if (key == -1)
+        return {};
     const auto p = descriptor(m, m.poses, key, 0x12C, 20);
     const auto lo = value(p, 8), hi = value(p, 12), loop = value(p, 16);
     float x = checked(pose, static_cast<Word>(key));
@@ -87,10 +114,12 @@ ResolverStudioAxis axis(const Model& m, const Ref& seq, Pose pose, Word d) {
         const float first = (value(seq, 0x54 + d * 4) - lo) * scale;
         const float last = (value(seq, 0x5C + d * 4) - lo) * scale;
         const float u = clamped((x - first) / (last - first));
-        if (n <= 2) return {0, u};
+        if (n <= 2)
+            return {0, u};
         const auto across = static_cast<float>(n - 1) * u;
         I i = _mm_cvttss_si32(_mm_set_ss(across));
-        if (i == n - 1) i = n - 2;
+        if (i == n - 1)
+            i = n - 2;
         return {i, across - static_cast<float>(i)};
     }
     const auto physical = (hi - lo) * x + lo;
@@ -99,7 +128,8 @@ ResolverStudioAxis axis(const Model& m, const Ref& seq, Pose pose, Word d) {
     for (;;) {
         const float a = value(seq, offset);
         const float u = (physical - a) / (value(seq, offset + 4) - a);
-        if (!(u > 1) || n <= 2 || i >= n - 2) return {i, clamped(u)};
+        if (!(u > 1) || n <= 2 || i >= n - 2)
+            return {i, clamped(u)};
         offset += 4;
         ++i;
     }
@@ -129,14 +159,19 @@ Clips blend(const Model& m, const Ref& seq, Pose pose) {
 float rate(const Clips& clips) {
     float hz = 0;
     for (const auto& clip : clips) {
-        if (!(clip.weight > 0)) continue;
+        if (!(clip.weight > 0))
+            continue;
         const auto frames = integer(clip.studio, clip.offset + 16);
-        if (frames > 1) hz += (value(clip, 8) / static_cast<float>(frames - 1)) * clip.weight;
+        if (frames > 1)
+            hz += (value(clip, 8) / static_cast<float>(frames - 1)) * clip.weight;
     }
     return hz;
 }
 
-struct Position { Vec point{}; float yaw{}; };
+struct Position {
+    Vec point{};
+    float yaw{};
+};
 
 // 107E0100. Each finished segment supplies an absolute endpoint. The active
 // segment uses an integral of linearly varying speed, even at the last frame.
@@ -152,11 +187,13 @@ Position position(const Ref& clip, float cycle) {
             const float t = (frame - previous) / (end - previous);
             const float initial = value(clip, row + 8);
             const float length = ((value(clip, row + 12) - initial) * 0.5f * t + initial) * t;
-            for (Word j = 0; j < 3; ++j) out.point[j] += value(clip, row + 20 + 4 * j) * length;
+            for (Word j = 0; j < 3; ++j)
+                out.point[j] += value(clip, row + 20 + 4 * j) * length;
             out.yaw = value(clip, row + 16) * t + (1 - t) * out.yaw;
             break;
         }
-        for (Word j = 0; j < 3; ++j) out.point[j] = value(clip, row + 32 + 4 * j);
+        for (Word j = 0; j < 3; ++j)
+            out.point[j] = value(clip, row + 32 + 4 * j);
         out.yaw = value(clip, row + 16);
         previous = end;
     }
@@ -167,7 +204,8 @@ Vec movement(const Clips& clips, bool& moved) {
     Vec out{};
     moved = false;
     for (const auto& clip : clips) {
-        if (clip.weight == 0 || !at(clip, 0x14)) continue;
+        if (clip.weight == 0 || !at(clip, 0x14))
+            continue;
         moved = true;
         const auto a = position(clip, 0), b = position(clip, 1);
         const float radians = -a.yaw * scalar(0x3C8EFA35u);
@@ -196,19 +234,21 @@ Vec movement(const Clips& clips, bool& moved) {
 
 // Both 107DFCC0 and 107E0370 mix only the directly referenced sequence.
 // The animation weight at +9C belongs to the parent sequence.
-template<class Mix>
-void layers(const Model& m, const Ref& seq, Pose pose, Mix mix) {
+template <class Mix> void layers(const Model& m, const Ref& seq, Pose pose, Mix mix) {
     const auto count = integer(seq.studio, seq.offset + 0x94);
     for (I i = 0; i < count; ++i) {
         const auto layer = seq.offset + at(seq, 0x98) + 24u * i;
         const auto flags = get(seq.studio, layer + 4);
         if ((flags & 0x1000) || !(flags & 0x4000) || real(seq.studio, layer + 8) != 0 ||
-            real(seq.studio, layer + 20) != 0) continue;
+            real(seq.studio, layer + 20) != 0)
+            continue;
         auto index = small(seq.studio, layer);
-        if (!m.groups.empty()) index = checked(checked(m.groups, seq.group).sequences, static_cast<Word>(index));
+        if (!m.groups.empty())
+            index = checked(checked(m.groups, seq.group).sequences, static_cast<Word>(index));
         const auto sub = resolver_sequence_ordinary(m, index);
         const auto key = master_pose(m, sub.group, small(seq.studio, layer + 2));
-        if (key == -1) continue;
+        if (key == -1)
+            continue;
         const auto p = descriptor(m, m.poses, key, 0x12C, 20);
         const auto lo = value(p, 8);
         const auto x = (value(p, 12) - lo) * checked(pose, static_cast<Word>(key)) + lo;
@@ -220,7 +260,8 @@ void layers(const Model& m, const Ref& seq, Pose pose, Mix mix) {
             w = square * 3 - square * 2 * w;
         }
         w *= value(seq, at(seq, 0x9C));
-        if (w != 0) mix(blend(m, sub, pose), w);
+        if (w != 0)
+            mix(blend(m, sub, pose), w);
     }
 }
 } // namespace
@@ -234,23 +275,27 @@ ResolverStudioAxis resolver_blend_axis_ordinary(const Model& m, I sequence, Pose
 }
 
 Clips resolver_sequence_blend_ordinary(const Model& m, I sequence, Pose pose) {
-    if (static_cast<Word>(sequence) >= sequence_count(m)) return {};
+    if (static_cast<Word>(sequence) >= sequence_count(m))
+        return {};
     return blend(m, resolver_sequence_ordinary(m, sequence), pose);
 }
 
 float resolver_sequence_rate_ordinary(const Model& m, I sequence, Pose pose) {
-    if (m.studio.empty()) return 0;
+    if (m.studio.empty())
+        return 0;
     const auto seq = resolver_sequence_ordinary(m, sequence);
     auto result = rate(resolver_sequence_blend_ordinary(m, sequence, pose));
     layers(m, seq, pose, [&](const Clips& clips, float weight) {
         const float sub = rate(clips);
-        if (sub != 0) result += (sub - result) * weight;
+        if (sub != 0)
+            result += (sub - result) * weight;
     });
     return result;
 }
 
 Vec resolver_sequence_motion_ordinary(const Model& m, I sequence, Pose pose) {
-    if (static_cast<Word>(sequence) >= sequence_count(m)) return {};
+    if (static_cast<Word>(sequence) >= sequence_count(m))
+        return {};
     if (m.groups.empty() && get(m.studio, 0x150))
         throw UnsupportedResolverSamplePath("missing loaded virtual studio groups");
     const auto seq = resolver_sequence_ordinary(m, sequence);
@@ -258,33 +303,57 @@ Vec resolver_sequence_motion_ordinary(const Model& m, I sequence, Pose pose) {
     auto result = movement(blend(m, seq, pose), moved);
     layers(m, seq, pose, [&](const Clips& clips, float weight) {
         const auto sub = movement(clips, moved);
-        if (moved) for (Word j = 0; j < 3; ++j) result[j] += (sub[j] - result[j]) * weight;
+        if (moved)
+            for (Word j = 0; j < 3; ++j)
+                result[j] += (sub[j] - result[j]) * weight;
     });
     return result;
 }
 
-ResolverStudioSamples::ResolverStudioSamples(Word token, const Model& model) : token_(token), model_(model) {}
-Word ResolverStudioSamples::state_41b70930(Word actor) { return read_word(actor + 0x9960); }
+ResolverStudioSamples::ResolverStudioSamples(Word token, const Model& model)
+    : token_(token), model_(model) {
+}
+
+Word ResolverStudioSamples::state_41b70930(Word actor) {
+    return read_word(actor + 0x9960);
+}
+
 float ResolverStudioSamples::sequence_41b65a10(Word actor, Word token, Word sequence) {
-    if (token != token_) throw UnsupportedResolverSamplePath("unbound resolver studio");
+    if (token != token_)
+        throw UnsupportedResolverSamplePath("unbound resolver studio");
     std::array<float, 24> pose{};
-    for (Word i = 0; i < pose.size(); ++i) pose[i] = scalar(read_word(actor + 0x2778 + i * 4));
+    for (Word i = 0; i < pose.size(); ++i)
+        pose[i] = scalar(read_word(actor + 0x2778 + i * 4));
     return resolver_sequence_rate_ordinary(model_, std::bit_cast<I>(sequence), pose);
 }
+
 void ResolverStudioSamples::vector_41b74940(Word, Word token, Word sequence,
-    std::array<float, 24>& parameters, Vec& output) {
+                                            std::array<float, 24>& parameters, Vec& output) {
     output = {};
-    if (token != token_) throw UnsupportedResolverSamplePath("unbound resolver studio");
+    if (token != token_)
+        throw UnsupportedResolverSamplePath("unbound resolver studio");
     output = resolver_sequence_motion_ordinary(model_, std::bit_cast<I>(sequence), parameters);
 }
+
 std::uint16_t ResolverStudioSamples::classify_float_bits(Word x) {
     const auto exponent = x & 0x7F800000u;
-    if (exponent == 0x7F800000u) return (x & 0x7FFFFFu) ? 2 : 1;
+    if (exponent == 0x7F800000u)
+        return (x & 0x7FFFFFu) ? 2 : 1;
     return exponent ? 0xFFFF : (x & 0x7FFFFFu) ? 0xFFFE : 0;
 }
-Word ResolverStudioSamples::fmod_return_bits(double x, double y) { return bits(static_cast<float>(std::fmod(x, y))); }
-Word ResolverStudioSamples::atan2_return_bits(double y, double x) { return bits(static_cast<float>(std::atan2(y, x))); }
-Word ResolverStudioSamples::power_return_bits(double x, double y) { return bits(static_cast<float>(std::pow(x, y))); }
+
+Word ResolverStudioSamples::fmod_return_bits(double x, double y) {
+    return bits(static_cast<float>(std::fmod(x, y)));
+}
+
+Word ResolverStudioSamples::atan2_return_bits(double y, double x) {
+    return bits(static_cast<float>(std::atan2(y, x)));
+}
+
+Word ResolverStudioSamples::power_return_bits(double x, double y) {
+    return bits(static_cast<float>(std::pow(x, y)));
+}
+
 double ResolverStudioSamples::acos_return(double value) {
 #if defined(_MSC_VER) && defined(_M_IX86)
     // The pinned CRT's 42047673..42047681 path forms the ordinate

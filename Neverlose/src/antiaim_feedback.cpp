@@ -17,8 +17,10 @@ using Word = std::uint32_t;
 class EventData final : public recovered::BruteforceStateData {
 public:
     EventData(Word index, Word& reference, Word& selected, std::optional<std::int32_t> draw)
-        : reference_key_(recovered::bruteforce_slot(context, index, recovered::bruteforce_reference_offset)),
-          selected_key_(recovered::bruteforce_slot(context, index, recovered::bruteforce_selected_offset)),
+        : reference_key_(
+              recovered::bruteforce_slot(context, index, recovered::bruteforce_reference_offset)),
+          selected_key_(
+              recovered::bruteforce_slot(context, index, recovered::bruteforce_selected_offset)),
           reference_(reference), selected_(selected), draw_(draw) {}
 
     Word word(Word key) override {
@@ -46,8 +48,10 @@ private:
     const std::optional<std::int32_t> draw_;
 
     Word& slot(Word key) {
-        if (key == reference_key_) return reference_;
-        if (key == selected_key_) return selected_;
+        if (key == reference_key_)
+            return reference_;
+        if (key == selected_key_)
+            return selected_;
         throw std::logic_error("unexpected anti-aim feedback key");
     }
 };
@@ -69,18 +73,25 @@ std::uint32_t AntiAimFeedback::reference(std::int32_t index) const {
 
 AntiAimFeedbackResult AntiAimFeedback::bullet_fire(const AntiAimBulletFire& event) {
     constexpr auto mask = recovered::option_bit(recovered::BodyYawOption::AntiBruteforce);
-    if (!event.body_yaw || (event.options & mask) == 0) return Result::Disabled;
-    if (event.record_index >= 64) return Result::InvalidRecord;
+    if (!event.body_yaw || (event.options & mask) == 0)
+        return Result::Disabled;
+    if (event.record_index >= 64)
+        return Result::InvalidRecord;
     // UCOMISS/JAE rejects equality but lets an unordered distance through.
-    if (std::fabs(event.segment_distance) >= 45.0f) return Result::OutsideSegment;
-    if (!event.shooter_present || !event.shooter_predicate) return Result::IneligibleEntity;
+    if (std::fabs(event.segment_distance) >= 45.0f)
+        return Result::OutsideSegment;
+    if (!event.shooter_present || !event.shooter_predicate)
+        return Result::IneligibleEntity;
     check_entity_index(event.shooter_index, event.maximum_index);
     const float pitch = recovered::normalize_rotation_pass(event.local_pitch - event.shot_pitch);
     const float yaw = recovered::normalize_rotation_pass(event.local_yaw - event.shot_yaw);
     // The native ±89 pitch clamp cannot change the ±45 decision.
-    if (std::fabs(pitch) >= 45.0f || std::fabs(yaw) >= 45.0f) return Result::OutsideAngles;
-    if (!event.parameters_present) return Result::MissingParameters;
-    if (!(event.scalar > 0.0f)) return Result::NonpositiveScalar;
+    if (std::fabs(pitch) >= 45.0f || std::fabs(yaw) >= 45.0f)
+        return Result::OutsideAngles;
+    if (!event.parameters_present)
+        return Result::MissingParameters;
+    if (!(event.scalar > 0.0f))
+        return Result::NonpositiveScalar;
 
     const auto index = event.record_index + 1u;
     EventData data(index, reference_[index], selected_[index], std::nullopt);
@@ -95,7 +106,8 @@ AntiAimFeedbackResult AntiAimFeedback::bullet_fire(const AntiAimBulletFire& even
 
 AntiAimFeedbackResult AntiAimFeedback::player_hurt(const AntiAimPlayerHurt& event) {
     // Unlike bullet_fire, there is no local option-bit check at the hurt gate.
-    if (!event.body_yaw) return Result::Disabled;
+    if (!event.body_yaw)
+        return Result::Disabled;
     if (!event.attacker || !event.victim || event.victim != event.local || !event.attacker_predicate)
         return Result::IneligibleEntity;
     check_entity_index(event.checked_index, event.maximum_index);

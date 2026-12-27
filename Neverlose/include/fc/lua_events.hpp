@@ -5,6 +5,7 @@ extern "C" {
 #include <cstdint>
 #include <memory>
 #include "fc/voice_call.hpp"
+
 namespace fc {
 // A session isolates channel/message state for one active call, including nested
 // Lua calls. The non-owning factory binding must outlive the installed Lua state.
@@ -14,6 +15,7 @@ public:
     virtual ~LuaVoiceCallBackend() = default;
     virtual std::unique_ptr<VoiceCallTransport> create_session() = 0;
 };
+
 // Call only within a protected Lua boundary. Installs a bounded reconstructed
 // Event namespace in the optional candidate, not a complete historical Lua API.
 void install_event_candidate(lua_State* state, LuaVoiceCallBackend* voice_backend = nullptr) noexcept;

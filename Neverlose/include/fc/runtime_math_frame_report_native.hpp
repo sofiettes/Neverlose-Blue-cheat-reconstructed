@@ -9,12 +9,12 @@ enum class RuntimeMathFrameReportNativeEvidenceCallee : std::uint32_t {
 };
 
 class RuntimeMathFrameReportNativeUnresolvedCallBindings {
-  public:
+public:
     virtual ~RuntimeMathFrameReportNativeUnresolvedCallBindings() = default;
     // Only the actual CALL at 4202751F. The seven physical child formals
     // and current stack remain in the checked joint-entry context.
     virtual void unresolved_direct_call(RuntimeMathFrameReportNativeEvidenceCallee,
-                                        const CandidateNativeMathReporterContext &actual_call) = 0;
+                                        const CandidateNativeMathReporterContext& actual_call) = 0;
 };
 
 // Ordinary source entry: fourteen rows /35 bytes, six incoming DWORD
@@ -24,16 +24,16 @@ class RuntimeMathFrameReportNativeUnresolvedCallBindings {
 // feed ADD ESP,1Ch, POP EBP and plain RET; no cleanup fallback is assumed.
 // The legacy overload supplies lower outcomes. The source overload below
 // enters the recovered lower reporter; live runtime adoption remains separate.
-void report_runtime_math_frame_42027506_ordinary(const CandidateNativeCallBoundary &,
-                                                 CandidateNativeAbiState &, CandidateNativeFpState &,
-                                                 CandidateNativeConditionState &,
-                                                 RuntimeMathFrameReportNativeUnresolvedCallBindings &);
+void report_runtime_math_frame_42027506_ordinary(const CandidateNativeCallBoundary&,
+                                                 CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                 CandidateNativeConditionState&,
+                                                 RuntimeMathFrameReportNativeUnresolvedCallBindings&);
 
 // Required lower-source route. The actual CALL at4202751F enters the ordinary
 // record reporter on the same state and child-owned RET, before any old opaque
 // joint. The caller supplies only the lower components, with no legacy binding.
-void report_runtime_math_frame_42027506_ordinary(const CandidateNativeCallBoundary &,
-                                                 CandidateNativeAbiState &, CandidateNativeFpState &,
-                                                 CandidateNativeConditionState &,
-                                                 RuntimeMathRecordReportNativeComponents &);
+void report_runtime_math_frame_42027506_ordinary(const CandidateNativeCallBoundary&,
+                                                 CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                 CandidateNativeConditionState&,
+                                                 RuntimeMathRecordReportNativeComponents&);
 } // namespace fc

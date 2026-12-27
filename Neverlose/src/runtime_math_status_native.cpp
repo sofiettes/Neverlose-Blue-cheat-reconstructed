@@ -10,11 +10,11 @@ using U = std::uint32_t;
 using R = CandidateNativeRegister;
 using Op = CandidateNativeFpOpcode;
 
-[[noreturn]] void reject(const char *reason) {
+[[noreturn]] void reject(const char* reason) {
     throw UnsupportedCandidateNativeAbiPath(reason);
 }
 
-void push_register(CandidateNativeAbiState &cpu, R source) {
+void push_register(CandidateNativeAbiState& cpu, R source) {
     const auto stack = cpu.reg(R::Esp);
     const auto value = cpu.reg(source);
     const U captured_stack = stack.read();
@@ -22,9 +22,9 @@ void push_register(CandidateNativeAbiState &cpu, R source) {
     cpu.push_word_with_captured_esp(captured_stack, captured_value);
 }
 
-void instruction(U site, Op opcode, CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-                 CandidateNativeConditionState &conditions,
-                 const RuntimeMathStatusNativeComponents &components) {
+void instruction(U site, Op opcode, CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                 CandidateNativeConditionState& conditions,
+                 const RuntimeMathStatusNativeComponents& components) {
     CandidateNativeFpInstruction request{};
     request.opcode = opcode;
     if (opcode == Op::Wait && components.wait_42044965)
@@ -49,11 +49,11 @@ void instruction(U site, Op opcode, CandidateNativeAbiState &cpu, CandidateNativ
 }
 } // namespace
 
-void query_runtime_math_status_4204495f_ordinary(const CandidateNativeCallBoundary &call,
-                                                 CandidateNativeAbiState &cpu,
-                                                 CandidateNativeFpState &fp,
-                                                 CandidateNativeConditionState &conditions,
-                                                 const RuntimeMathStatusNativeComponents &components) {
+void query_runtime_math_status_4204495f_ordinary(const CandidateNativeCallBoundary& call,
+                                                 CandidateNativeAbiState& cpu,
+                                                 CandidateNativeFpState& fp,
+                                                 CandidateNativeConditionState& conditions,
+                                                 const RuntimeMathStatusNativeComponents& components) {
     (void)cpu.primitive_context(call);
     if (cpu.reg(R::Esp).read() != call.entry_esp)
         reject("math status entry ESP differs from its issued CALL");

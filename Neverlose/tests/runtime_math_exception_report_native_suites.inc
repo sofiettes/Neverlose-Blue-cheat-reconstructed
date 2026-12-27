@@ -1,25 +1,28 @@
-void run_success(const Profile &profile, bool observed) {
+void run_success(const Profile& profile, bool observed) {
     active_id = std::string(profile.id);
     Case c(profile);
     c.enter();
     c.run(observed);
     c.complete(observed);
 }
+
 void normal_suite() {
     constructed = false;
-    for (const auto &profile : exception27529_lit::NormalProfiles)
+    for (const auto& profile : exception27529_lit::NormalProfiles)
         for (bool observed : {false, true})
             run_success(profile, observed);
 }
+
 void constructed_suite() {
     constructed = true;
-    for (const auto &profile : exception27529_lit::ConstructedNormalProfiles)
+    for (const auto& profile : exception27529_lit::ConstructedNormalProfiles)
         for (bool observed : {false, true})
             run_success(profile, observed);
 }
+
 void failure_suite() {
     constructed = true;
-    for (const auto &profile : exception27529_lit::FailureProfiles)
+    for (const auto& profile : exception27529_lit::FailureProfiles)
         for (bool observed : {false, true}) {
             active_id = std::string(profile.id);
             Case c(profile, true);
@@ -27,24 +30,25 @@ void failure_suite() {
             bool caught = false, lower_failure = false;
             try {
                 c.run(observed);
-            } catch (const AuthoredLowerFailure &) {
+            } catch (const AuthoredLowerFailure&) {
                 caught = true;
                 lower_failure = true;
-            } catch (const UnsupportedCandidateNativeAbiPath &) {
+            } catch (const UnsupportedCandidateNativeAbiPath&) {
                 caught = true;
             }
             check(caught, "every declared failing profile reaches a source/input/actual lower failure");
             c.verify_failure(observed, lower_failure);
         }
 }
+
 void coverage() {
     const std::set<U> expected_rows(exception27529_lit::OriginalRows.begin(),
                                     exception27529_lit::OriginalRows.end());
     std::set<std::pair<U, U>> expected_edges;
-    for (const auto &edge : exception27529_lit::OriginalEdges)
+    for (const auto& edge : exception27529_lit::OriginalEdges)
         expected_edges.insert({edge.from, edge.to});
     std::set<U> expected_calls;
-    for (const auto &call : exception27529_lit::OriginalCalls)
+    for (const auto& call : exception27529_lit::OriginalCalls)
         expected_calls.insert(call.site);
     const std::set<U> expected_returns(exception27529_lit::OriginalReturns.begin(),
                                        exception27529_lit::OriginalReturns.end());
@@ -59,10 +63,11 @@ void coverage() {
     check(normal_modes == std::array<U, 2>{54u, 54u} &&
               constructed_modes == std::array<U, 2>{105u, 105u},
           "exact ordinary/observed attempt distribution108normal+16constructednormal+194failures");
-    const auto &want = exception27529_lit::ExpectedInstructions;
+    const auto& want = exception27529_lit::ExpectedInstructions;
     check(total.fldcw_native == want.fldcw_native && total.fldcw_requests == want.fldcw_requests &&
               total.fld64_native == want.fld64_native && total.fld64_requests == want.fld64_requests &&
-              total.software_wait == want.software_wait && total.software_fnstcw == want.software_fnstcw,
+              total.software_wait == want.software_wait &&
+              total.software_fnstcw == want.software_fnstcw,
           "exact upfront318-attempt instruction count gate");
     check(native.instructions == 328u && native.instructions == total.fldcw_native + total.fld64_native,
           "exact existing native arms328, no constructor admissions or other opcodes");

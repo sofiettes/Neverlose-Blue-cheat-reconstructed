@@ -13,18 +13,22 @@ std::size_t length(std::string_view text) {
     return result;
 }
 }
+
 ConfigDocument ConfigDocument::parse(std::string_view input) {
     ConfigDocument result;
-    if (input.empty()) return result;
+    if (input.empty())
+        return result;
     if (input.size() > max_bytes || !input.starts_with("FCFG/1\n"))
         throw std::invalid_argument("expected experimental FCFG/1 document");
     input.remove_prefix(7);
     while (!input.empty()) {
         const auto line = input.find('\n');
-        if (line == std::string_view::npos) throw std::invalid_argument("missing record header");
+        if (line == std::string_view::npos)
+            throw std::invalid_argument("missing record header");
         const auto header = input.substr(0, line);
         const auto space = header.find(' ');
-        if (space == std::string_view::npos) throw std::invalid_argument("invalid record header");
+        if (space == std::string_view::npos)
+            throw std::invalid_argument("invalid record header");
         const auto key_size = length(header.substr(0, space));
         const auto value_size = length(header.substr(space + 1));
         input.remove_prefix(line + 1);
@@ -39,6 +43,7 @@ ConfigDocument ConfigDocument::parse(std::string_view input) {
     }
     return result;
 }
+
 std::string ConfigDocument::serialize() const {
     std::string result = "FCFG/1\n";
     for (const auto& [key, value] : fields) {
@@ -48,7 +53,8 @@ std::string ConfigDocument::serialize() const {
         result += key;
         result += value;
         result += '\n';
-        if (result.size() > max_bytes) throw std::length_error("config exceeds size limit");
+        if (result.size() > max_bytes)
+            throw std::length_error("config exceeds size limit");
     }
     return result;
 }

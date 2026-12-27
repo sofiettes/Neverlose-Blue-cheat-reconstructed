@@ -7,21 +7,24 @@
 
 namespace fc {
 class NativePowerSharedNativeOrigins : public RuntimePowerInputNativeOrigins,
-    public RuntimePowerSpecialNativeOrigins, public RuntimePowerReportNativeOrigins {
+                                       public RuntimePowerSpecialNativeOrigins,
+                                       public RuntimePowerReportNativeOrigins {
 public:
     // One reached-site lookup satisfies all three exact child interfaces and
     // the main computational x87 sites. Evidence addresses are never runtime
     // instruction pointers. Source supplies current memory tokens separately.
-    virtual CandidateNativeFpInstructionOrigin origin_for_x87_instruction(
-        std::uint32_t evidence_instruction) const override = 0;
+    virtual CandidateNativeFpInstructionOrigin
+    origin_for_x87_instruction(std::uint32_t evidence_instruction) const override = 0;
 };
+
 class NativePowerSharedNativeEffects : public RuntimePowerReportNativeEffects {
 public:
     // The SSE error tail owns its actual CALL and argument construction. This
     // is the unresolved reporter algorithm, not a complete power result.
     virtual void report_420454d7(const CandidateNativePrimitiveEntry&,
-        const CandidateNativeFpReadView& immutable_entry_fp) = 0;
+                                 const CandidateNativeFpReadView& immutable_entry_fp) = 0;
 };
+
 struct NativePowerSharedNativeComponents {
     NativePowerSharedNativeEffects& effects;
     CandidateNativeFpInstructionBackend& numeric;
@@ -39,8 +42,8 @@ struct NativePowerSharedNativeComponents {
 // actual shared CPU/FP/conditions, live checked tables and ST0/plain RET.
 // Individual instruction and retained reporter contracts remain required.
 // Full numerical/source acceptance awaits its dedicated tests and review.
-void evaluate_native_power_42032780_with_abi_ordinary(
-    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
-    CandidateNativeFpState&, CandidateNativeConditionState&,
-    NativePowerSharedNativeComponents&);
+void evaluate_native_power_42032780_with_abi_ordinary(const CandidateNativeCallBoundary&,
+                                                      CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                      CandidateNativeConditionState&,
+                                                      NativePowerSharedNativeComponents&);
 } // namespace fc

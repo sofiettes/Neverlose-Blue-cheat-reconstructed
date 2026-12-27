@@ -26,8 +26,7 @@ public:
 // The selected MOVSS value before the native local spill and FLD. Signaling
 // NaNs remain signaling in this raw data result. The same initialized-cache
 // and lazy-read requirements as the return projection below apply.
-std::uint32_t point_scale_load_bits_ordinary(PointScalarToken actor,
-    PointScaleEffects& effects);
+std::uint32_t point_scale_load_bits_ordinary(PointScalarToken actor, PointScaleEffects& effects);
 
 // Masked-nearest FLD DWORD followed by the observed caller FSTP DWORD, without
 // claiming FP-status/trap parity. Kept separate so native raw spill bytes can
@@ -42,7 +41,6 @@ std::uint32_t point_scale_fstp32_bits_ordinary(std::uint32_t raw_bits) noexcept;
 // Return is the observed FLD binary32 then caller FSTP binary32 value: finite
 // values/infinities/signed zeros retain bits, signaling NaNs are quieted. This
 // does not reproduce FP status, traps, native fault/SEH or other ST0 consumers.
-std::uint32_t point_scale_return_bits_ordinary(PointScalarToken actor,
-    PointScaleEffects& effects);
+std::uint32_t point_scale_return_bits_ordinary(PointScalarToken actor, PointScaleEffects& effects);
 
 } // namespace fc

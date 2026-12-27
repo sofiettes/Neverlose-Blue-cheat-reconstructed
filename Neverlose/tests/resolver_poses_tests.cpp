@@ -24,6 +24,7 @@ void check(bool pass, int line) {
         throw std::runtime_error("resolver pose test failure");
     }
 }
+
 #define CHECK(expr) check((expr), __LINE__)
 
 Word read(const Bytes& data, std::size_t offset) {
@@ -49,8 +50,7 @@ void seeds() {
     CHECK(resolver_yaw_seed(1, 99, &history) == -179);
     CHECK(resolver_yaw_seed(2, 99, &history) == 179);
     CHECK(resolver_yaw_seed(3, 99, &history) == 5);
-    history = {-360, std::numeric_limits<float>::quiet_NaN(),
-              -std::numeric_limits<float>::infinity()};
+    history = {-360, std::numeric_limits<float>::quiet_NaN(), -std::numeric_limits<float>::infinity()};
     CHECK(std::signbit(resolver_yaw_seed(1, 0, &history).value()));
     CHECK(std::bit_cast<Word>(resolver_yaw_seed(2, 0, &history).value()) == 0);
     CHECK(std::bit_cast<Word>(resolver_yaw_seed(3, 0, &history).value()) == 0);
@@ -181,8 +181,10 @@ void packing() {
     ResolverPoseInputs in{};
     for (Word mode = 0; mode < 4; ++mode) {
         auto& snapshot = in.snapshots[mode];
-        for (Word i = 0; i < 48; ++i) snapshot.pose[i] = 1000 + mode * 100 + i;
-        for (Word i = 0; i < 5; ++i) snapshot.state80[i] = 2000 + mode * 10 + i;
+        for (Word i = 0; i < 48; ++i)
+            snapshot.pose[i] = 1000 + mode * 100 + i;
+        for (Word i = 0; i < 5; ++i)
+            snapshot.state80[i] = 2000 + mode * 10 + i;
     }
     in.snapshots[3].yaw = -30;
     for (Word flags = 0; flags < 32; ++flags) {
@@ -259,8 +261,8 @@ void publication() {
         Bytes entry(0x78C0, untouched);
         write(entry, 0xB0, 0x1201);
         publish_resolver_pose_banks(owner, entry, 2, enabled, collapsed, avail);
-        CHECK(read(entry, 0xB0) == (0x1201u | (sides ? 32u : 0u) |
-                                   (alt ? 64u : 0u) | (third ? 128u : 0u)));
+        CHECK(read(entry, 0xB0) ==
+              (0x1201u | (sides ? 32u : 0u) | (alt ? 64u : 0u) | (third ? 128u : 0u)));
         const auto verify = [&](Word offset, Word value, bool made) {
             CHECK(entry[offset] == (made ? static_cast<std::byte>(value) : untouched));
             CHECK(entry[offset + 95] == entry[offset]);
@@ -277,8 +279,8 @@ void publication() {
     // The second side copy fails. The first side survives without bit 20.
     bool threw = false;
     try {
-        publish_resolver_pose_banks(std::span(owner).first(0x4570), entry, 128,
-                                    true, false, {true, true, true});
+        publish_resolver_pose_banks(std::span(owner).first(0x4570), entry, 128, true, false,
+                                    {true, true, true});
     } catch (const std::out_of_range&) {
         threw = true;
     }

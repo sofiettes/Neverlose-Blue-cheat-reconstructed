@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+
 // Declared original selection, generated only from pinned saved artifact evidence.
 // Core SHA256: 682ce73b371349f87da6fd9365f8550e240dcdb97951e80445e70286275ad96e
 // Listing SHA256: 798348eca5e0ae659715031337cca96d251ee605cf29340dd8ba8d9c8260e206

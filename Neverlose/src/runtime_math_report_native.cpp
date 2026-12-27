@@ -19,56 +19,68 @@ using R = CandidateNativeRegister;
 using B = CandidateNativeFpBytes;
 using Op = CandidateNativeFpOpcode;
 constexpr U CF = 1, PF = 4, AF = 0x10, ZF = 0x40, SF = 0x80, OF = 0x800, All = 0x8D5;
-[[noreturn]] void unsupported(const char *reason) {
+
+[[noreturn]] void unsupported(const char* reason) {
     throw UnsupportedCandidateNativeAbiPath(reason);
 }
+
 // The ordinary control entry retains its existing constructor interface but
 // cannot reach either reporter. No dead external callback is exposed here.
 class RejectingControlReporters final : public CandidateNativeMathReporterEffects {
-  public:
-    void report_420454d7(const CandidateNativeMathReporterContext &) override {
+public:
+    void report_420454d7(const CandidateNativeMathReporterContext&) override {
         unsupported("math reporter control child reached an unrelated reporter");
     }
-    void report_42027064(const CandidateNativeMathReporterContext &) override {
+
+    void report_42027064(const CandidateNativeMathReporterContext&) override {
         unsupported("math reporter control child reached an unrelated reporter");
     }
-};
-struct ReportCommon {
-    RuntimeMathHandleNativeComponents &handle;
-    const RuntimeMathReportNativeOrigins &origins;
-    RuntimeMathHandlerDispatchNativeBindings &handlers;
-    const RuntimeMathErrorContextComposedSourceNativeComponents &error_context;
-};
-struct FrameBinding {
-    RuntimeMathReportNativeUnresolvedCallBindings &binding;
-};
-struct FrameSource {
-    RuntimeMathRecordReportNativeComponents &components;
 };
 
-void call_frame(FrameBinding route, const CandidateNativeCallBoundary &call,
-                CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-                CandidateNativeConditionState &flags) {
+struct ReportCommon {
+    RuntimeMathHandleNativeComponents& handle;
+    const RuntimeMathReportNativeOrigins& origins;
+    RuntimeMathHandlerDispatchNativeBindings& handlers;
+    const RuntimeMathErrorContextComposedSourceNativeComponents& error_context;
+};
+
+struct FrameBinding {
+    RuntimeMathReportNativeUnresolvedCallBindings& binding;
+};
+
+struct FrameSource {
+    RuntimeMathRecordReportNativeComponents& components;
+};
+
+void call_frame(FrameBinding route, const CandidateNativeCallBoundary& call,
+                CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                CandidateNativeConditionState& flags) {
     CandidateNativeOpaqueFpCall joint(call, cpu, fp, flags);
     route.binding.unresolved_call_42027506(joint.context());
     joint.complete();
 }
-void call_frame(FrameSource route, const CandidateNativeCallBoundary &call, CandidateNativeAbiState &cpu,
-                CandidateNativeFpState &fp, CandidateNativeConditionState &flags) {
+
+void call_frame(FrameSource route, const CandidateNativeCallBoundary& call,
+                CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                CandidateNativeConditionState& flags) {
     report_runtime_math_frame_42027506_ordinary(call, cpu, fp, flags, route.components);
 }
+
 template <class FrameRoute> class MathReportSource {
     const CandidateNativeCallBoundary call;
-    CandidateNativeAbiState &cpu;
-    CandidateNativeFpState &fp;
-    CandidateNativeConditionState &flags;
+    CandidateNativeAbiState& cpu;
+    CandidateNativeFpState& fp;
+    CandidateNativeConditionState& flags;
     const ReportCommon c;
     const FrameRoute frame;
     RejectingControlReporters rejecting;
 
     U g(R reg) { return cpu.reg(reg).read(); }
+
     void set(R reg, U value) { cpu.define_register(reg, value); }
+
     void copy(R destination, R source) { cpu.reg(destination) = cpu.reg(source); }
+
     B capture(U token, U count, bool stack) {
         const auto bytes =
             stack ? cpu.read_stack_bytes(token, count) : cpu.storage().read_bytes(token, count);
@@ -79,6 +91,7 @@ template <class FrameRoute> class MathReportSource {
         std::copy_n(bytes.begin(), count, value.bytes.begin());
         return value;
     }
+
     U load(U token, U count, bool stack) {
         const B bytes = capture(token, count, stack);
         U value = 0;
@@ -86,6 +99,7 @@ template <class FrameRoute> class MathReportSource {
             value |= U(bytes.bytes[k]) << (8u * k);
         return value;
     }
+
     void store(U token, U value, bool stack) {
         std::array<std::uint8_t, 4> bytes{};
         for (U k = 0; k < 4u; ++k)
@@ -95,12 +109,14 @@ template <class FrameRoute> class MathReportSource {
         else
             cpu.storage().write_bytes(token, bytes);
     }
+
     void store_reg(R base, U displacement, R source, bool stack) {
         // Snapshot both input slots before either callback-backed acquisition.
         const CandidateNativeDeferredWord address(cpu.reg(base)), value(cpu.reg(source));
         const U token = address.read() + displacement, captured = value.read();
         store(token, captured, stack);
     }
+
     void xor_regs(R destination, R source) {
         const CandidateNativeDeferredWord left(cpu.reg(destination)), right(cpu.reg(source));
         const U captured_left = left.read(), captured_right = right.read();
@@ -108,25 +124,30 @@ template <class FrameRoute> class MathReportSource {
         set(destination, value);
         logical(value);
     }
+
     void push_reg(R reg) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp)), source(cpu.reg(reg));
         const U captured_esp = stack.read(), value = source.read();
         cpu.push_word_with_captured_esp(captured_esp, value);
     }
+
     void push_value(U value) {
         const U captured_esp = g(R::Esp);
         cpu.push_word_with_captured_esp(captured_esp, value);
     }
+
     void push_memory(R base, U displacement, bool stack_operand) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp)), address(cpu.reg(base));
         const U captured_esp = stack.read(), token = address.read() + displacement;
         const U value = load(token, 4u, stack_operand);
         cpu.push_word_with_captured_esp(captured_esp, value);
     }
+
     void pop_reg(R reg) {
         const U value = cpu.pop_word();
         set(reg, value);
     }
+
     void logical(U value, U width = 32u) {
         const U mask = width == 32u ? 0xFFFFFFFFu : 0xFFu;
         value &= mask;
@@ -135,6 +156,7 @@ template <class FrameRoute> class MathReportSource {
                          ((std::popcount(value & 0xFFu) % 2 == 0) ? PF : 0),
                      AF});
     }
+
     U arithmetic(U left, U right, bool addition, U written = All) {
         const U value = addition ? left + right : left - right;
         const bool carry = addition ? W(left) + right > 0xFFFFFFFFu : left < right;
@@ -146,17 +168,21 @@ template <class FrameRoute> class MathReportSource {
         flags.apply({written, bits & written, 0});
         return value;
     }
+
     bool zero() { return (flags.read(ZF) & ZF) != 0; }
+
     void and_reg(R reg, U mask) {
         const U value = cpu.reg(reg).read_masked(mask) & mask;
         set(reg, value);
         logical(value);
     }
+
     void or_reg(R reg, U bits) {
         const U value = cpu.reg(reg).read_masked(~bits) | bits;
         set(reg, value);
         logical(value);
     }
+
     void instruction(U site, Op opcode, U token, U input, U output, bool stack) {
         CandidateNativeFpInstruction request{};
         request.opcode = opcode;
@@ -185,6 +211,7 @@ template <class FrameRoute> class MathReportSource {
             unsupported(
                 "math reporter FP exception delivered; native continuation is outside ordinary source");
     }
+
     void child(U site, U target) {
         const CandidateNativeDeferredWord stack(cpu.reg(R::Esp));
         const U captured_esp = stack.read();
@@ -218,15 +245,16 @@ template <class FrameRoute> class MathReportSource {
         }
     }
 
-  public:
-    MathReportSource(const CandidateNativeCallBoundary &issued, CandidateNativeAbiState &cpu,
-                     CandidateNativeFpState &fp, CandidateNativeConditionState &flags, ReportCommon c,
+public:
+    MathReportSource(const CandidateNativeCallBoundary& issued, CandidateNativeAbiState& cpu,
+                     CandidateNativeFpState& fp, CandidateNativeConditionState& flags, ReportCommon c,
                      FrameRoute frame)
         : call(issued), cpu(cpu), fp(fp), flags(flags), c(c), frame(frame) {
         (void)cpu.primitive_context(call);
         if (g(R::Esp) != call.entry_esp)
             unsupported("math reporter entry ESP differs from its issued CALL");
     }
+
     void run() {
         U pc = 0x42051423u;
         for (;;) {
@@ -663,17 +691,19 @@ template <class FrameRoute> class MathReportSource {
     }
 };
 } // namespace
-void report_runtime_math_42051423_ordinary(const CandidateNativeCallBoundary &call,
-                                           CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-                                           CandidateNativeConditionState &flags,
-                                           RuntimeMathReportNativeComponents &c) {
+
+void report_runtime_math_42051423_ordinary(const CandidateNativeCallBoundary& call,
+                                           CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                                           CandidateNativeConditionState& flags,
+                                           RuntimeMathReportNativeComponents& c) {
     const ReportCommon common{c.handle, c.origins, c.handlers, c.error_context};
     MathReportSource<FrameBinding>(call, cpu, fp, flags, common, FrameBinding{c.frame_report}).run();
 }
-void report_runtime_math_42051423_ordinary(const CandidateNativeCallBoundary &call,
-                                           CandidateNativeAbiState &cpu, CandidateNativeFpState &fp,
-                                           CandidateNativeConditionState &flags,
-                                           RuntimeMathReportFrameSourceNativeComponents &c) {
+
+void report_runtime_math_42051423_ordinary(const CandidateNativeCallBoundary& call,
+                                           CandidateNativeAbiState& cpu, CandidateNativeFpState& fp,
+                                           CandidateNativeConditionState& flags,
+                                           RuntimeMathReportFrameSourceNativeComponents& c) {
     const ReportCommon common{c.handle, c.origins, c.handlers, c.error_context};
     MathReportSource<FrameSource>(call, cpu, fp, flags, common, FrameSource{c.record_report}).run();
 }

@@ -9,12 +9,14 @@
 #include <set>
 #include <stdexcept>
 #include <vector>
+
 namespace fc {
-void report_runtime_math_record_420275c9_observed(const CandidateNativeCallBoundary &,
-                                                  CandidateNativeAbiState &, CandidateNativeFpState &,
-                                                  CandidateNativeConditionState &,
-                                                  RuntimeMathRecordReportNativeComponents &);
+void report_runtime_math_record_420275c9_observed(const CandidateNativeCallBoundary&,
+                                                  CandidateNativeAbiState&, CandidateNativeFpState&,
+                                                  CandidateNativeConditionState&,
+                                                  RuntimeMathRecordReportNativeComponents&);
 }
+
 namespace record_test {
 using namespace fc;
 using U = std::uint32_t;
@@ -29,26 +31,29 @@ using O = CandidateNativeFpOpcode;
 constexpr K cw{F::X87ControlWord, 0}, sw{F::X87StatusWord, 0}, tw{F::X87TagWord, 0};
 constexpr U Import = 0x420277F6u, Ret = 0x420278B9u, All = 0x8D5u;
 std::size_t checks{}, numeric_arms{}, status_arms{}, fnclex_arms{};
-const char *stage = "initial";
+const char* stage = "initial";
 bool constructed = false;
 std::array<std::size_t, 2> normal_modes{}, constructed_modes{};
 std::set<U> normal_rows, constructed_rows, normal_calls;
 std::set<std::pair<U, U>> normal_edges, constructed_edges;
 std::function<void(U)> active_trace;
-void check(bool value, const char *why) {
+
+void check(bool value, const char* why) {
     ++checks;
     if (!value)
         throw std::runtime_error(why);
 }
-template <class Fn> void rejected(Fn &&fn, const char *why) {
+
+template <class Fn> void rejected(Fn&& fn, const char* why) {
     bool hit = false;
     try {
         fn();
-    } catch (const UnsupportedCandidateNativeAbiPath &) {
+    } catch (const UnsupportedCandidateNativeAbiPath&) {
         hit = true;
     }
     check(hit, why);
 }
+
 B bits(W value, U count = 4) {
     B b{};
     b.size = std::uint8_t(count);
@@ -56,22 +61,27 @@ B bits(W value, U count = 4) {
         b.bytes[n] = n < 8 ? std::uint8_t(value >> (8u * n)) : std::uint8_t{0};
     return b;
 }
-std::span<const std::uint8_t> bytes(const B &b) {
+
+std::span<const std::uint8_t> bytes(const B& b) {
     return {b.bytes.data(), b.size};
 }
-W number(const B &b) {
+
+W number(const B& b) {
     W v = 0;
     for (U n = 0; n < b.size && n < 8; ++n)
         v |= W(b.bytes[n]) << (8u * n);
     return v;
 }
-bool same(const B &a, const B &b) {
+
+bool same(const B& a, const B& b) {
     return a.size == b.size && std::equal(a.bytes.begin(), a.bytes.begin() + a.size, b.bytes.begin());
 }
+
 struct Event {
     U site, at, count;
     bool write;
 };
+
 struct Memory final : CandidateStorageEffects {
     std::map<U, std::uint8_t> cells;
     std::vector<std::uint8_t> buffer;
@@ -79,9 +89,11 @@ struct Memory final : CandidateStorageEffects {
     U site{}, prefix{};
     std::optional<U> failed_site, short_site;
     std::function<void(U, U)> after_write;
+
     std::span<std::uint8_t> bind_bytes(U, U) override {
         throw UnsupportedCandidateNativeAbiPath("no unchecked record alias");
     }
+
     std::span<const std::uint8_t> read_bytes(U at, U count) override {
         events.push_back({site, at, count, false});
         buffer.clear();
@@ -94,6 +106,7 @@ struct Memory final : CandidateStorageEffects {
             buffer.pop_back();
         return buffer;
     }
+
     void write_bytes(U at, std::span<const std::uint8_t> value) override {
         events.push_back({site, at, U(value.size()), true});
         for (U n = 0; n < value.size(); ++n) {
@@ -105,34 +118,43 @@ struct Memory final : CandidateStorageEffects {
         if (action)
             action(at, U(value.size()));
     }
+
     void put(U at, W value, U count = 4) {
         auto b = bits(value, count);
         for (U n = 0; n < count; ++n)
             cells[at + n] = b.bytes[n];
     }
+
     W peek(U at, U count = 4) const {
         W v = 0;
         for (U n = 0; n < count; ++n)
             v |= W(cells.at(at + n)) << (8u * n);
         return v;
     }
+
     void erase(U at, U count = 4) {
         for (U n = 0; n < count; ++n)
             cells.erase(at + n);
     }
+
     U allocate_41da7b7c(U) override { throw UnsupportedCandidateNativeAbiPath("unused allocator"); }
+
     void copy_4200c9a0(U, U, U) override { throw UnsupportedCandidateNativeAbiPath("unused copy"); }
+
     void dispose_41da7be5(U, U) override { throw UnsupportedCandidateNativeAbiPath("unused disposal"); }
+
     void dispose_aligned_41da7bf3(U, U, U) override {
         throw UnsupportedCandidateNativeAbiPath("unused aligned disposal");
     }
 };
+
 struct Packet {
     CandidateNativeCallPhase identity{};
     std::map<R, U> gp;
     std::map<U, std::uint8_t> stack;
     std::map<F, B> fp;
 };
+
 struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
     std::optional<Packet> packet;
     std::vector<std::uint8_t> buffer;
@@ -140,22 +162,25 @@ struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
     std::vector<R> gp_queries;
     std::vector<std::pair<U, U>> stack_queries;
     std::vector<K> fp_queries;
-    const Packet &get(CandidateNativeCallPhase id) {
+
+    const Packet& get(CandidateNativeCallPhase id) {
         if (!packet || packet->identity != id)
             throw UnsupportedCandidateNativeAbiPath("missing exact import phase");
         return *packet;
     }
+
     U register_after_call(CandidateNativeCallPhase id, R reg) override {
         gp_queries.push_back(reg);
-        const auto &p = get(id);
+        const auto& p = get(id);
         if (!p.gp.contains(reg))
             throw UnsupportedCandidateNativeAbiPath("missing returned GP");
         return p.gp.at(reg);
     }
+
     std::span<const std::uint8_t> stack_bytes_after_call(CandidateNativeCallPhase id, U at,
                                                          U count) override {
         stack_queries.push_back({at, count});
-        const auto &p = get(id);
+        const auto& p = get(id);
         buffer.clear();
         for (U n = 0; n < count; ++n) {
             if (!p.stack.contains(at + n))
@@ -164,36 +189,43 @@ struct Inputs final : CandidateNativeAbiInputs, CandidateNativeFpInputs {
         }
         return buffer;
     }
+
     U exception_chain_head_at_entry() override {
         ++fs_queries;
         throw UnsupportedCandidateNativeAbiPath("unused FS0");
     }
+
     U exception_chain_head_after_call(CandidateNativeCallPhase) override {
         ++fs_queries;
         throw UnsupportedCandidateNativeAbiPath("unused FS0");
     }
+
     std::span<const std::uint8_t> bytes_at_entry(K, U, U) override {
         ++entry_queries;
         throw UnsupportedCandidateNativeAbiPath("unavailable sparse entry FP");
     }
+
     std::span<const std::uint8_t> bytes_after_call(CandidateNativeCallPhase id, K key, U at,
                                                    U count) override {
         fp_queries.push_back(key);
-        const auto &p = get(id);
+        const auto& p = get(id);
         if (key.index || !p.fp.contains(key.field) || at + count > p.fp.at(key.field).size)
             throw UnsupportedCandidateNativeAbiPath("unavailable sparse returned FP");
-        const auto &b = p.fp.at(key.field);
+        const auto& b = p.fp.at(key.field);
         return {b.bytes.data() + at, count};
     }
 };
+
 constexpr std::array<U, 12> Sites{0x4202778Cu, 0x42027791u, 0x420277A7u, 0x420277A9u,
                                   0x420277C0u, 0x420277C5u, 0x420277E3u, 0x420277E5u,
                                   0x420278AAu, 0x420278ADu, 0x420278B1u, 0x420278B4u};
 constexpr std::array<U, 12> Fops{0x100u, 0x158u, 0x103u, 0x158u, 0x500u, 0x558u,
                                  0x503u, 0x558u, 0x141u, 0x11Bu, 0x541u, 0x51Bu};
+
 struct Origins final : RuntimeMathRecordReportNativeOrigins {
     mutable std::vector<U> requests;
     std::optional<U> missing;
+
     CandidateNativeFpInstructionOrigin origin_for_x87_instruction(U pc) const override {
         requests.push_back(pc);
         const auto at = std::find(Sites.begin(), Sites.end(), pc);
@@ -205,14 +237,17 @@ struct Origins final : RuntimeMathRecordReportNativeOrigins {
                 {}, std::uint16_t{0x2Bu},    std::uint16_t(Fops[n])};
     }
 };
+
 struct Numeric final : CandidateNativeFpInstructionBackend {
-    Memory &memory;
+    Memory& memory;
     NativeFld32Fixture fld32;
     NativeFmodX87Fixture other;
     std::vector<I> requests;
-    std::function<void(const I &, const CandidateNativeFpReadView &)> action;
-    explicit Numeric(Memory &m) : memory(m) {}
-    E prepare_instruction(const I &i, const CandidateNativeFpReadView &before) override {
+    std::function<void(const I&, const CandidateNativeFpReadView&)> action;
+
+    explicit Numeric(Memory& m) : memory(m) {}
+
+    E prepare_instruction(const I& i, const CandidateNativeFpReadView& before) override {
         requests.push_back(i);
         memory.site = i.origin.evidence_instruction;
         check(i.opcode == O::Fld32 || i.opcode == O::Fld64 || i.opcode == O::Fstp32 ||
@@ -244,12 +279,15 @@ struct Numeric final : CandidateNativeFpInstructionBackend {
         return e;
     }
 };
+
 struct Status final : CandidateNativeFpInstructionBackend {
-    Memory &memory;
+    Memory& memory;
     NativeFmodX87Fixture control;
     std::vector<I> requests;
-    explicit Status(Memory &m) : memory(m) {}
-    E prepare_instruction(const I &i, const CandidateNativeFpReadView &before) override {
+
+    explicit Status(Memory& m) : memory(m) {}
+
+    E prepare_instruction(const I& i, const CandidateNativeFpReadView& before) override {
         requests.push_back(i);
         memory.site = i.origin.evidence_instruction;
         const auto old = control.instructions;
@@ -285,11 +323,15 @@ struct Status final : CandidateNativeFpInstructionBackend {
     }
 };
 struct Case;
+
 struct Imported final : RuntimeMathRecordReportNativeUnresolvedCallBindings {
-    Case &c;
-    explicit Imported(Case &a) : c(a) {}
-    void call_420277f6(U, const CandidateNativeMathReporterContext &) override;
+    Case& c;
+
+    explicit Imported(Case& a) : c(a) {}
+
+    void call_420277f6(U, const CandidateNativeMathReporterContext&) override;
 };
+
 struct Case {
     Memory memory;
     Inputs inputs;
@@ -317,7 +359,8 @@ struct Case {
          omit_p = false, omit_mode = false, mutate_iat = false;
     std::optional<R> omit_gp;
     std::optional<F> omit_fp;
-    std::function<void(const CandidateNativeMathReporterContext &)> on_import;
+    std::function<void(const CandidateNativeMathReporterContext&)> on_import;
+
     explicit Case(U scalar_mode = 0, bool initial_cw = true)
         : cpu(memory,
               {0xE0000u, 0x1C0000u,
@@ -356,10 +399,12 @@ struct Case {
         set(sw, 0);
         set(tw, 0xFFFFu);
     }
+
     void set(K key, U value) {
         auto b = bits(value, 2);
         fp.write_field(key, 0, bytes(b));
     }
+
     void enter() {
         memory.put(Wp, old_w);
         memory.put(pre, P);
@@ -378,6 +423,7 @@ struct Case {
                     memory.put(0x421B8F14u, 0x7300DEADu);
             };
     }
+
     void run(bool observed) {
         ++(constructed ? constructed_modes : normal_modes)[observed ? 1u : 0u];
         previous_pc.reset();
@@ -402,6 +448,7 @@ struct Case {
         }
         active_trace = {};
     }
+
     void verify() {
         check(import_calls == 1, "exactly one imported call");
         check(memory.peek(postW) == expected_w,
@@ -429,7 +476,8 @@ struct Case {
               "no blanket imported GP preservation or irrelevant returned query");
     }
 };
-void Imported::call_420277f6(U target, const CandidateNativeMathReporterContext &ctx) {
+
+void Imported::call_420277f6(U target, const CandidateNativeMathReporterContext& ctx) {
     ++c.import_calls;
     c.import_call = ctx.native.call;
     check(target == 0x73000000u, "captured current IAT DWORD is data and survives later slot mutation");
@@ -509,11 +557,13 @@ void Imported::call_420277f6(U target, const CandidateNativeMathReporterContext 
         p.fp.erase(*c.omit_fp);
     c.inputs.packet = std::move(p);
 }
-void trace(U pc, CandidateNativeAbiState &, CandidateNativeFpState &, CandidateNativeConditionState &) {
+
+void trace(U pc, CandidateNativeAbiState&, CandidateNativeFpState&, CandidateNativeConditionState&) {
     (constructed ? constructed_rows : normal_rows).insert(pc);
     if (active_trace)
         active_trace(pc);
 }
+
 void anchors() {
     for (U n = 0; n < Pre.size(); ++n)
         for (bool observed : {false, true}) {
@@ -547,7 +597,7 @@ void anchors() {
             c.run(observed);
             c.verify();
         }
-    for (const auto &group : {Decode, Masks})
+    for (const auto& group : {Decode, Masks})
         for (U n = 0; n < group.size(); ++n)
             for (bool observed : {false, true}) {
                 Case c(n & 1u);
@@ -640,6 +690,7 @@ void anchors() {
         }
     }
 }
+
 void failures() {
     constructed = true;
     for (U prefix : {0u, 1u, 3u}) {
@@ -654,10 +705,12 @@ void failures() {
             check(c.memory.cells.at(c.P + 4u + n) == (n < prefix ? 0u : 0xCCu),
                   "only completed zeroing prefix persists");
     }
+
     struct Store {
         U pc, mode, offset, width;
         W value;
     };
+
     constexpr std::array<Store, 6> stores{{{0x42027791u, 1, 0x10u, 4, 0x40000000u},
                                            {0x420277A9u, 1, 0x50u, 4, 0x40400000u},
                                            {0x420277C5u, 0, 0x10u, 8, 0x4000000000000000ull},
@@ -670,7 +723,7 @@ void failures() {
             B saved_sw{}, saved_tw{}, saved_raw{};
             std::vector<std::uint8_t> old;
             U target{};
-            c.numeric.action = [&](const I &i, const CandidateNativeFpReadView &before) {
+            c.numeric.action = [&](const I& i, const CandidateNativeFpReadView& before) {
                 if (i.origin.evidence_instruction != a.pc)
                     return;
                 target = *i.origin.memory_token;
@@ -792,6 +845,7 @@ void failures() {
     }
     constructed = false;
 }
+
 void coverage() {
     const std::set<U> original(OriginalRows.begin(), OriginalRows.end());
     const std::set<std::pair<U, U>> edges(OriginalEdges.begin(), OriginalEdges.end());
@@ -806,17 +860,18 @@ void coverage() {
         if (!normal_rows.contains(pc))
             std::cout << std::hex << pc << ',';
     std::cout << " missing_edges=";
-    for (const auto &edge : edges)
+    for (const auto& edge : edges)
         if (!normal_edges.contains(edge))
             std::cout << std::hex << edge.first << "->" << edge.second << ',';
     std::cout << std::dec << '\n';
     std::cout << "normal ordinary=" << normal_modes[0] << " observed=" << normal_modes[1]
-              << " constructed ordinary=" << constructed_modes[0] << " observed=" << constructed_modes[1]
-              << '\n';
+              << " constructed ordinary=" << constructed_modes[0]
+              << " observed=" << constructed_modes[1] << '\n';
     std::cout << "individual_native_numeric=" << numeric_arms << " software_status=" << status_arms
               << " software_fnclex=" << fnclex_arms << " original_or_import_execution=0\n";
 }
 } // namespace
+
 int main() {
     using namespace record_test;
     try {
@@ -830,7 +885,7 @@ int main() {
                   << normal_modes[0] + normal_modes[1] + constructed_modes[0] + constructed_modes[1]
                   << '\n';
         return 0;
-    } catch (const std::exception &e) {
+    } catch (const std::exception& e) {
         std::cerr << "FAIL stage=" << stage << " checks=" << checks << ": " << e.what() << '\n';
         return 1;
     }

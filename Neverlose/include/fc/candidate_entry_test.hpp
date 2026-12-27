@@ -28,10 +28,11 @@ public:
 // cached/fresh inputs, raw wrapping/signed branches and all five matrix banks
 // remain source policy. Named virtual/query/history/process/copy calls may
 // mutate valid live aliases or throw; earlier writes survive without copyback.
-std::uint8_t candidate_entry_test_al_ordinary(std::uint32_t entry,
-    std::uint32_t value_bits, std::uint32_t option,
-    CandidateCollectionCallFrame frame, CandidateStorageEffects& storage,
-    CandidateHistoryEffects& history, WrapperInstructionOperands& operands);
+std::uint8_t candidate_entry_test_al_ordinary(std::uint32_t entry, std::uint32_t value_bits,
+                                              std::uint32_t option, CandidateCollectionCallFrame frame,
+                                              CandidateStorageEffects& storage,
+                                              CandidateHistoryEffects& history,
+                                              WrapperInstructionOperands& operands);
 
 // The same controller with its five actual matrix-processing boundaries
 // connected directly to the recovered667-row processor and closed client math.
@@ -39,8 +40,8 @@ std::uint8_t candidate_entry_test_al_ordinary(std::uint32_t entry,
 // frames are acquired at the exact native call sites through history, with
 // this same storage/common input provider and the supplied extra actual calls.
 // No whole matrix-processing result callback replaces the recovered policy.
-std::uint8_t candidate_entry_test_with_processing_al_ordinary(std::uint32_t entry,
-    std::uint32_t value_bits, std::uint32_t option,
+std::uint8_t candidate_entry_test_with_processing_al_ordinary(
+    std::uint32_t entry, std::uint32_t value_bits, std::uint32_t option,
     CandidateCollectionCallFrame frame, CandidateStorageEffects& storage,
     CandidateHistoryEffects& history, WrapperInstructionOperands& operands,
     CandidateEntryStateEffects& processing);

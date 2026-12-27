@@ -1,32 +1,40 @@
 struct Case;
+
 struct HandlerCalls final : RuntimeMathHandlerDispatchNativeBindings {
-    Case &c;
-    explicit HandlerCalls(Case &a) : c(a) {}
-    void call_42041d6c(U, const Context &) override;
-    void call_42041d72(U, const Context &) override;
+    Case& c;
+
+    explicit HandlerCalls(Case& a) : c(a) {}
+
+    void call_42041d6c(U, const Context&) override;
+    void call_42041d72(U, const Context&) override;
 };
+
 struct ContextCalls final : RuntimeMathErrorContextComposedNativeUnresolvedCallBindings {
-    Case &c;
-    explicit ContextCalls(Case &a) : c(a) {}
-    void unresolved_direct_call(U, const Context &) override;
-    void unresolved_indirect_call(U, const Context &) override;
+    Case& c;
+
+    explicit ContextCalls(Case& a) : c(a) {}
+
+    void unresolved_direct_call(U, const Context&) override;
+    void unresolved_indirect_call(U, const Context&) override;
 };
+
 struct FpCell {
     K key;
     U width;
     std::optional<B> value;
 };
+
 struct Case {
-    const Profile &literal;
+    const Profile& literal;
     Json data;
-    bool failure = false, short_route = false, has_context = false, null_context = false, handled = true,
-         active_handler = true;
+    bool failure = false, short_route = false, has_context = false, null_context = false,
+         handled = true, active_handler = true;
     std::string kind;
     U s{}, bp{}, p{}, code = 6u, current_code = 6u, payload = 0x6A000100u, result_cw = 0x37Fu,
                       selected_target = 0x73000100u;
     W result = 0x4010000000000000ull;
-    U checker_calls{}, callback_calls{}, context_calls{}, last_parent{}, last_child{}, control_entries{},
-        handler_entries{}, setter_entries{}, slot_entries{}, getter_entries{};
+    U checker_calls{}, callback_calls{}, context_calls{}, last_parent{}, last_child{},
+        control_entries{}, handler_entries{}, setter_entries{}, slot_entries{}, getter_entries{};
     Memory memory;
     Inputs inputs;
     CandidateNativeAbiState cpu;
@@ -50,7 +58,8 @@ struct Case {
     std::vector<FpCell> checkpoint_fp;
     std::map<U, std::uint8_t> checkpoint_memory;
     std::vector<std::pair<CandidateNativeCallPhase, U>> returned_ret_reads;
-    explicit Case(const Profile &descriptor, bool is_failure = false)
+
+    explicit Case(const Profile& descriptor, bool is_failure = false)
         : literal(descriptor), data(Json::parse(descriptor.declarations_json)), failure(is_failure),
           kind(descriptor.kind), s(0x100000u + data.value("residue", 0u)), bp(s - 8u), p(bp - 0x20u),
           inputs(memory),
@@ -59,7 +68,8 @@ struct Case {
           fp(inputs, 0x27529u), conditions(0x27529u), backend(memory, cpu), handlers(*this),
           lower(*this), context{lower}, components{backend, origins, handlers, context} {
         short_route = kind == "unmatched" || kind == "matched-null" || kind == "short" ||
-                      kind == "control-short" || kind == "setter-short" || kind == "code1-short-present";
+                      kind == "control-short" || kind == "setter-short" ||
+                      kind == "code1-short-present";
         has_context = data.contains("context") || kind == "code1-short-present";
         null_context = data.value("context", std::string{}) == "fallback";
         code = kind == "code1-short-present" ? 1u : data.value("code", 6u);
@@ -150,7 +160,7 @@ struct Case {
             }
         };
         memory.failure_checkpoint = [&](U at, U count) { checkpoint(at, count); };
-        backend.on_prepare = [&](const I &i, const CandidateNativeFpReadView &before_view) {
+        backend.on_prepare = [&](const I& i, const CandidateNativeFpReadView& before_view) {
             on_numeric(i, before_view);
         };
         origins.on_query = [&](U pc) {
@@ -159,8 +169,11 @@ struct Case {
         };
         before = total;
     }
+
     bool is(std::string_view name) const { return literal.id == name; }
+
     bool begins(std::string_view prefix) const { return literal.id.starts_with(prefix); }
+
     U site_from_id() const {
         for (U site : {0x4202755Eu, 0x420275C3u}) {
             const auto text = site == 0x4202755Eu ? "4202755E" : "420275C3";
@@ -169,11 +182,13 @@ struct Case {
         }
         return 0u;
     }
+
     void set(K key, U value) {
         const auto b = bits(value, 2u);
         fp.write_field(key, 0, bytes(b));
     }
-    std::vector<FpCell> fp_image_now(const CandidateNativeFpReadView *view = nullptr) {
+
+    std::vector<FpCell> fp_image_now(const CandidateNativeFpReadView* view = nullptr) {
         Inspect guard(memory);
         std::vector<FpCell> out;
         for (K key : fp_fields()) {
@@ -181,13 +196,14 @@ struct Case {
             std::optional<B> value;
             try {
                 value = view ? view->read_field(key, 0, width) : fp.read_field(key, 0, width);
-            } catch (const UnsupportedCandidateNativeAbiPath &) {
+            } catch (const UnsupportedCandidateNativeAbiPath&) {
             }
             out.push_back({key, width, value});
         }
         return out;
     }
-    void checkpoint(U at, U count, const CandidateNativeFpReadView *view = nullptr) {
+
+    void checkpoint(U at, U count, const CandidateNativeFpReadView* view = nullptr) {
         if (checkpointed)
             return;
         checkpointed = true;
@@ -196,17 +212,18 @@ struct Case {
         Inspect guard(memory);
         try {
             checkpoint_sp = cpu.reg(R::Esp).read();
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
         try {
             checkpoint_bp = cpu.reg(R::Ebp).read();
-        } catch (const UnsupportedCandidateNativeAbiPath &) {
+        } catch (const UnsupportedCandidateNativeAbiPath&) {
         }
         checkpoint_flags = flag_bits(conditions);
         checkpoint_fp = fp_image_now(view);
         checkpoint_memory = memory.cells;
         checkpoint_gp_reads = U(inputs.gp_reads.size());
     }
+
     void enter() {
         call = cpu.begin_call(0x65027520u, 5u);
         check(call.entry_esp == s - 4u, "actual external CALL owns planned entrySP");
@@ -221,6 +238,7 @@ struct Case {
             memory.put(s - 4u, 0xBAD00000u);
         configure_fault();
     }
+
     void run(bool observed) {
         ++(constructed ? constructed_modes : normal_modes)[observed ? 1u : 0u];
         inputs.running = true;
@@ -232,7 +250,7 @@ struct Case {
                 normal_rows.insert(pc);
                 if (previous_pc)
                     normal_edges.insert({*previous_pc, pc});
-                for (const auto &x : exception27529_lit::OriginalCalls)
+                for (const auto& x : exception27529_lit::OriginalCalls)
                     if (x.site == pc)
                         normal_call_sites.insert(pc);
                 for (U x : exception27529_lit::OriginalReturns)
@@ -276,6 +294,7 @@ struct Case {
         }
         clear_trace();
     }
+
     void clear_trace() {
         inputs.running = false;
         parent_trace = {};
@@ -283,7 +302,8 @@ struct Case {
         handler_trace = {};
         context_trace = {};
     }
-    U word(const Context &actual, U at) {
+
+    U word(const Context& actual, U at) {
         Inspect guard(memory);
         const auto data_bytes = actual.native.storage.read_bytes(at, 4u);
         check(data_bytes.size() == 4u, "exact current immutable-entry physical DWORD extent");
@@ -292,7 +312,8 @@ struct Case {
             value |= U(data_bytes[n]) << (8u * n);
         return value;
     }
-    W qword(const Context &actual, U at) {
+
+    W qword(const Context& actual, U at) {
         Inspect guard(memory);
         const auto value = actual.native.storage.read_bytes(at, 8u);
         check(value.size() == 8u, "exact current record scalar extent");
@@ -301,7 +322,8 @@ struct Case {
             out |= W(value[n]) << (8u * n);
         return out;
     }
-    void entry(const Context &actual, U site, U size, U pre, U target, U expected_target) {
+
+    void entry(const Context& actual, U site, U size, U pre, U target, U expected_target) {
         check(actual.native.call.instruction == site && actual.native.call.return_eip == site + size &&
                   actual.native.call.pre_call_esp == pre && actual.native.call.entry_esp == pre - 4u,
               "actual typed CALL site,size and physical current stack geometry");
@@ -311,17 +333,21 @@ struct Case {
               "CALL publishes exact return word before lower binding");
         opaque_calls.push_back(actual.native.call);
     }
+
     void publish(Packet packet) {
         check(inputs.packets.emplace(packet.identity.ordinal, std::move(packet)).second,
               "each actual opaque phase has one explicit input packet");
     }
-    void fp_packet(Packet &packet, U control) {
+
+    void fp_packet(Packet& packet, U control) {
         packet.fp.emplace(field_id(cw), bits(control, 2u));
         packet.fp.emplace(field_id(sw), bits(0u, 2u));
         packet.fp.emplace(field_id(tw), bits(0xFFFFu, 2u));
     }
-    void stack_packet(Packet &packet) { packet.stack = memory.cells; }
-    void context_result_packet(Packet &packet) {
+
+    void stack_packet(Packet& packet) { packet.stack = memory.cells; }
+
+    void context_result_packet(Packet& packet) {
         const U low = short_route ? bp + 0x20u : bp - 8u;
         const auto value = bits(0x4010000000000000ull, 8u);
         for (U n = 0; n < 8u; ++n)
@@ -330,7 +356,8 @@ struct Case {
             for (U n = 0; n < 8u; ++n)
                 packet.stack.erase(p + 0x18u + n);
     }
-    void maybe_throw(const Context &actual) {
+
+    void maybe_throw(const Context& actual) {
         const U site = actual.native.call.instruction;
         bool hit = (is("CHECKER_THROW") && site == 0x42041D6Cu) ||
                    (is("CALLBACK_THROW") && site == 0x42041D72u);
@@ -344,8 +371,9 @@ struct Case {
             throw AuthoredLowerFailure{};
         }
     }
+
     void configure_fault();
-    void on_numeric(const I &, const CandidateNativeFpReadView &);
+    void on_numeric(const I&, const CandidateNativeFpReadView&);
     void parent_checkpoint(U);
     void complete(bool);
     void verify_failure(bool, bool);

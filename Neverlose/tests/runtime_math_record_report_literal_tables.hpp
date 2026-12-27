@@ -2,10 +2,12 @@
 #include <array>
 #include <cstdint>
 #include <utility>
+
 namespace record_test {
 struct PreAnchor {
     std::uint32_t w, p0, p8;
 };
+
 inline constexpr std::array<PreAnchor, 16> Pre{{
     {0xA500003Fu, 0xA5A44688u, 0x00000000u},
     {0xA500043Fu, 0xA5A44689u, 0x00000000u},
@@ -24,9 +26,11 @@ inline constexpr std::array<PreAnchor, 16> Pre{{
     {0xA5000B3Fu, 0xA5A44682u, 0x00000000u},
     {0xA5000F3Fu, 0xA5A44683u, 0x00000000u},
 }};
+
 struct FlagAnchor {
     std::uint32_t f, p4, code;
 };
+
 inline constexpr std::array<FlagAnchor, 8> FlagsTable{{
     {0x00000000u, 0x00000000u, 0xC000000Du},
     {0x00000010u, 0x00000001u, 0xC000008Fu},
@@ -37,9 +41,11 @@ inline constexpr std::array<FlagAnchor, 8> FlagsTable{{
     {0x0000001Fu, 0x0000001Fu, 0xC0000090u},
     {0x80000010u, 0x00000001u, 0xC000008Fu},
 }};
+
 struct StatusAnchor {
     std::uint32_t sw, p12;
 };
+
 inline constexpr std::array<StatusAnchor, 8> StatusTable{{
     {0x00u, 0x00000000u},
     {0x01u, 0x00000010u},
@@ -50,9 +56,11 @@ inline constexpr std::array<StatusAnchor, 8> StatusTable{{
     {0x02u, 0x00000000u},
     {0x3Fu, 0x0000001Fu},
 }};
+
 struct PostAnchor {
     std::uint32_t p0, p8, w, after;
 };
+
 inline constexpr std::array<PostAnchor, 8> Decode{{
     {0x00000000u, 0x00000000u, 0xB6000102u, 0xB6000302u},
     {0x00000005u, 0x00000000u, 0xB6000102u, 0xB6000302u},
