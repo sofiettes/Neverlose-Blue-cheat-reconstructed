@@ -1,6 +1,10 @@
 # C runtime streams
 
-These C++20 examples cover two stages of file handling. The opening model reserves a slot, parses a mode and checks the descriptor request. The position model starts with a separate simulated stream and calculates its offset. Both use scripted replies. They require no original binary or system locks.
+These C++20 examples follow three parts of file handling. The descriptor table
+model prepares standard handles at startup. The opening model reserves a slot,
+parses a mode and checks the descriptor request. The position model calculates
+an offset for a separate simulated stream. Each example uses scripted replies
+and runs without the original binary or system locks.
 
 ## Build and test
 
@@ -14,12 +18,13 @@ ctest --test-dir build -C Release --output-on-failure
 
 For the same strict warning checks as CI, add `-DSTREAMS_WARNINGS_AS_ERRORS=ON` to the configure command.
 
-The 13 tests use data from this directory. The large input tables are under `position/fixtures/` and `slots/fixtures/`. To see the position example and its output, run `ctest --test-dir build -C Release -R "^example$" -V`.
+The 14 tests use data from this directory. The large input tables are under `position/fixtures/` and `slots/fixtures/`. To see the position example and its output, run `ctest --test-dir build -C Release -R "^example$" -V`.
 
 ## Start here
 
 | Question | Entry point |
 | --- | --- |
+| Why do 64 inherited files request 128 slots? | [Descriptor table startup](table/README.md) and [boundary tests](table/tests.cpp) |
 | Why does a position change after a buffered read? | [Example](position/example.cpp) and [position guide](position/README.md) |
 | What does the narrow caller do with an out-of-range value? | [Caller implementation](position/entries.hpp) and [paired inputs](position/tell32.cpp) |
 | What happens between checking the arguments and requesting a descriptor? | [Open sequence](opening/open.hpp) and [test cases](opening/README.md) |
@@ -52,6 +57,7 @@ The [research inventory](../crt-progress/README.md) covers the position callers
 through checkpoint 63. Checkpoints 64 through 67 add eight opening routines,
 four slot routines, six adapters and ten mode routines. Checkpoints 68
 through 75 add 20 routines, including the four descriptor routines.
+Checkpoints 76 and 77 add seven routines for table growth, startup and shutdown.
 The examples here use a scripted lower file operation. The inventory also
 covers the separate work on option translation, handles and path conversion.
 

@@ -76,3 +76,5 @@ Wide file opening,288,847,0,0,30771,83841,125,249
 Narrow path conversion,42,110,0,0,30813,83951,125,249
 Lock initialization and application type,28,81,0,0,30841,84032,125,249
 Bounded byte comparison,44,115,0,0,30885,84147,125,249
+Descriptor table capacity,51,155,0,0,30936,84302,125,249
+Descriptor table startup and shutdown,184,495,0,0,31120,84797,125,249

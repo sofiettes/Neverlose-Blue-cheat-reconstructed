@@ -77,17 +77,22 @@ Start with the [architecture and terminology](Neverlose/ARCHITECTURE.md) and
 source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
-The [December 26 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **30,885 distinct instruction locations** across 84,147 bytes.
-In checkpoints 68 through 75 I traced 20 routines involved in opening files,
-including path conversion, descriptor cleanup and [encoding checks](Neverlose/research-tools/crt-streams/modes/README.md#checking-an-encoding).
-Together they add 1,073 locations in 2,982 bytes.
+The [December 27 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
+covers **31,120 distinct instruction locations** across 84,797 bytes.
+In checkpoints 68 through 77 I traced 27 routines involved in opening files
+and managing the descriptor table. Together they add 1,308 locations in
+3,632 bytes. The latest two checkpoints cover table growth, inherited
+handles, standard streams and shutdown.
 The [math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
 is included once. These figures cover selected C runtime routines. Whole-program
 coverage and the completion date remain unknown.
 
 The [standalone C++20 stream examples](Neverlose/research-tools/crt-streams/README.md)
-include 13 tests. The [selector tests](Neverlose/research-tools/crt-streams/selector/README.md)
+include 14 tests. The [descriptor table example](Neverlose/research-tools/crt-streams/table/README.md)
+shows why startup can succeed even when a request for more space fails.
+The [encoding checks](Neverlose/research-tools/crt-streams/modes/README.md#checking-an-encoding)
+cover the three supported encoding names and their terminators.
+The [selector tests](Neverlose/research-tools/crt-streams/selector/README.md)
 show why a successful comparison can still leave a slot in another caller's hands.
 The [descriptor example](Neverlose/research-tools/crt-streams/descriptor/README.md)
 shows why cleanup needs the original descriptor number even when opening a file fails.

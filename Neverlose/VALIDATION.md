@@ -4,13 +4,44 @@
 
 ### Standalone C++20 stream examples
 
-All 13 [stream tests](research-tools/crt-streams/README.md) passed on Win32
+All 14 [stream tests](research-tools/crt-streams/README.md) passed on Win32
 Debug and x64 Release with Visual Studio 2022 and warnings treated as errors.
-On each build I compared the 12 existing programs with checkpoint 67. Their
-959,953 output bytes matched. All 3,196 saved inputs to the [mode CLI](research-tools/crt-streams/modes/README.md)
+On each build I compared the 13 existing programs with checkpoint 75. Their
+960,033 output bytes matched. All 3,196 saved inputs to the [mode CLI](research-tools/crt-streams/modes/README.md)
 also matched the expected flags, validity, handler event and error value.
 
-The new [encoding tests](research-tools/crt-streams/modes/encoding_tests.cpp)
+### Descriptor table checks at checkpoints 76 and 77
+
+I compared the [portable model](research-tools/crt-streams/table/README.md)
+with saved results from the instruction-level tests. The fields shared by
+both models agreed on all 1,148 observations per build, including 61,196
+handle and flag pairs and 2,337 stream descriptor values.
+
+| Comparison | Observations |
+| --- | ---: |
+| Individual capacity requests | 48 |
+| Requests across four sequences that retained their tables | 317 |
+| Startup, standard handles and shutdown | 258 |
+| Counts near the 8,192-slot limit | 7 |
+| Inherited and standard handle flags | 518 |
+
+I checked four prefilled directories separately within the 258 cases.
+Shutdown released zero, one, six and one pages respectively. All 128
+pointers were clear after each test. A second pass released no pages.
+
+The [public tests](research-tools/crt-streams/table/tests.cpp) include
+partial allocation, a successful retry, sparse directories and all 256
+flag bytes with six handle and file type combinations. The saved comparison
+inputs and the instruction-level test harness stay outside this checkout.
+
+The two checkpoints add 235 instruction starts in 650 bytes. The 48 direct
+capacity cases covered all 53 local transitions. The 258 startup and shutdown
+cases covered all 204 local transitions in the five remaining routines.
+Additional comparisons and repeated visits add no locations to the inventory.
+
+### Encoding and opening checks at checkpoints 68 through 75
+
+The [encoding tests](research-tools/crt-streams/modes/encoding_tests.cpp)
 vary the case of each letter in the three encoding names. They check all
 256 trailing bytes and 65,536 trailing wide units after `UNICODE`. The
 [opening tests](research-tools/crt-streams/opening/README.md#which-encoding-flags-reach-the-descriptor)

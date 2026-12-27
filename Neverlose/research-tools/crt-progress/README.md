@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 26 December 2026 snapshot covers **30,885 distinct instruction starts and 84,147 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 27 December 2026 snapshot covers **31,120 distinct instruction starts and 84,797 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -16,7 +16,40 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoint 66 | 144 | 348 | 0 | 0 |
 | Checkpoint 67 | 567 | 1,449 | 0 | 0 |
 | Checkpoints 68 to 75 | 1,073 | 2,982 | 0 | 0 |
-| **Total** | **30,885** | **84,147** | **125** | **249** |
+| Checkpoints 76 and 77 | 235 | 650 | 0 | 0 |
+| **Total** | **31,120** | **84,797** | **125** | **249** |
+
+## How checkpoints 76 and 77 manage the descriptor table
+
+I traced how the runtime grows the table, imports inherited files and
+prepares standard input, output and error. The seven routines added 306
+cases to the instruction-level tests. Ordinary inputs reached every new
+instruction in the inventory. The [standalone example](../crt-streams/table/README.md)
+reproduces the page boundaries and standard handle rules with scripted replies.
+
+| Checkpoint | Responsibility | Routines | Cases | Starts | Bytes |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 76 | Grow the table and release its lock | 2 | 48 | 51 | 155 |
+| 77 | Initialize the table, import handles and release pages at shutdown | 5 | 258 | 184 | 495 |
+
+**A count can request an extra page.** Each page holds 64 records. The
+importer passes the inherited count to a helper that expects a zero-based
+index. A count of 64 therefore requests the second page. With space for
+128 pages, a count of 8,191 can bring capacity to 8,192. An index of 8,192
+triggers error 9 before growth. When the simulated error handler returned,
+the importer could still examine the first 64 slots.
+
+**Startup can succeed with a partial table.** Failure on the first page
+stopped initialization. Once that page was available, startup succeeded
+even in six cases where a later allocation failed and two where the index
+was invalid. The importer used the capacity available after each request.
+At shutdown the runtime cleared each occupied page pointer and left the
+published capacity unchanged.
+
+I kept 17 experimental routines for closing files and sweeping stream tables
+outside these totals. Their 452 instruction starts and 1,198 bytes remain
+separate. Replaying those tests and the startup cases together adds no
+instruction locations.
 
 ## How checkpoints 68 through 75 open files
 
@@ -152,8 +185,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 75 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 101 groups. Four groups each draw from two origins, so the file contains 105 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 77 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 103 groups. Four groups each draw from two origins, so the file contains 107 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

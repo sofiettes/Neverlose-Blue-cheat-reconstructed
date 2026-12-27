@@ -35,3 +35,4 @@ target_include_directories(open_tests PRIVATE selector modes descriptor)
 
 stream_test(descriptor_example descriptor/example.cpp)
 stream_test(descriptor_tests descriptor/tests.cpp)
+stream_test(table_tests table/tests.cpp)

@@ -26,12 +26,12 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (30885, 84147, 125, 249))
-        self.assertEqual(len(self.history), 77)
-        self.assertEqual(len(self.groups), 105)
-        self.assertEqual(len({row[1] for row in self.groups}), 101)
+        self.assertEqual(total, (31120, 84797, 125, 249))
+        self.assertEqual(len(self.history), 79)
+        self.assertEqual(len(self.groups), 107)
+        self.assertEqual(len({row[1] for row in self.groups}), 103)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.origins[-1], ["New reconstruction", "28038", "76174", "113", "211"])
+        self.assertEqual(self.origins[-1], ["New reconstruction", "28273", "76824", "113", "211"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -102,6 +102,21 @@ class CrtProgressTests(unittest.TestCase):
                 self.assertEqual(rows, [[label, label, "New reconstruction", *counts]])
         self.assertEqual(self.additions(68, 75), [1073, 2982, 0, 0])
 
+    def test_descriptor_table_growth_and_startup_preserve_prior_counts(self):
+        self.assertEqual(self.checkpoint(75)[5:], ["30885", "84147", "125", "249"])
+        expected = (
+            (76, "Descriptor table capacity", 51, 155, 30936, 84302),
+            (77, "Descriptor table startup and shutdown", 184, 495, 31120, 84797),
+        )
+        for number, name, starts, size, total, extent in expected:
+            with self.subTest(checkpoint=number):
+                added = [str(starts), str(size), "0", "0"]
+                running = [str(total), str(extent), "125", "249"]
+                self.assertEqual(self.checkpoint(number), [name, *added, *running])
+                rows = [row for row in self.groups if row[0] == name]
+                self.assertEqual(rows, [[name, name, "New reconstruction", *added]])
+        self.assertEqual(self.additions(76, 77), [235, 650, 0, 0])
+
     def test_masked_creation_paths_are_excluded(self):
         # Six instructions spanning 21 bytes are unreachable after masking.
         self.assertEqual(self.additions(69, 69), [171 - 6, 477 - 21, 0, 0])
@@ -130,13 +145,23 @@ class CrtProgressTests(unittest.TestCase):
         self.groups.append(self.groups.pop(1))
         self.reject("reopens checkpoint")
 
+    def inflate_checkpoint(self, number, starts, size):
+        # Keep all three tables consistent to exercise the independent total.
+        checkpoint = self.checkpoint(number)
+        group, = (row for row in self.groups if row[0] == checkpoint[0])
+        origin = next(row for row in self.origins if row[0] == group[2])
+        changes = [(group, 3), (origin, 1), (checkpoint, 1)]
+        changes.extend((row, 5) for row in self.history[self.history.index(checkpoint):])
+        for row, column in changes:
+            row[column] = str(int(row[column]) + starts)
+            row[column + 1] = str(int(row[column + 1]) + size)
+
     def test_repeated_comparison_visits_are_not_new_instructions(self):
-        # Count the parser's 38 comparator instructions twice in all three
-        # tables. They still agree with each other, but exceed the inventory.
-        for row, start in ((self.groups[-1], 3), (self.origins[-1], 1),
-                           (self.history[-1], 1), (self.history[-1], 5)):
-            row[start] = str(int(row[start]) + 38)
-            row[start + 1] = str(int(row[start + 1]) + 95)
+        self.inflate_checkpoint(75, 38, 95)
+        self.reject("final research total")
+
+    def test_startup_cannot_claim_the_separate_close_and_sweep_trials(self):
+        self.inflate_checkpoint(77, 452, 1198)
         self.reject("final research total")
 
     def test_baseline_cannot_reappear_under_a_new_name(self):
