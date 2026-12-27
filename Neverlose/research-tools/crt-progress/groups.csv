@@ -108,3 +108,5 @@ Descriptor table capacity,Descriptor table capacity,New reconstruction,51,155,0,
 Descriptor table startup and shutdown,Descriptor table startup and shutdown,New reconstruction,184,495,0,0
 Descriptor and stream shutdown,Descriptor and stream shutdown,New reconstruction,452,1198,3,14
 Stream buffer configuration,Stream buffer configuration,New reconstruction,195,507,0,0
+Descriptor to stream conversion,Descriptor to stream conversion,New reconstruction,87,263,0,0
+Locked byte reader,Locked byte reader,New reconstruction,97,286,0,0

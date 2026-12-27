@@ -2,6 +2,33 @@
 
 ## Offline CRT publication
 
+### Descriptor conversion and byte reads at checkpoints 80 and 81
+
+I ran 1,404 descriptor conversion requests and 1,481 byte read requests
+through both the wrapper and its underlying routine. All 2,885 pairs
+agreed across 5,770 calls. I checked the [inventory](research-tools/crt-progress/README.md)
+against each earlier checkpoint and counted each instruction once.
+
+| Checkpoint | Cases | Distinct paths | Local transitions covered | Tests across three builds |
+| --- | ---: | ---: | ---: | ---: |
+| 80 · Descriptor conversion | 2,808 | 16 | 92 of 92 | 72 |
+| 81 · Locked byte reader | 2,962 | 22 | 103 of 103 | 75 |
+
+The reader tests covered all 256 cached byte values. In 1,968 cases I
+observed the ordinary unlock call. In 992 cases the reader rejected the
+mode and called a separate service. I verified the arguments and stack
+cleanup. Whether that service releases the lock internally remains open.
+The remaining two cases supplied a missing stream and took no lock.
+
+I ran the shared suites on two Win32 Debug builds and one Win32 Release
+build. Release also ran the aggregate driver and two exhaustive sweeps.
+All tests passed. At checkpoint 81 the 23 earlier suites and the first
+125,613 lines of aggregate output matched checkpoint 80 byte for byte.
+
+These results describe a separate model with simulated services. The
+tables and Python tests in this checkout verify the published counts.
+I kept the provisional floating-point tests outside the inventory.
+
 ### Stream shutdown and buffer checks at checkpoints 78 and 79
 
 I checked 961 shutdown cases across 17 routines. The 256 descriptor cases,

@@ -80,3 +80,5 @@ Descriptor table capacity,51,155,0,0,30936,84302,125,249
 Descriptor table startup and shutdown,184,495,0,0,31120,84797,125,249
 Descriptor and stream shutdown,452,1198,3,14,31572,85995,128,263
 Stream buffer configuration,195,507,0,0,31767,86502,128,263
+Descriptor to stream conversion,87,263,0,0,31854,86765,128,263
+Locked byte reader,97,286,0,0,31951,87051,128,263

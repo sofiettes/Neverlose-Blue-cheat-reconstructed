@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 27 December 2026 snapshot covers **31,767 distinct instruction starts and 86,502 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 27 December 2026 snapshot covers **31,951 distinct instruction starts and 87,051 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -19,7 +19,33 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoints 76 and 77 | 235 | 650 | 0 | 0 |
 | Checkpoint 78 | 452 | 1,198 | 3 | 14 |
 | Checkpoint 79 | 195 | 507 | 0 | 0 |
-| **Total** | **31,767** | **86,502** | **128** | **263** |
+| Checkpoint 80 | 87 | 263 | 0 | 0 |
+| Checkpoint 81 | 97 | 286 | 0 | 0 |
+| **Total** | **31,951** | **87,051** | **128** | **263** |
+
+## Attaching a descriptor and reading a byte
+
+I tested each request through the wrapper and directly through the
+routine it calls. Both routes agreed on the results and stream updates.
+The [validation notes](../../VALIDATION.md#descriptor-conversion-and-byte-reads-at-checkpoints-80-and-81)
+describe the independent checks and the remaining uncertainty about locks.
+
+| Checkpoint | Responsibility | Routines | Requests | Cases | Starts | Bytes |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 80 | Attach a file descriptor to a stream | 3 | 1,404 | 2,808 | 87 | 263 |
+| 81 | Read a byte under the stream lock | 3 | 1,481 | 2,962 | 97 | 286 |
+
+**The order of the checks matters.** A missing mode pointer triggers
+error 22 before the conversion routine examines the descriptor.
+An empty string reaches the parser only after the descriptor passes
+validation. If the table is full or allocation fails, the routine reports
+error 24.
+
+**A cached byte of 255 stays 255.** I checked every byte value and
+confirmed that the reader returns a separate 32-bit error value of
+0xFFFFFFFF. The decremented count determines whether the reader takes
+the next cached byte or asks for a refill. The [earlier single-byte
+sample](#reading-a-single-byte) exercises a different set of inputs.
 
 ## Closing streams and replacing buffers
 
@@ -44,10 +70,6 @@ the replacement. Of the 114 simulated flush failures in the inner tests,
 The outer function preserves the worker's return value while publishing
 pending errors, so I check the return value, error fields and installed
 buffer pointer separately.
-
-I also tested three routines for attaching a descriptor to a stream.
-Their 87 instruction starts in 263 bytes remain outside the inventory
-until I integrate them into the shared tests.
 
 ## How checkpoints 76 and 77 manage the descriptor table
 
@@ -210,8 +232,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 79 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 105 groups. Four groups each draw from two origins, so the file contains 109 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 81 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 107 groups. Four groups each draw from two origins, so the file contains 111 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.
