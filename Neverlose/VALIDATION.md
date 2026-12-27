@@ -2,6 +2,41 @@
 
 ## Offline CRT publication
 
+### Floating-point checks at checkpoints 83 through 85
+
+I compared each offline Win32 model with a separate instruction evaluator.
+Two Debug builds and one Release build produced identical traces for the
+inputs below. The table counts a call once per build. Nested calls stay
+inside their parent's trace.
+
+| Checkpoint | Direct tests per build | Instruction visits per build |
+| --- | ---: | ---: |
+| 83 · Scaling and normalization | 6,130 | 779,727 |
+| 84 · Classification and sign | 7,136 | 156,592 |
+| 85 · Extended precision to signed integer | 85,488 | 1,372,368 |
+
+The scaling routine entered its normalizer 3,008 times. I checked the sign
+of the exponent adjustment and rounding at the smallest subnormal values.
+For the classifiers I also varied which input bytes were readable. Of 8,128
+separate probes, 604 returned and 7,524 stopped at the first unreadable
+word. I stopped those tests before operating-system exception handling.
+
+The conversion tests covered both entry points, all 16 stack alignments
+and all four rounding modes. I compared the registers, defined arithmetic
+flags, floating-point status, instruction order and memory accesses.
+Of 85,488 calls, 84,984 used canonical inputs and 504 used unsupported
+encodings. One transition required an unsupported encoding. All 50
+instruction locations also appeared with canonical inputs.
+
+I separately repeated 164,592 arithmetic comparisons and 185,304 cases
+from the exponential caller after linking the new converter. Both outputs
+matched the earlier trials. I used masked floating-point exceptions. The
+status routines and the caller still need full instruction traces before
+I count them in the [inventory](research-tools/crt-progress/README.md#scaling-classification-and-conversion).
+
+The repository tests verify the published counts. I ran the numerical
+checks in separate fixtures and did not execute the archived module.
+
 ### Binary64 floor at checkpoint 82
 
 I ran the same 105,230 inputs on two Win32 Debug builds and one Release

@@ -83,3 +83,6 @@ Stream buffer configuration,195,507,0,0,31767,86502,128,263
 Descriptor to stream conversion,87,263,0,0,31854,86765,128,263
 Locked byte reader,97,286,0,0,31951,87051,128,263
 Binary64 floor,138,443,9,26,32089,87494,137,289
+Binary32 scaling and normalization,228,617,0,0,32317,88111,137,289
+Floating-point classification and sign,112,239,0,0,32429,88350,137,289
+Binary80 to signed integer conversion,50,129,0,0,32479,88479,137,289

@@ -26,12 +26,12 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (32089, 87494, 137, 289))
-        self.assertEqual(len(self.history), 84)
-        self.assertEqual(len(self.groups), 112)
-        self.assertEqual(len({row[1] for row in self.groups}), 108)
+        self.assertEqual(total, (32479, 88479, 137, 289))
+        self.assertEqual(len(self.history), 87)
+        self.assertEqual(len(self.groups), 115)
+        self.assertEqual(len({row[1] for row in self.groups}), 111)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.origins[-1], ["New reconstruction", "29242", "79521", "125", "251"])
+        self.assertEqual(self.origins[-1], ["New reconstruction", "29632", "80506", "125", "251"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -141,6 +141,22 @@ class CrtProgressTests(unittest.TestCase):
         self.assertEqual(self.checkpoint(82), [name, *added, "32089", "87494", "137", "289"])
         starts, size, flagged, flagged_size = self.additions(82, 82)
         self.assertEqual((starts - flagged, size - flagged_size), (129, 417))
+
+    def test_scaling_classification_and_conversion(self):
+        cases = (
+            (83, "Binary32 scaling and normalization", 228, 617, 32317, 88111),
+            (84, "Floating-point classification and sign", 112, 239, 32429, 88350),
+            (85, "Binary80 to signed integer conversion", 50, 129, 32479, 88479),
+        )
+        for number, name, starts, size, total, byte_count in cases:
+            with self.subTest(checkpoint=number):
+                added = [str(starts), str(size), "0", "0"]
+                rows = [row for row in self.groups if row[0] == name]
+                self.assertEqual(rows, [[name, name, "New reconstruction", *added]])
+                self.assertEqual(self.checkpoint(number), [
+                    name, *added, str(total), str(byte_count), "137", "289",
+                ])
+        self.assertEqual(self.additions(83, 85), [390, 985, 0, 0])
 
     def test_masked_creation_paths_are_excluded(self):
         # Six instructions spanning 21 bytes are unreachable after masking.

@@ -78,9 +78,12 @@ source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
 The [December 27 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **32,089 distinct instruction locations** across 87,494 bytes.
-At checkpoint 82 I traced the [two ways the runtime rounds down](Neverlose/research-tools/crt-progress/README.md#rounding-down-to-an-integer).
-The dispatcher and both calculation paths add 138 locations in 443 bytes.
+covers **32,479 distinct instruction locations** across 88,479 bytes.
+In checkpoints 83 through 85 I traced how the runtime
+[scales, classifies and converts floating-point values](Neverlose/research-tools/crt-progress/README.md#scaling-classification-and-conversion).
+These ten entries add 390 locations in 985 bytes. The
+[validation notes](Neverlose/VALIDATION.md#floating-point-checks-at-checkpoints-83-through-85)
+explain how I tested the results and which cases still need work.
 
 Checkpoints 68 through 81 cover 56 routines for opening files, managing
 descriptors, closing streams, replacing buffers and

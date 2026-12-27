@@ -111,3 +111,6 @@ Stream buffer configuration,Stream buffer configuration,New reconstruction,195,5
 Descriptor to stream conversion,Descriptor to stream conversion,New reconstruction,87,263,0,0
 Locked byte reader,Locked byte reader,New reconstruction,97,286,0,0
 Binary64 floor,Binary64 floor,New reconstruction,138,443,9,26
+Binary32 scaling and normalization,Binary32 scaling and normalization,New reconstruction,228,617,0,0
+Floating-point classification and sign,Floating-point classification and sign,New reconstruction,112,239,0,0
+Binary80 to signed integer conversion,Binary80 to signed integer conversion,New reconstruction,50,129,0,0

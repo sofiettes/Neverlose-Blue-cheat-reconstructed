@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 27 December 2026 snapshot covers **32,089 distinct instruction starts and 87,494 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 27 December 2026 snapshot covers **32,479 distinct instruction starts and 88,479 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -22,7 +22,34 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoint 80 | 87 | 263 | 0 | 0 |
 | Checkpoint 81 | 97 | 286 | 0 | 0 |
 | Checkpoint 82 | 138 | 443 | 9 | 26 |
-| **Total** | **32,089** | **87,494** | **137** | **289** |
+| Checkpoint 83 | 228 | 617 | 0 | 0 |
+| Checkpoint 84 | 112 | 239 | 0 | 0 |
+| Checkpoint 85 | 50 | 129 | 0 | 0 |
+| **Total** | **32,479** | **88,479** | **137** | **289** |
+
+## Scaling, classification and conversion
+
+At checkpoint 83 I traced how the runtime scales a single-precision value
+by a power of two. For the smallest positive subnormal, dividing by two
+rounds to zero. Starting from three times that value instead gives twice
+the minimum subnormal. Both results follow the rule for ties to even.
+
+At checkpoint 84 I checked six entries that classify a single or double,
+forward an argument or read the sign. The classifier groups both signs
+of zero together. It returns separate codes for subnormal numbers,
+normal numbers, infinity and NaN. The sign routine distinguishes
+positive zero from negative zero.
+
+At checkpoint 85 I followed two entries that convert an extended-precision
+value to a signed 32-bit integer. The return value alone can be ambiguous.
+Both a valid conversion of −2,147,483,648 and an invalid conversion produce
+the same bits. The floating-point invalid flag distinguishes them when
+the flag starts clear.
+
+These ten entries add 390 locations in 985 bytes. All 50 conversion
+locations appeared with canonical inputs. I left out 11 bytes of padding
+between the two entries. The [validation notes](../../VALIDATION.md#floating-point-checks-at-checkpoints-83-through-85)
+cover the separate checks for unsupported inputs and unreadable bytes.
 
 ## Rounding down to an integer
 
@@ -254,8 +281,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 82 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 108 groups. Four groups each draw from two origins, so the file contains 112 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 85 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 111 groups. Four groups each draw from two origins, so the file contains 115 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.
