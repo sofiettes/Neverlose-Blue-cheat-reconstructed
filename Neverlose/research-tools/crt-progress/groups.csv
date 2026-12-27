@@ -110,3 +110,4 @@ Descriptor and stream shutdown,Descriptor and stream shutdown,New reconstruction
 Stream buffer configuration,Stream buffer configuration,New reconstruction,195,507,0,0
 Descriptor to stream conversion,Descriptor to stream conversion,New reconstruction,87,263,0,0
 Locked byte reader,Locked byte reader,New reconstruction,97,286,0,0
+Binary64 floor,Binary64 floor,New reconstruction,138,443,9,26

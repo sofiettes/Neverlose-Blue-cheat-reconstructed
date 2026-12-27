@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 27 December 2026 snapshot covers **31,951 distinct instruction starts and 87,051 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 27 December 2026 snapshot covers **32,089 distinct instruction starts and 87,494 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -21,7 +21,29 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoint 79 | 195 | 507 | 0 | 0 |
 | Checkpoint 80 | 87 | 263 | 0 | 0 |
 | Checkpoint 81 | 97 | 286 | 0 | 0 |
-| **Total** | **31,951** | **87,051** | **128** | **263** |
+| Checkpoint 82 | 138 | 443 | 9 | 26 |
+| **Total** | **32,089** | **87,494** | **137** | **289** |
+
+## Rounding down to an integer
+
+At checkpoint 82 I traced how `floor` chooses between SSE2 and x87 for a
+double-precision input. For example, truncating −1.25 gives −1. The SSE2
+path subtracts one to get −2. The x87 path temporarily changes the rounding
+mode and restores the caller's control word.
+
+| Routine | Starts | Bytes | Flagged starts | Flagged bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Dispatcher | 15 | 64 | 0 | 0 |
+| SSE2 | 44 | 189 | 0 | 0 |
+| x87 | 79 | 190 | 9 | 26 |
+
+Ordinary inputs reached 129 locations in 417 bytes. To reach the remaining
+nine I changed a temporary value in two tests so the classifier would see a
+signaling NaN. Those nine locations are included once in the x87 row. The
+four helpers already in the inventory keep their original entries.
+
+The [validation notes](../../VALIDATION.md#binary64-floor-at-checkpoint-82)
+explain why 42 of the 105,230 cases stopped at a pending exception.
 
 ## Attaching a descriptor and reading a byte
 
@@ -232,8 +254,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 81 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 107 groups. Four groups each draw from two origins, so the file contains 111 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 82 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 108 groups. Four groups each draw from two origins, so the file contains 112 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

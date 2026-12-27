@@ -26,12 +26,12 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (31951, 87051, 128, 263))
-        self.assertEqual(len(self.history), 83)
-        self.assertEqual(len(self.groups), 111)
-        self.assertEqual(len({row[1] for row in self.groups}), 107)
+        self.assertEqual(total, (32089, 87494, 137, 289))
+        self.assertEqual(len(self.history), 84)
+        self.assertEqual(len(self.groups), 112)
+        self.assertEqual(len({row[1] for row in self.groups}), 108)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.origins[-1], ["New reconstruction", "29104", "79078", "116", "225"])
+        self.assertEqual(self.origins[-1], ["New reconstruction", "29242", "79521", "125", "251"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -132,6 +132,15 @@ class CrtProgressTests(unittest.TestCase):
         self.assertEqual(self.additions(68, 79), [1955, 5337, 3, 14])
         self.assertEqual(self.additions(80, 81), [184, 549, 0, 0])
         self.assertEqual(self.additions(68, 81), [2139, 5886, 3, 14])
+
+    def test_floor_counts_changed_inputs_once(self):
+        name = "Binary64 floor"
+        added = ["138", "443", "9", "26"]
+        rows = [row for row in self.groups if row[0] == name]
+        self.assertEqual(rows, [[name, name, "New reconstruction", *added]])
+        self.assertEqual(self.checkpoint(82), [name, *added, "32089", "87494", "137", "289"])
+        starts, size, flagged, flagged_size = self.additions(82, 82)
+        self.assertEqual((starts - flagged, size - flagged_size), (129, 417))
 
     def test_masked_creation_paths_are_excluded(self):
         # Six instructions spanning 21 bytes are unreachable after masking.

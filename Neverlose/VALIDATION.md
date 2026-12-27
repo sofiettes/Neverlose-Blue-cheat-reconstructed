@@ -2,6 +2,35 @@
 
 ## Offline CRT publication
 
+### Binary64 floor at checkpoint 82
+
+I ran the same 105,230 inputs on two Win32 Debug builds and one Release
+build of the offline model. The three builds produced identical results.
+The table counts each input once. The [inventory](research-tools/crt-progress/README.md#rounding-down-to-an-integer)
+counts each distinct instruction once.
+
+| Outcome | Cases per build |
+| --- | ---: |
+| Returned in the main run | 104,348 |
+| Returned with other control words | 840 |
+| Stopped on a pending invalid operation | 30 |
+| Stopped on a pending denormal operand | 12 |
+
+For the 105,188 returns I checked the result, argument writes, floating-point
+state and calls to earlier helpers. The other 42 cases stopped before the
+next floating-point load. Operating-system exception handling remains open.
+I also ran 11 separate fault tests per build for missing memory, partial
+writes, incorrect calls and failed service replies.
+
+Across the runs I observed all 144 local transitions and three transfers
+between routines. Two cases supplied a signaling NaN after the point where
+the ordinary load would have quieted it. The nine instructions that depended
+on that change are flagged in the tables.
+
+The repository tests verify the published counts. The numerical results
+come from a separate model with simulated services. I did not run the
+original module.
+
 ### Descriptor conversion and byte reads at checkpoints 80 and 81
 
 I ran 1,404 descriptor conversion requests and 1,481 byte read requests
@@ -27,7 +56,7 @@ All tests passed. At checkpoint 81 the 23 earlier suites and the first
 
 These results describe a separate model with simulated services. The
 tables and Python tests in this checkout verify the published counts.
-I kept the provisional floating-point tests outside the inventory.
+At checkpoint 81 the provisional floor tests were outside the inventory.
 
 ### Stream shutdown and buffer checks at checkpoints 78 and 79
 
