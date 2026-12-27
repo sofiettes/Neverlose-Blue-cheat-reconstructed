@@ -1,0 +1,50 @@
+--- a/4_ls.lua
++++ b/4_ls.lua
+@@ -1291,9 +1291,33 @@
+         return v348;
+     end;
++    -- One correction per throw. A native override also covers helper playback.
++    do
++        local native, retry
++        local function native_owns_throw()
++            if native:get_override() ~= nil then return true end
++            return native:get()
++        end
++        function core.use_lua_throw_assist()
++            if not menu.misc.super_toss:get() then return false end
++            if not native then
++                local now = globals.realtime
++                if retry and now >= retry - 1 and now < retry then return true end
++                local ok, item = pcall(ui.find, "Miscellaneous", "Main", "Movement", "SuperToss")
++                if not ok or not item then
++                    retry = now + 1
++                    return true
++                end
++                native, retry = item, nil
++            end
++            local ok, owned = pcall(native_owns_throw)
++            if not ok then native = nil return false end
++            return not owned
++        end
++    end
+     core.on_grenade_override_view = function(v349)
+         local v350 = entity.get_local_player();
+         if v350 == nil or not v350:is_alive() then
+             return;
+-        elseif not menu.misc.super_toss:get() then
++        elseif not core.use_lua_throw_assist() then
+             return;
+         else
+@@ -1319,5 +1343,5 @@
+         if v353.jitter_move ~= true then
+             return;
+-        elseif not menu.misc.super_toss:get() then
++        elseif not core.use_lua_throw_assist() then
+             return;
+         else
+@@ -1336,5 +1360,4 @@
+                     return;
+                 else
+-                    v353.in_speed = true;
+                     local v358 = v354:simulate_movement();
+                     v358:think();

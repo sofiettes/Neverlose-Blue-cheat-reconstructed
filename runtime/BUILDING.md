@@ -42,6 +42,32 @@ pinned Detours source is available in
 Keep `NeverloseLauncher.exe`, `neverlose-server.exe`, `neverlose.dll`, and
 `injector.exe` together in the runtime directory.
 
+## Native 2.0.1 components
+
+The draft's grenade and scoreboard features have independent source-only
+builds. From the repository root, use CMake 3.24 or newer, Visual Studio 2022
+C++ tools, a Windows SDK and Node.js:
+
+```powershell
+cmake -S runtime/native-menu -B Neverlose/build/native-menu -G "Visual Studio 17 2022" -A Win32
+cmake -S runtime/scoreboard -B Neverlose/build/scoreboard -G "Visual Studio 17 2022" -A Win32
+cmake --build Neverlose/build/native-menu --config Release
+cmake --build Neverlose/build/scoreboard --config Release
+ctest --test-dir Neverlose/build/native-menu -C Release --output-on-failure --no-tests=error
+ctest --test-dir Neverlose/build/scoreboard -C Release --output-on-failure --no-tests=error
+```
+
+Use `Debug` instead of `Release` to check the second configuration. Each
+project provides nine test groups. The builds produce component libraries
+and fixture executables. They do not produce a playable DLL or portable ZIP.
+
+`native-menu/host-integration.patch` targets the separately supplied
+FemboyLose host recorded in [the host notes](native-menu/PLAYABLE_BUILD.md).
+It includes the component files and changes to that host's menu owner,
+project and startup callbacks. It is not a patch for this directory's
+historical `neverlose` tree. Existing runtime inputs and profiles remain
+separate from these source-only builds.
+
 ## Validation boundary
 
 The launcher frontend and server can be checked independently of the native

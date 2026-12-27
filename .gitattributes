@@ -6,3 +6,7 @@ Neverlose/third_party/detours-candidate/** text eol=lf
 Neverlose/third_party/luajit-candidate/** text eol=crlf
 # The server embeds these supplied scripts byte-for-byte.
 runtime/libraries/open_source/** -text
+# Preserve the supplied headers' documented byte hashes.
+runtime/native-menu/supplied/*.h -text
+# Blank context lines in unified patches require a space prefix.
+*.patch whitespace=-blank-at-eol

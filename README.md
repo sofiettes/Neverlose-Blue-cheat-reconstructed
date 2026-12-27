@@ -10,6 +10,10 @@ components have their own supported build and test paths.
 
 ## Download
 
+I'm preparing **2.0.1** with SuperToss, Auto Throw and scoreboard updates.
+The release is still a draft with no downloadable bundle attached. See the
+[2.0.1 changelog](CHANGELOG.md) for the changes and current testing status.
+
 Download `Neverlose-1.1.6-Windows.zip` from
 [release 1.1.6](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/releases/tag/v1.1.6-neverlose),
 extract the complete `Neverlose` folder and run `NeverloseLauncher.exe`.
@@ -28,6 +32,8 @@ corresponding `-neverlose` source tags and historical snapshots.
 | Desktop launcher | [launcher](launcher/README.md) | Svelte/Tauri frontend and Windows executable; runtime companions are separate |
 | Local server/parser | [runtime/server/rust-server](runtime/BUILDING.md#server) | Rust service; authored tests can run without the original core |
 | Wrapper/injector | [runtime](runtime/BUILDING.md#wrapper-and-injector) | Historical C++ source; original core and private runtime inputs are separate |
+| Native grenade features | [SuperToss and Auto Throw](runtime/native-menu/README.md) | Standalone MSVC Win32 component builds and fixture tests; supplied host integration is separate |
+| Scoreboard features | [equipment and shared badges](runtime/scoreboard/README.md) | Standalone MSVC Win32 component builds, fixture tests and Node renderer tests |
 | Native reconstruction | [Neverlose](Neverlose/BUILDING.md) | Source-only smoke tests and selected component tests; full Core/DLL remains unavailable |
 
 ## Development quick start
