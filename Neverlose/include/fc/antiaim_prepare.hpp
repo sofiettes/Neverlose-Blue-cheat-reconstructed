@@ -48,11 +48,11 @@ enum class AntiAimPrepareOutcome {
 class AntiAimPrepareEffects {
 public:
     virtual ~AntiAimPrepareEffects() = default;
-    // Unreconstructed nested 0x41362A50; may update the projected state.
+    // 0x41362A50. The caller can use prepare_anti_aim_nested with this state.
     virtual void nested_prepare(AntiAimPrepareState& state) = 0;
     virtual std::uint8_t nested_active_byte() = 0; // 0x425009E9.
     virtual bool body_yaw_enabled() = 0; // Selected setting, not a UI backend.
-    virtual bool mode_blocked() = 0; // AL from unreconstructed 0x414134A0.
+    virtual bool mode_blocked() = 0; // AL from 0x414134A0, see anti_aim_angle_mode.
     virtual PrepareEntity current_entity() = 0;
     virtual std::uint32_t entity_flags(PrepareEntity entity) = 0;
     virtual bool freeze_period() = 0; // Normal m_bFreezePeriod helper result.

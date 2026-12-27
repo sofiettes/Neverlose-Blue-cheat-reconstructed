@@ -2,6 +2,7 @@
 #include "fc/candidate_native_abi.hpp"
 #include "fc/candidate_native_fp.hpp"
 namespace fc {
+struct NativePowerSharedNativeComponents;
 class PointScalarTargetGateSharedNativeEffects {
 public:
  virtual ~PointScalarTargetGateSharedNativeEffects()=default;
@@ -28,4 +29,10 @@ void apply_point_scalar_target_gate_413724b0_with_abi_ordinary(
  const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
  CandidateNativeFpState&,CandidateNativeConditionState&,
  PointScalarTargetGateSharedNativeComponents&);
+// Required power source owns its plainRET at413725F1. Gate retains its actual
+// scratch layout, current-ESP FSTP32 origin and physical RET32.
+void apply_point_scalar_target_gate_413724b0_with_abi_ordinary(
+ const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
+ CandidateNativeFpState&,CandidateNativeConditionState&,
+ PointScalarTargetGateSharedNativeComponents&,NativePowerSharedNativeComponents&);
 }

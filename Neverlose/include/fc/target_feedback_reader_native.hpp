@@ -12,6 +12,7 @@ namespace fc {
 class CandidateEntryCollectionEffects;
 class WrapperInstructionOperands;
 struct NativeFmodSharedNativeComponents;
+struct NativePowerSharedNativeComponents;
 
 // Exact native algorithms not yet adopted as shared-FP source entries. Each
 // receives its real physical arguments and immutable incoming register view;
@@ -85,6 +86,13 @@ void read_target_feedback_reader_with_abi_baseline_ordinary(
     CandidateNativeFpState&,CandidateNativeConditionState&,
     TargetFeedbackReaderConnectedNativeComponents&,NativeFmodSharedNativeComponents&,
     TargetFeedbackReaderNativeOrigins origins = {});
+// Required power source follows the actual Update child, alongside the
+// existing required remainder routes and independently supplied parent origins.
+void read_target_feedback_reader_with_abi_baseline_ordinary(
+    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
+    CandidateNativeFpState&,CandidateNativeConditionState&,
+    TargetFeedbackReaderConnectedNativeComponents&,NativeFmodSharedNativeComponents&,
+    NativePowerSharedNativeComponents&,TargetFeedbackReaderNativeOrigins origins = {});
 // Required policy route: actual selection and update CALLs enter recovered
 // source with the same CPU/FP/conditions, alongside every baseline child.
 void read_target_feedback_reader_with_abi_baseline_ordinary(

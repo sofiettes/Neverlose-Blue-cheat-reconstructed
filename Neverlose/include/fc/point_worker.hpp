@@ -2,6 +2,7 @@
 
 #include "fc/point_calculator.hpp"
 #include "fc/point_construction.hpp"
+#include "fc/point_parameter.hpp"
 #include "fc/point_scalar_transform.hpp"
 #include "fc/candidate_feedback.hpp"
 #include "fc/point_worker_probe.hpp"
@@ -114,16 +115,56 @@ struct PointWorkerEntryPreparationInputs {
     CandidateEntryStateEffects& state;
 };
 
-class PointWorkerEffects : public PointWorkerProbeTraceEffects {
+class CandidatePreparationRuntimeEffects;
+class CandidatePrimitiveStorageEffects;
+class PointScaleEffects;
+
+// Required at the baseline worker's 414A5D04 call. Bind the same candidate,
+// profile and physical stack as the previous History call. In particular
+// the child's +C0/+C4 are History's +F0/+F4. The parent S-8 window is now
+// in the current-ABI phase, not the outgoing-arguments phase.
+struct PointWorkerBankInputs {
+    CandidatePrimitiveStorageEffects& storage;
+    CandidateHistoryEffects& history;
+    CandidateEntryStateEffects& state;
+    PointScaleEffects& scale;
+    CandidatePreparationRuntimeEffects& runtime;
+};
+
+// Required at 414A5D0B only. The settings provider must bind the supplied
+// token to the same live candidate bytes and share profile, TLS and frame
+// storage with the caller. The ordinary frame uses BP = S-8 and SP = S-50h.
+struct PointWorkerSettingsInputs {
+    CandidateStorageEffects& storage;
+    CandidateEntryCollectionEffects& common;
+    CandidatePreparationRuntimeEffects& runtime;
+};
+
+class CandidateNativeAbiState;
+struct CandidateWorkerFinalNativeComponents;
+
+// At 414A5D1A the ABI must use the current stack, including the preceding
+// feedback call's effects, and the same live candidate and parent bytes.
+// Supply worker ESP, EBP, exception-chain data and reached primitive phases.
+// The ordinary caller reads its own data directly after RET4. Any primitive
+// writes there must also be visible in the backing at return. A deferred
+// byte provider alone is insufficient for those parent and candidate aliases.
+struct PointWorkerFinalInputs {
+    CandidateNativeAbiState& abi;
+    CandidateEntryCollectionEffects& common;
+    CandidateWorkerFinalNativeComponents& components;
+};
+
+class PointWorkerEffects : public PointWorkerProbeTraceEffects, public PointParameterInputs {
 public:
     virtual ~PointWorkerEffects() = default;
     // Actual global/property acquisition. Global arguments are the original
     // fixed addresses, not host pointers. Undefined/uninitialized inputs raise
     // unsupported. Reads preserve calculation inputs and FP controls; actual
     // named calls below can mutate valid shared inputs or throw.
-    virtual std::uint32_t global_word(std::uint32_t address) = 0;
+    std::uint32_t global_word(std::uint32_t address) override = 0;
     virtual std::uint8_t global_byte(std::uint32_t address) = 0;
-    virtual std::uint32_t thread_epoch() = 0;
+    std::uint32_t thread_epoch() override = 0;
     // Raw FS30 result, or the successful wrapper hook's actual fake-page result
     // for a baseline invocation. Remaining PEB guards are retained.
     virtual PointScalarToken process_environment() = 0;
@@ -152,9 +193,9 @@ public:
     virtual std::span<std::uint8_t, 0x1C> redirected_accumulator(PointScalarToken) {
         throw UnsupportedPointWorkerPath("missing redirected worker accumulator binding");
     }
-    virtual std::uint32_t read_word(PointScalarToken object, std::uint32_t offset) = 0;
+    std::uint32_t read_word(PointScalarToken object, std::uint32_t offset) override = 0;
     virtual PointScalarBits2 read_pair(PointScalarToken object, std::uint32_t offset) = 0;
-    virtual std::uint8_t read_byte(PointScalarToken object, std::uint32_t offset) = 0;
+    std::uint8_t read_byte(PointScalarToken object, std::uint32_t offset) override = 0;
     virtual void write_word(PointScalarToken object, std::uint32_t offset,
         std::uint32_t value) = 0;
 
@@ -174,9 +215,21 @@ public:
         std::uint32_t timing_bits, std::uint32_t option_word,
         PointWorkerEntryPreparationContext context, WrapperInstructionOperands& operands);
     virtual void prepare_candidate_4148bcf0(CandidateResultRecord& candidate) = 0;
-    virtual void prepare_candidate_4149dfe0(CandidateResultRecord& candidate) = 0;
+    // Baseline first preparation reuses the captured receiver and instruction
+    // operand provider. Only the raw worker calls the named effect above.
+    virtual PointWorkerBankInputs bank_inputs_4148bcf0(PointWorkerEntryPreparationContext context);
+    virtual void prepare_candidate_baseline_4148bcf0(PointWorkerEntryPreparationContext context,
+        WrapperInstructionOperands& operands);
+    // The default runs the recovered ordinary settings body. Bind the actual
+    // receiver even if a previous call has redirected the worker's local +C.
+    virtual PointWorkerSettingsInputs settings_inputs_4149dfe0(CandidateResultRecord& candidate,
+        PointScalarToken token, PointScalarToken parent_stack);
+    virtual void prepare_candidate_4149dfe0(CandidateResultRecord& candidate);
     virtual void prepare_candidate_41478530(CandidateResultRecord& candidate,
         std::uint32_t raw_timing) = 0;
+    virtual PointWorkerFinalInputs final_inputs_41478530(PointWorkerEntryPreparationContext context);
+    virtual PointScalarToken prepare_candidate_baseline_41478530(PointWorkerEntryPreparationContext context,
+        std::uint32_t raw_timing, WrapperInstructionOperands& operands);
     // Actual four-argument call after the literal decoded local format strings.
     // Buffer views are mutable because the unproved callee must retain its
     // actual bounded write contract. No guessed property offset is supplied.
@@ -221,8 +274,10 @@ public:
         PointWorkerVectorView adjusted_reference, PointWorkerVectorView direction,
         std::uint32_t option) = 0;
     // Historical ST0 returns after the worker's observed FSTP DWORD narrowing.
+    // The default uses the same parameter calculation as the construction
+    // retry. The worker passes option zero, and the retry passes one.
     virtual std::uint32_t policy_4139cbe0_return_bits(PointScalarToken object,
-        std::uint32_t identifier, PointScalarToken parameters, std::uint32_t zero) = 0;
+        std::uint32_t identifier, PointScalarToken parameters, std::uint32_t option);
     virtual std::uint32_t prescreen_4148c720_return_bits(
         CandidateResultRecord& candidate, std::uint32_t kind) = 0;
     virtual std::uint32_t prescreen_414793d0_return_bits(

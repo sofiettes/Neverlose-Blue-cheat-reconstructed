@@ -127,18 +127,87 @@ void Primitives::find_exit_413715b0(const Entry&,const View&){throw Failure("com
 void Primitives::contents_virtual00_from_target(const Entry& e,const View& v,U table,U target){auto& c=s.j.c;const U exit_frame=e.native().call.entry_esp+16;const U out=word(e.stack_bytes(exit_frame+0x80,4));s.loss_frame=out-0x20;++s.exit_count;check(e.native().call.instruction==0x413717A1&&e.reg(R::Ecx).read()==0x380000&&table==0x381000&&target==0x381100&&c.arg(e,1)==0x4600400B&&c.arg(e,2)==0,"real Exit issues exact captured contents CALL and current mask/null formals");check(word(e.stack_bytes(exit_frame+0x74,4))==0x4137202E&&word(e.stack_bytes(exit_frame+0x78,4))==Case::context+0x50&&word(e.stack_bytes(exit_frame+0x7C,4))==Case::context+0x38,"Exit owns real Loss continuation and start/direction caller formals");check(word(e.stack_bytes(s.loss_frame+0x88,4))==0x4136E374,"Loss retains its real Scalar continuation below source-owned Exit frame");finish(e,v,12,0);}
 void Primitives::class_virtual08_from_target(const Entry&,const View&,U,U){throw Failure("unreached connected Exit class");}
 void Primitives::client_check_from_target(const Entry&,const View&,U){throw Failure("unreached connected Exit client");}
-void Primitives::surface_virtual14_from_target(const Entry& e,const View& v,U table,U target){auto& c=s.j.c;if(e.native().call.instruction==0x4136E325){if(c.arg(e,0)!=0xFFFF8123u)throw Failure("connected parent surface index "+std::to_string(c.arg(e,0))+" after Primary "+std::to_string(s.j.primary_count));c.effects.surface_virtual14_from_target(e,v,table,target);return;}++s.surface_count;check(e.native().call.instruction==0x413721DF&&table==0x361000&&target==0x361114&&e.reg(R::Ecx).read()==0x360000&&c.arg(e,0)==0xFFFFFFF9,"real Loss sign-extends authored exit WORD into actual surface formal");finish(e,v,4,Case::surface);}
+void Primitives::surface_virtual14_from_target(const Entry& e,const View& v,U table,U target){
+ auto& c=s.j.c;
+ if(e.native().call.instruction==0x4136E325){
+  if(s.j.expected_surface){s.j.algorithms.surface_virtual14_from_target(e,v,table,target);return;}
+  if(c.arg(e,0)!=0xFFFF8123u)throw Failure("connected parent surface index "+std::to_string(c.arg(e,0))+" after Primary "+std::to_string(s.j.primary_count));
+  c.effects.surface_virtual14_from_target(e,v,table,target);return;
+ }
+ ++s.surface_count;
+ check(e.native().call.instruction==0x413721DF&&table==0x361000&&target==0x361114&&e.reg(R::Ecx).read()==0x360000&&c.arg(e,0)==0xFFFFFFF9,
+       "real Loss sign-extends authored exit WORD into actual surface formal");
+ finish(e,v,4,Case::surface);
+}
 void Primitives::relation_41b70a30(const Entry&,const View&){throw Failure("unreached connected relation");}
 void Primitives::trace_virtual00_from_target(const Entry&,const View&,U,U){throw Failure("unreached connected contents");}
 void Primitives::actor_virtual28_from_target(const Entry& e,const View& v,U t,U p){s.j.c.effects.actor_virtual28_from_target(e,v,t,p);}
-void Primitives::trace_virtual0c_from_target(const Entry& e,const View& v,U t,U p){s.j.c.effects.trace_virtual0c_from_target(e,v,t,p);}
+void Primitives::trace_virtual0c_from_target(const Entry& e,const View& v,U t,U p){
+ if(s.j.partial_clip){s.j.algorithms.trace_virtual0c_from_target(e,v,t,p);return;}
+ s.j.c.effects.trace_virtual0c_from_target(e,v,t,p);
+}
 void Primitives::entity_list_virtual0c_from_target(const Entry& e,const View& v,U t,U p){if(e.native().call.instruction==0x413719D1){check(t==0x391000&&p==0x39110C&&s.j.c.arg(e,0)==0,"Exit fallback entity lookup retains actual zero index");finish(e,v,4,0);return;}s.j.algorithms.entity_list_virtual0c_from_target(e,v,t,p);}
 void Primitives::entity_virtual278_from_target(const Entry& e,const View& v,U t,U p){s.j.algorithms.entity_virtual278_from_target(e,v,t,p);}
 void Primitives::entity_index_virtual28_from_target(const Entry& e,const View& v,U t,U p){s.j.algorithms.entity_index_virtual28_from_target(e,v,t,p);}
 void Primitives::entity_network_virtual24_from_target(const Entry& e,const View& v,U t,U p){s.j.algorithms.entity_network_virtual24_from_target(e,v,t,p);}
 void Primitives::body_check_41b6ff10(const Entry& e,const View& v){s.j.algorithms.body_check_41b6ff10(e,v);}
 void Primitives::filter_virtual00_from_target(const Entry& e,const View& v,U t,U p){s.j.algorithms.filter_virtual00_from_target(e,v,t,p);}
+void connected_inline_retry(){
+ for(bool overwrite:{false,true}){
+  Connected s;
+  s.prepare_loss(true);
+  auto& j=s.j;auto& c=j.c;
+  c.alternate(20);
+  c.m.byte(Case::context+0x19,0);
+  // Limit the first surface callback to one remaining pass. The actual
+  // loss routine spends it, then rejects the second call at count zero.
+  c.on_return=[&](Primitive p,const Entry& e,Phase&,FpPhase&){
+   if(p==Primitive::Surface){
+    check(c.surfaces==1&&c.m.peek(Case::context+0x10)==4,"only the first lookup seeds the pass count");
+    c.store(e,Case::context+0x10,1);
+   }
+  };
+  j.partial_clip=[&](const Entry& e,U out){
+   const bool first=j.clip_count==1;
+   check(j.clip_count<=2&&(number(j.best)>0.375f)==!first,"the second cutoff accounts for the moved origin");
+   if(first){
+    c.store(e,out+0x40,0x7654FFF5u); // -11, distinct from the exit's -7.
+   }else{
+    check(c.m.peek(Case::context+0x10)==0&&s.exit_count==1&&s.surface_count==1,
+          "first loss spent one pass and used the exit lookup before retry");
+    for(U i=0;i<3;++i)
+     check(word(e.stack_bytes(c.frame+0x1A0+4*i,4))==bits(float(i+1)),
+           "the retried ray starts at the exit selected by loss");
+    check(c.m.peek(Case::context+0x20)==0x4182AAA8u,
+          "the first loss uses squared thickness 1534 between (40,0,0) and (1,2,3)");
+    check(word(e.stack_bytes(out+0x40,4))==0x7654FFF5u&&c.m.peek(Case::context+0x84)==0x8123,
+          "losing scratch and current primary surface stay separate across the connected helpers");
+    if(overwrite)c.store(e,out+0x40,0xABCD1234u);
+    j.expected_surface=overwrite?0x1234u:0xFFFFFFF5u;
+   }
+   c.store(e,out+0x2C,bits(0.375f));
+  };
+  s.run();c.normal();
+  std::vector<U> gate_fractions;
+  U losses=0;
+  for(const auto& r:s.numeric.requests){
+   if(r.origin.evidence_instruction==0x41371D18)++losses;
+   if(r.origin.evidence_instruction==0x41372658)
+    gate_fractions.push_back(word({r.captured_operand.bytes.data(),r.captured_operand.size}));
+  }
+  check(gate_fractions==std::vector<U>{bits(0.5f),bits(0.375f)}&&s.gate_pow_count==0&&s.outer_pow_count==2,
+        "both actual fallback gates consume the selected fractions before attenuation");
+  check(j.primary_count==2&&j.clip_count==2&&c.surfaces==2&&losses==2&&s.exit_count==1&&
+        s.exit_engine_count==1&&s.surface_count==1&&c.result()==bits(-1),
+        "only the first loss reaches the exit search, then zero passes stop the retry");
+  check(c.m.peek(Case::context+0x20)==0x4182AAA8u&&c.m.peek(Case::context+0x10)==0,
+        "the second loss returns failure before changing the retained score or pass count");
+  check(c.m.peek(Case::context+0x84)==(overwrite?0xABCD1234u:0x7654FFF5u),
+        "a new surface write on retry replaces the rejected clip's entire index and flags");
+ }
+}
 void connected(){
+ connected_inline_retry();
  for(bool traced:{false,true}){
   {Connected s;s.j.c.m.byte(Case::context+0x1B,1);s.run(traced);s.j.c.normal();check(s.gate_pow_count==1&&s.requested(0x413725F6)&&s.j.c.result()==bits(50),"real Gate pow/FSTP changes scalar100 to50 and parent consumes native AL/RET32");check(s.j.c.m.peek(Case::context+0x20)==bits(50)&&s.j.primary_count==1&&s.j.clip_count==0,"active route enters real Primary and Gate without a completed decision callback");}
   {Connected s;s.primary_fraction=bits(1);s.j.fraction=bits(1);s.run(traced);s.j.c.normal();check(s.gate_pow_count==0&&s.requested(0x4136F15B)&&s.j.c.result()==bits(-1),"real fallback Gate stores literal failure when tracefraction equals1");}

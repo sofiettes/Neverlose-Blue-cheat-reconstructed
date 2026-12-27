@@ -59,9 +59,9 @@ bool test_bank(State& state, PointPolicyAdjustEffects& effects,
     PointRayThresholds thresholds;
     for (std::size_t i = 0; i < thresholds.size(); ++i)
         thresholds[i] = word(threshold_owner, 0x20 + i * 4);
-    const auto entries = effects.ray_entries(state.saved_candidate_index);
+    const auto entries = effects.ray_entry_source(state.saved_candidate_index);
     const auto primitives = effects.policy_primitives(descriptor_owner, bank);
-    return test_point_ray_ordinary({state.ray.start, state.ray.delta}, entries,
+    return test_point_ray_from_source_ordinary({state.ray.start, state.ray.delta}, entries,
         primitives, state.result, state.scale_origin, scale, thresholds, mode);
 }
 

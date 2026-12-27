@@ -195,6 +195,26 @@ void default_and_growth() {
     check(large_free.disposal_tokens.back()==0x10000&&large_free.disposal_sizes.back()==80*52+0x23,
         "large disposal did not unwrap checked native header");
 }
+void growth_boundaries() {
+    // At 51 elements the byte count is 4080. At 52 the allocator also
+    // reserves header and alignment space, even with an aligned raw pointer.
+    struct Growth { std::uint32_t count,capacity,bytes,begin; };
+    constexpr Growth cases[]={{34,51,4080,0x200000},{35,52,4160+0x23,0x200020}};
+    for(const auto& item:cases) {
+        Effects e;
+        e.vector.end=e.vector.capacity=e.vector.begin+80*item.count;
+        e.regions[e.vector.begin]=80*item.count;
+        for(std::uint32_t i=0;i<item.count;++i)e.point(i).fill(static_cast<std::uint8_t>(i));
+        const auto slot=fc::append_point_default_ordinary(e.vector,e);
+        check(e.allocation_sizes==std::vector<std::uint32_t>{item.bytes}&&e.vector.begin==item.begin,
+            "growth crossed the 52-element allocation boundary at the wrong size");
+        check(e.vector.capacity==item.begin+80*item.capacity&&slot==item.begin+80*item.count&&
+            e.vector.end==slot+80,"growth published padding as usable space or misplaced the slot");
+        if(item.count==34)check(e.writes.empty(),"small allocation acquired an alignment header");
+        else check(e.writes.size()==1&&e.writes[0]==std::array<std::uint32_t,3>{item.begin,0xFFFFFFFCu,0x200000},
+            "first aligned allocation lost its original pointer");
+    }
+}
 void scale_policy() {
     for(const auto radius:{0u,0x80000000u,bits(-1)}) {
         Effects e;store(e.primitive,0x48,radius);e.reference.clear();
@@ -225,6 +245,43 @@ void scale_policy() {
     Effects signaling_cap;signaling_cap.fields[{Effects::profile,0x6164}]=50;
     check(signaling_cap.scale(0x7F801234u)==0x7FC01234u,"scale FLD32/FSTP32 return failed to quiet retained signaling cap");
 }
+void scale_retry_boundary() {
+    // Adjacent angular inputs round to the same first argument. The supplied
+    // binary32 sine returns put the pre-clamp expression at +0 and 0xB4000000.
+    for(bool retry:{false,true}) {
+        Effects e;
+        const auto angle=retry?0x3DCC1F15u:0x3DCC1F14u;
+        e.fields[{Effects::adjustment,0xE8}]=angle;
+        e.math_values={0xBF7EBAC2u,retry?0x3DCBC89Cu:0x3DCBC89Bu,bits(1),bits(-0.0625f)};
+        const auto result=e.scale();
+        check(e.fallback_calls==(retry?1u:0u)&&e.math_arguments.size()==(retry?4u:2u),
+            "zero and the adjacent negative scale expression took the wrong retry route");
+        check(e.math_arguments[0]==static_cast<double>(number(0xBFBC4DEAu))&&
+            e.math_arguments[1]==static_cast<double>(number(angle)),
+            "adjacent scale angles were widened before binary32 rounding");
+        check(result==(retry?bits(0.375f):0u),"scale lost positive zero or the recomputed result");
+    }
+
+    Effects e;
+    e.math_values={bits(1),bits(-2),bits(1),bits(-0.25f)};
+    e.fallback=bits(0.125f);
+    e.action=[&](const std::string& event) {
+        if(event!="fallback")return;
+        put(e.reference,0,xyz(-2,0,0));
+        put(e.primitive,0x30,xyz(10,0,-2));put(e.primitive,0x3C,xyz(10,0,2));
+        store(e.primitive,0x48,bits(4));
+        e.fields[{Effects::adjustment,0xE4}]=bits(0.25f);
+        e.fields[{Effects::adjustment,0xE8}]=bits(0.75f);
+    };
+    check(e.scale()==bits(0.5f)&&e.fallback_calls==1&&e.math_arguments.size()==4,
+        "retry must preserve the initial center and radius while rereading the reference");
+    check(e.math_arguments[2]==static_cast<double>(number(0xBF990FDBu))&&
+        e.math_arguments[3]==static_cast<double>(number(0x3EC00000u)),
+        "retry angle must combine current E4 with the fallback return");
+    const auto adjustment_read="word:"+std::to_string(Effects::adjustment)+":";
+    check(e.occurrences("adjustment")==2&&e.occurrences(adjustment_read+std::to_string(0xE4))==2&&
+        e.occurrences(adjustment_read+std::to_string(0xE8))==1,"retry read the wrong adjustment fields");
+}
 void endpoint_and_box_generation() {
     for(std::uint32_t selector=0;selector!=20;++selector) {
         Effects e;store(e.primitive,0x4C,selector);put(e.primitive,0x30,xyz(-1,-2,-3));put(e.primitive,0x3C,xyz(1,2,3));
@@ -249,6 +306,82 @@ void endpoint_and_box_generation() {
     store(cancellation.primitive,8,bits(3.14f));store(cancellation.primitive,0xC,bits(1));cancellation.box();
     check(word(cancellation.point(0),0)==bits(3.14f+1.0f)&&word(cancellation.point(1),0)==0&&word(cancellation.point(2),0)==0,
         "box packed extras were reassociated through the center's scalar matrix order");
+}
+void descriptor_flag_routes() {
+    // Invert the four 19-entry tables at 42078424, 42078270, 420782BC and
+    // 42078224. Bit n in each expected set identifies descriptor n.
+    struct Route { std::uint32_t flags,descriptors; };
+    constexpr Route routes[]={
+        {1,0x00001},{2,0x00070},{4,0x00008},{8,0x78000},
+        {0x10,0x00780},{0x20,0x01800},{0xFFFFFFC0u,0}
+    };
+    const auto flag_read="word:"+std::to_string(Effects::profile)+":"+std::to_string(0x6060);
+    enum class Shape { Capsule,Box,Endpoints,Reference };
+    for(const auto shape:{Shape::Capsule,Shape::Box,Shape::Endpoints,Shape::Reference}) {
+        auto generate=[shape](Effects& e) {
+            switch(shape) {
+            case Shape::Capsule: e.capsule(1);break;
+            case Shape::Box: e.box();break;
+            case Shape::Endpoints: e.endpoints();break;
+            case Shape::Reference: e.reference_points();break;
+            }
+        };
+        for(const auto& route:routes) {
+            std::uint32_t observed{};
+            for(std::uint32_t selector=0;selector!=19;++selector) {
+                Effects e;store(e.primitive,0x4C,selector);
+                e.fields[{Effects::profile,0x6064}]=1;
+                e.fields[{Effects::profile,0x6060}]=route.flags;
+                generate(e);
+                check(e.occurrences(flag_read)==1,"in-range descriptor did not read the selected flag word once");
+                check(e.size()>=1&&word(e.point(0),0x18)==selector,"descriptor changed before center publication");
+                if(e.size()>1)observed|=1u<<selector;
+            }
+            check(observed==route.descriptors,"single profile flag selected the wrong descriptor set");
+        }
+        for(const auto selector:{19u,0xFFFFFFFFu}) {
+            Effects e;store(e.primitive,0x4C,selector);
+            e.fields.erase({Effects::profile,0x6064});
+            generate(e);
+            check(e.size()==1&&word(e.point(0),0x18)==selector,"out-of-range descriptor did not keep just the center");
+        }
+    }
+}
+
+void descriptor_changes_during_construction() {
+    // Box scale runs before the flag read. The two other scale users have
+    // already accepted descriptor 3 by the time the first math call runs.
+    for(unsigned kind=0;kind!=3;++kind) {
+        Effects e;store(e.primitive,0x4C,3);
+        e.fields[{Effects::profile,0x605C}]=4;
+        e.action=[&](const std::string& event) {
+            if(event=="math")e.fields[{Effects::profile,0x605C}]=0;
+        };
+        if(kind==0)e.box();else if(kind==1)e.capsule(1);else e.reference_points();
+        check(e.math_arguments.size()==2&&e.size()==(kind==0?1u:kind==1?5u:3u),
+            "scale-time flag change crossed the generator's admission check");
+    }
+
+    // The first extra point forces growth. The 16/18 shortcut is already
+    // decided, while the 9/10 test reloads the selector after that append.
+    struct Change { std::uint32_t before,after,count; };
+    constexpr Change cases[]={{3,9,2},{3,10,2},{9,3,3},{10,3,3},{16,3,2},{18,3,2}};
+    for(const auto& change:cases) {
+        Effects e;store(e.primitive,0x4C,change.before);
+        e.vector.capacity=e.vector.begin+80;e.regions[e.vector.begin]=80;
+        e.action=[&](const std::string& event) {
+            if(event=="allocate"&&e.allocation_sizes.empty()) {
+                e.fields[{Effects::profile,0x605C}]=0;
+                store(e.primitive,0x4C,change.after);
+            }
+        };
+        e.endpoints();
+        check(e.size()==change.count&&word(e.point(0),0x18)==change.before,
+            "growth changed the saved center or the endpoint count");
+        for(std::uint32_t i=1;i!=e.size();++i)
+            check(word(e.point(i),0x18)==change.after&&get(e.point(i))==xyz(0,0,i==1?2.0f:-2.0f),
+                "endpoint append used stale descriptor or wrong endpoint after growth");
+    }
 }
 void capsule_and_reference_generation() {
     for(const auto option:{0u,1u,255u}) {
@@ -302,9 +435,20 @@ void mutation_and_partial_failure() {
     check(middle.size()==5&&address==middle.vector.begin+320&&middle.point_slot(middle.vector.begin+400)[0]==0x14,
         "growth lost cached new size or native suffix copy writes");
     check(middle.disposal_sizes.back()==400,"growth disposal used stale pre-allocation capacity");
-    Effects length;length.vector={0,0xFFFFFFF0u,0xFFFFFFF0u};
-    unsupported([&] { fc::append_point_default_ordinary(length.vector,length); },"native aligned length failure omitted");
-    check(length.allocation_sizes.empty(),"length terminal was moved after allocation");
+    // Synthetic descriptor differences select distinct guards. The first
+    // yields capacity 0x4CCCCCCC, the second saturates to 0x03333333.
+    struct Limit { std::uint32_t extent;const char* reason; };
+    constexpr Limit limits[]={{0xFFFFFFF0u,"native vector length failure"},
+                              {0x10u,"native aligned vector length failure"}};
+    for(const auto& limit:limits) {
+        Effects length;length.vector={0,limit.extent,limit.extent};
+        const auto original=length.vector;
+        std::string reason;
+        try { fc::append_point_default_ordinary(length.vector,length); }
+        catch(const fc::UnsupportedPointConstructionPath& error) { reason=error.what(); }
+        check(reason==limit.reason,"growth failed to distinguish the two vector length guards");
+        check(length.events.empty()&&same(original,length.vector),"length failure changed the vector or reached an effect");
+    }
     Effects header;header.vector={0x10020,0x10020+80*52,0x10020+80*52};
     header.regions[0x10000]=80*52+0x23;header.fields[{0x10020,0xFFFFFFFCu}]=0xFFE0;
     for(std::uint32_t i=0;i!=52;++i)header.point_slot(0x10020+i*80).fill(0x44);
@@ -376,8 +520,9 @@ void real_client_geometry_connection() {
 int main() {
     try {
         std::fesetround(FE_TONEAREST);_mm_setcsr(0x1F80);
-        default_and_growth();scale_policy();endpoint_and_box_generation();capsule_and_reference_generation();
-        mutation_and_partial_failure();
+        default_and_growth();growth_boundaries();scale_policy();scale_retry_boundary();
+        endpoint_and_box_generation();capsule_and_reference_generation();
+        descriptor_flag_routes();descriptor_changes_during_construction();mutation_and_partial_failure();
         real_client_geometry_connection();
         std::cout<<"point-construction checks: "<<checks<<'\n';return 0;
     } catch(const std::exception& e) { std::cerr<<"point-construction failure after "<<checks<<" checks: "<<e.what()<<'\n';return 1; }

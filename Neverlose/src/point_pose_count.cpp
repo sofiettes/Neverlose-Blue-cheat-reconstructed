@@ -60,9 +60,9 @@ std::int32_t count_point_poses_ordinary(CandidatePointConstView point,
         // read origin. It is not an inferred native origin or fallback input.
         PointScalarBits3 origin{};
         if (scale_consumes_origin(scale)) origin = effects.scale_origin(origin_token);
-        const auto entries = effects.ray_entries(index);
+        const auto entries = effects.ray_entry_source(index);
         const auto primitives = effects.pose_primitives(candidate, pose);
-        total += static_cast<std::uint32_t>(test_point_ray_ordinary(ray, entries,
+        total += static_cast<std::uint32_t>(test_point_ray_from_source_ordinary(ray, entries,
             primitives, result, origin, scale, thresholds, mode));
     }
     return std::bit_cast<std::int32_t>(total);

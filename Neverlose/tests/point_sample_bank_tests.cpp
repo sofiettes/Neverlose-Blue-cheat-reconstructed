@@ -108,6 +108,96 @@ void initializer_branches() {
     }
 }
 
+struct OrderedDraws final : fc::PointSampleInitEffects {
+    std::uint32_t mode{};
+    unsigned draws{};
+    std::string events;
+    std::vector<std::uint32_t> seeds;
+    std::vector<double> angles;
+
+    // Draw n lies 2^-56 above the midpoint of two adjacent binary32 values.
+    // Its binary64 store lands on the midpoint. A direct binary32 store rounds
+    // up, while narrowing that midpoint would round down to the even neighbor.
+    static double stored64(unsigned n) { return .25 + n * 0x1p-24 + 0x1p-26; }
+    static std::uint32_t stored32(unsigned n) { return 0x3E800001u + 2 * n; }
+
+    std::uint32_t query_mode() override { events += 'Q'; return mode; }
+    void seed_random(std::uint32_t seed) override {
+        events += 'S'; seeds.push_back(seed);
+    }
+    std::uint32_t random_f32(std::uint32_t low, std::uint32_t high) override {
+        check(low == 0 && (high == 0x3F800000u || high == 0x40C90FDBu), "ordered draw bounds");
+        events += high == 0x3F800000u ? 'R' : 'F';
+        return stored32(draws++);
+    }
+    std::uint64_t random_f64(std::uint32_t low, std::uint32_t high) override {
+        check(low == 0 && high == 0x40C90FDBu, "ordered first angle bounds");
+        events += 'D';
+        return std::bit_cast<std::uint64_t>(stored64(draws++));
+    }
+    std::uint32_t math_420338d0_f32(double angle) override {
+        events += 'A'; angles.push_back(angle); return bits(static_cast<float>(angle));
+    }
+    std::uint32_t math_42030390_f32(double angle) override {
+        events += 'B'; angles.push_back(angle); return bits(-static_cast<float>(angle));
+    }
+};
+
+void initializer_ordered_draws() {
+    for (const auto mode : {0u, 1u}) {
+        fc::PointSampleBank bank{};
+        bank.cached_mode = static_cast<std::uint8_t>(mode);
+        OrderedDraws effects; effects.mode = mode;
+        fc::initialize_point_sample_bank_ordinary(bank, effects);
+        std::string schedule = "Q";
+        for (unsigned row = 0; row != 256; ++row)
+            schedule += mode ? "SRDABFRAB" : "SRDABRFAB";
+        check(effects.events == schedule && effects.draws == 1024, "all 256 ordered draw schedules");
+        check(effects.seeds.size() == 256 && effects.angles.size() == 1024, "ordered callback counts");
+        for (unsigned row = 0; row != 256; ++row) {
+            const auto start = row * 4;
+            const auto radius = start + (mode ? 3 : 2);
+            const auto angle = start + (mode ? 2 : 3);
+            const auto first = OrderedDraws::stored64(start + 1);
+            const auto second = OrderedDraws::stored32(angle);
+            const auto widened = static_cast<double>(std::bit_cast<float>(second));
+            check(effects.seeds[row] == row + 1, "ordered seed");
+            check(effects.angles[start] == first && effects.angles[start + 1] == first &&
+                effects.angles[start + 2] == widened && effects.angles[start + 3] == widened,
+                "first angle retains midpoint and second widens the directly rounded draw");
+            const auto even = OrderedDraws::stored32(start + 1) - 1;
+            check(bank.rows[row] == fc::PointSampleRow{OrderedDraws::stored32(start),
+                OrderedDraws::stored32(radius), even | 0x80000000u, even, second | 0x80000000u, second},
+                "ordered draw and math results occupy all six row cells");
+        }
+    }
+}
+
+void initializer_failed_regeneration_retry() {
+    fc::PointSampleBank bank{};
+    bank.initialized = 1;
+    for (auto& row : bank.rows) row.fill(0xA5A5A5A5u);
+    auto expected = bank.rows;
+    Init effects; effects.queries = {1, 1, 1};
+    effects.hook = [&](const std::string& value) {
+        if (effects.seeds.size() == 129 && effects.angle_count == 2 && value == "mathB") throw Failure{};
+    };
+    bool caught{};
+    try { fc::initialize_point_sample_bank_ordinary(bank, effects); }
+    catch (const Failure&) { caught = true; }
+    check(caught && effects.query_count == 2 && bank.cached_mode == 1 && bank.initialized == 1,
+        "failed regeneration retains the new mode and ready byte");
+    const fc::PointSampleRow complete{bits(.25f), bits(.5f), bits(4), bits(3), bits(6), bits(5)};
+    for (unsigned row = 0; row <= 128; ++row) expected[row] = complete;
+    expected[128][4] = 0xA5A5A5A5u;
+    check(bank.rows == expected, "failed final math call preserves the old cell and remaining rows");
+    const auto count = effects.events.size();
+    fc::initialize_point_sample_bank_ordinary(bank, effects);
+    check(effects.events.size() == count + 1 && effects.events.back() == "query" &&
+        effects.query_count == 3 && bank.rows == expected && bank.cached_mode == 1 && bank.initialized == 1,
+        "matching retry skips regeneration and preserves the partial bank");
+}
+
 void initializer_partial_writes() {
     fc::PointSampleBank bank{};
     for (auto& row : bank.rows) row.fill(0xA5A5A5A5u);
@@ -242,7 +332,8 @@ void writer_pipeline() {
 int main() {
     std::fesetround(FE_TONEAREST); _mm_setcsr(0x1F80);
     try {
-        initializer_branches(); initializer_partial_writes(); sample_value(); writer_pipeline();
+        initializer_branches(); initializer_ordered_draws(); initializer_failed_regeneration_retry();
+        initializer_partial_writes(); sample_value(); writer_pipeline();
         std::cout << "point_sample_bank: " << checks << " checks passed\n"; return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n'; return 1;

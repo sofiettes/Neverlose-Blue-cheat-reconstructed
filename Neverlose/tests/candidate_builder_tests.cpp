@@ -48,6 +48,7 @@ struct WorkerFixture final : fc::PointWorkerEffects, fc::PointScalarTransformEff
     fc::ProbeRayBytes helper_ray{};
     std::array<std::uint8_t,12> reference{};
     std::array<fc::PointRayPrimitive,19> primitives{};
+    std::function<std::span<const fc::PointRayPrimitive>(U)> pose_view;
     std::array<fc::PointRayEntry,1> entries{{{0,1,0}}};
     std::vector<std::string> events;
     std::vector<std::array<U,2>> allocations,disposals;
@@ -182,8 +183,12 @@ struct WorkerFixture final : fc::PointWorkerEffects, fc::PointScalarTransformEff
         observe_entry_preparation(object,elapsed,option);
     }
     void prepare_candidate_4148bcf0(fc::CandidateResultRecord&) override { event("prepare-first"); }
+    void prepare_candidate_baseline_4148bcf0(fc::PointWorkerEntryPreparationContext,
+        fc::WrapperInstructionOperands&) override { event("prepare-first"); }
     void prepare_candidate_4149dfe0(fc::CandidateResultRecord&) override { event("prepare-second"); }
     void prepare_candidate_41478530(fc::CandidateResultRecord&,U) override { event("prepare-final"); }
+    U prepare_candidate_baseline_41478530(fc::PointWorkerEntryPreparationContext value,
+        U,fc::WrapperInstructionOperands&) override {event("prepare-final");return value.candidate_token;}
     void format_41bc0660(std::span<std::uint8_t> a,std::span<std::uint8_t> b,std::span<std::uint8_t> c,std::span<std::uint8_t> d) override {
         check(std::string(reinterpret_cast<const char*>(a.data()))=="%s %s %s is 0\n","format literal differs");
         check(std::string(reinterpret_cast<const char*>(b.data()))=="m_Collision","member literal differs");
@@ -325,8 +330,10 @@ struct WorkerFixture final : fc::PointWorkerEffects, fc::PointScalarTransformEff
     std::int16_t current_word() override { return 31; }
     U current_counter() override { return 321; }
     std::span<const fc::PointRayEntry> ray_entries(U i) override { check(i==3,"ray descriptor index differs");return entries; }
-    std::span<const fc::PointRayPrimitive> pose_primitives(const fc::CandidateResultRecord& c,U) override {
-        if(&c==&alternate_candidate)saw_alternate_candidate=true;return primitives;
+    std::span<const fc::PointRayPrimitive> pose_primitives(const fc::CandidateResultRecord& c,U pose) override {
+        if(&c==&alternate_candidate)saw_alternate_candidate=true;
+        if(pose_view)return pose_view(pose);
+        return primitives;
     }
     U sample_group_word(U,U) override { throw Failure{}; }
     fc::PointScalarBits2 sample_pair(U) override { throw Failure{}; }
@@ -410,6 +417,7 @@ struct Fixture final:fc::CandidateBuilderEffects,fc::CandidateEligibilityEffects
     std::map<std::array<U,3>,fc::CandidateCollectionCallFrame> collection_frames;
     std::array<std::span<std::uint8_t>,4> format_views{};
     std::function<void(const std::string&)> hook;
+    std::function<void(U,const fc::CandidateResultRecord&)> at_worker_binding;
     std::function<void(U,fc::CandidateResultRecord&)> outcome;
     U next_allocation{0x10000000},next_frame{0x23000000},next_arguments{0x22000000},next_insert{0x26000000},next_handle{0x52000000};
     U next_collection_frame{0x27000000};
@@ -569,6 +577,7 @@ struct Fixture final:fc::CandidateBuilderEffects,fc::CandidateEligibilityEffects
         check(!workers.contains(token),"dispatcher claimed a record twice");
         if(in_helper)++helper_workers;
         dispatched.push_back(token);auto worker=std::make_unique<WorkerFixture>();worker->active_candidate=&candidate_record(token);
+        if(at_worker_binding)at_worker_binding(token,*worker->active_candidate);
         worker->shared_cell=[this](U address)->std::uint8_t&{return cell(address);};worker->bound_candidate_token=token;worker->bound_reference_token=context_value;
         worker->expected_reference=locate(context_value,12).data();worker->last_timing=get(context_value+12);
         if(composed_paths)worker->expected_trace_object=trace_receiver;
@@ -640,6 +649,218 @@ void composed_population_and_real_dispatch_trace(){
         const U record=f.get(Fixture::candidates);auto& worker=*f.workers.at(record);
         check(caught&&reached&&worker.trace_calls==1&&worker.probe_scratch_calls==1&&word(worker.retained_trace,0x2C)==bits(1),"actual composed trace throw missed its effect or lost live output writes");
         check(f.frame.dispatch.cursor==record+0x170u&&f.get(Fixture::candidates+4)==record+0x170u&&f.cell(Fixture::output)==0x80,"actual trace failure rolled back claim/construction or guessed compaction");
+    }
+}
+void fresh_pose_descriptors_at_dispatch(){
+    for(U flags:{0x60u,0xE0u}){
+        Fixture f;
+        f.put(WorkerFixture::entry+0xB0,0x800u|flags);
+        U reserved{},observed{};
+        f.hook=[&](const std::string& name){
+            if(name!="constructor-arguments")return;
+            reserved=f.get(Fixture::candidates);
+            const auto& seed=f.candidate_record(reserved);
+            check(std::all_of(seed.begin()+0xF8,seed.begin()+0x13C,[](auto b){return b==0xA5;}),
+                  "fresh pose storage did not start with the allocator fill");
+        };
+        // Inspect the same record after population, before any worker preparation.
+        f.at_worker_binding=[&](U token,const fc::CandidateResultRecord& c){
+            ++observed;
+            check(token==reserved&&word(c,4)==WorkerFixture::entry&&word(c,0xD8)==(flags==0x60?3u:4u),
+                  "worker did not receive the freshly populated record");
+            for(U at:{0xF8u,0x104u,0x110u,0x11Cu,0x128u})
+                check(word(c,at)==0&&word(c,at+4)==0&&word(c,at+8)==0,
+                      "ordinary descriptor retained a pointer before worker preparation");
+            check(word(c,0x134)==0&&c[0x138]==0,"selected slot or policy byte was set at dispatch");
+            check(c[0x139]==0xA5&&c[0x13A]==0xA5&&c[0x13B]==0xA5,
+                  "policy byte initialization overwrote adjacent padding");
+        };
+        check((f.run()&255u)==1&&observed==1,"expected one freshly populated worker input");
+    }
+}
+void reused_pose_descriptors_at_dispatch(){
+    enum class Prior { Spare, NullBegin, Owned };
+    constexpr U requested=0x3E000000u,storage=0x45000000u;
+    for(U capacity:{159u,160u})for(auto prior:{Prior::Spare,Prior::NullBegin,Prior::Owned}){
+        Fixture f;
+        f.put(WorkerFixture::entry+0xB0,0x860);
+        f.add(requested,4);f.put(requested,capacity);
+        fc::reserve_candidate_storage_ordinary(Fixture::candidates,requested,
+                                              static_cast<fc::CandidateBuilderEffects&>(f));
+        const auto old=f.get(Fixture::candidates);
+        const auto allocation=f.get(old-4);
+        const bool same=capacity==160;
+        const bool owned=prior==Prior::Owned;
+        if(prior!=Prior::Spare){
+            fc::initialize_candidate_record_ordinary(old,WorkerFixture::actor,f);
+            f.put(Fixture::candidates+4,old+0x170);
+        }
+        // Only the owned slot requires disposal. The other end and capacity
+        // words are markers for the synthetic null-begin and unused cases.
+        if(owned)f.add(storage,160);
+        f.put(old+0x11C,owned?storage:0);
+        f.put(old+0x120,storage+80);f.put(old+0x124,storage+160);
+        f.put(old+0x134,3);f.cell(old+0x138)=1;
+        f.cell(old+0x139)=0xD1;f.cell(old+0x13A)=0xD2;f.cell(old+0x13B)=0xD3;
+        U reserved{},observed{};
+        f.hook=[&](const std::string& name){
+            if(name!="constructor-arguments")return;
+            reserved=f.get(Fixture::candidates);
+            check((reserved==old)==same&&f.blocks.at(allocation).live==same&&
+                  f.get(Fixture::candidates+4)==reserved&&f.get(Fixture::candidates+8)==reserved+160*0x170u,
+                  "old range was not reset or the 160-record reserve boundary changed");
+            check(f.occurrences("aligned-free")==U(owned),"unexpected ownership cleanup before construction");
+            if(owned)check(!f.regions.at(storage).live&&!f.releases.empty()&&
+                           f.releases.front()==std::array<U,3>{storage,160,16},
+                           "slot cleanup did not release its full capacity");
+            const auto& seed=f.candidate_record(reserved);
+            if(same){
+                check(word(seed,0x11C)==0&&word(seed,0x120)==(owned?0u:storage+80)&&
+                      word(seed,0x124)==(owned?0u:storage+160),"cleanup changed the wrong slot words");
+                check(word(seed,0x134)==3&&seed[0x138]==1,"cleanup overwrote the prior selection");
+            }else{
+                check(std::all_of(seed.begin()+0xF8,seed.begin()+0x13C,[](auto b){return b==0xA5;}),
+                      "replacement range retained old descriptor bytes");
+            }
+        };
+        f.at_worker_binding=[&](U token,const fc::CandidateResultRecord& c){
+            ++observed;
+            check(token==reserved&&word(c,4)==WorkerFixture::entry&&word(c,0xD8)==3,
+                  "dispatch changed the record after initialization");
+            check(std::all_of(c.begin()+0xF8,c.begin()+0x139,[](auto b){return b==0;}),
+                  "an old pose descriptor or selection reached worker preparation");
+            check(c[0x139]==(same?0xD1:0xA5)&&c[0x13A]==(same?0xD2:0xA5)&&c[0x13B]==(same?0xD3:0xA5),
+                  "record initialization cleared adjacent padding");
+        };
+        check((f.run()&255u)==1&&observed==1,"missing worker after reusing or replacing storage");
+    }
+}
+void populated_pose_requirements(){
+    // Keep the record produced by the real constructor and dispatcher.
+    // Supply the feedback fields at final preparation, then use this same
+    // record in an isolated calculator call with four ordinary boxes.
+    struct Row{U initial,current,skip,compact,required;bool test;};
+    const Row rows[]{
+        {0xA0,0xA0,3,0,4,true},{0xA1,0xA1,3,0,3,true},
+        {0xA0,0xA0,0,0,4,true},{0xA1,0xA1,0,0,3,true},
+        {0x20,0x20,0,0,3,true},{0x80,0x80,0,0,4,false},
+        {0xA0,0x1A0,3,0,4,false},{0xE0,0xE0,3,1,4,false},
+        {0xE0,0xE0,3,2,4,true},{0xA0,0xA1,3,0,4,true},{0xA1,0xA0,3,0,3,true},
+        // A replay of (0,1) and the feedback ordinal (4,0) both pick
+        // descriptor 4. Only the former takes the exact-one shortcut.
+        {0xE0,0xE0,0,1,4,false},{0xE0,0xE0,4,0,4,true},{0xE0,0xE0,3,0x101,4,true}
+    };
+    for(const auto& row:rows){
+        Fixture f;
+        const auto flags=WorkerFixture::entry+0xB0;
+        f.put(flags,0x800u|row.initial);
+        f.outcome=[&](U,fc::CandidateResultRecord& c){
+            check(word(c,0xD8)==row.required,"population count did not survive into worker preparation");
+            store(c,0xDC,row.skip);store(c,0xE0,row.compact);
+        };
+        check((f.run()&255u)==1&&f.dispatched.size()==1,"missing populated candidate for the pose test");
+        const auto token=f.dispatched.front();
+        auto& c=f.candidate_record(token);auto& worker=*f.workers.at(token);
+        const U selected=row.compact==1?4u:row.skip;
+        check(&c==worker.active_candidate&&word(c,4)==WorkerFixture::entry&&word(c,0xD8)==row.required&&
+              word(c,0x134)==selected,"constructor record or selected pose changed across dispatch");
+        f.put(flags,0x800u|row.current);
+        c[0xCB]=1;
+        for(U offset=0x20;offset<=0x48;offset+=4)store(c,offset,bits(100));
+        auto missed=worker.primitives;
+        store(missed[0],0x1C,bits(100));
+        for(bool miss:{false,true}){
+            const auto prior=worker.scalar_calls;
+            std::vector<U> actual,expected;
+            worker.pose_view=[&](U pose)->std::span<const fc::PointRayPrimitive>{
+                actual.push_back(pose);
+                return miss&&pose==1?missed:worker.primitives;
+            };
+            fc::CandidatePointResult point{};store(point,0,bits(15));
+            fc::calculate_point_ordinary(point,c,worker.reference,1,worker.calculator_scratch,worker);
+            worker.pose_view={};
+            U count=row.required;
+            if(row.test){
+                count=1;
+                for(U k=0;k<row.required;++k)if(k!=row.skip){
+                    expected.push_back(k);
+                    count+=!(miss&&k==1);
+                }
+            }
+            const bool pass=count>=row.required;
+            if(pass)expected.push_back(selected);
+            check(actual==expected,"counter visits or separate selected-pose test differ");
+            check(word(point,0x2C)==count&&point[0x25]==U(pass)&&word(c,0xD8)==row.required,
+                  "published count or signed pose qualification differs");
+            check(worker.scalar_calls==prior+U(pass)&&point[0x20]==U(pass),
+                  "forced pose condition did not control this point's scalar call");
+        }
+    }
+}
+void moved_pose_records(){
+    // Both erase paths shift the two survivors left before an explicit
+    // array relocation. Keep the four pose fields distinct across records.
+    struct Geometry{std::array<float,3> origin,center,selected;};
+    const float lower[]{-2,-4,-8},upper[]{5,10,3};
+    const Geometry rows[]{
+        {{-11,-40,24},{-9.5f,-37,21.5f},{8,6,-5}},
+        {{10,20,30},{11.5f,23,27.5f},{41,-52,63}},
+        {{-40,5,72},{-38.5f,8,69.5f},{-14,75,-96}}
+    };
+    const auto triple=[](const fc::CandidateResultRecord& c,U at,const std::array<float,3>& xyz){
+        for(U i=0;i<3;++i)if(word(c,at+4*i)!=bits(xyz[i]))return false;
+        return true;
+    };
+    for(bool early:{false,true}){
+        Fixture f(3);
+        const std::array<U,3> flags{0x20,0xA0,0xE1};
+        for(U i=0;i<3;++i){
+            f.put(WorkerFixture::entry+0x24+4*i,bits(lower[i]));
+            f.put(WorkerFixture::entry+0x30+4*i,bits(upper[i]));
+        }
+        U next{};
+        f.hook=[&](const std::string& name){
+            if(name!="constructor-arguments")return;
+            const auto index=next++;
+            f.put(WorkerFixture::entry+0xB0,0x800u|flags.at(index));
+            for(U i=0;i<3;++i)f.put(WorkerFixture::entry+4*i,bits(rows[index].origin[i]));
+        };
+        f.outcome=[&](U token,fc::CandidateResultRecord& c){
+            const auto index=(token-f.get(Fixture::candidates))/0x170u;
+            check(word(c,0xD8)==(index==1?4u:3u),"wrong requirement before compaction");
+            check(index<3&&c[0x1C]==1&&triple(c,8,rows[index].center),
+                  "wrong populated center or initial flag before compaction");
+            // Supply independent selected points and a synthetic cleared flag on the first survivor.
+            for(U i=0;i<3;++i)store(c,0x70+4*i,bits(rows[index].selected[i]));
+            if(index==1)c[0x1C]=0;
+            store(c,0xDC,index==1?3u:index);store(c,0xE0,index==2?1u:0u);
+            if(!index){if(early)c[0xCA]=1;else c[0xC0]=0;}
+        };
+        check((f.run()&255u)==1&&next==3,"expected three records and two survivors");
+        const auto verify=[&]{
+            const auto begin=f.get(Fixture::candidates);
+            check(f.get(Fixture::candidates+4)==begin+2*0x170u,"wrong compacted record count");
+            const auto state=[&](U base){
+                return std::array<U,4>{f.get(base+0xD8),f.get(base+0xDC),f.get(base+0xE0),f.get(base+0x134)};
+            };
+            check(state(begin)==std::array<U,4>{4,3,0,3}&&
+                  state(begin+0x170u)==std::array<U,4>{3,2,1,4},
+                  "move separated a requirement from its feedback and selected slot");
+            for(U index:{1u,2u}){
+                const auto& c=f.candidate_record(begin+(index-1u)*0x170u);
+                check(c[0x1C]==(index==2)&&triple(c,8,rows[index].center),
+                      "move separated a center from its candidate flag");
+                check(c[0xC0]!=0&&triple(c,0x70,rows[index].selected),
+                      "move lost or exchanged a selected point");
+            }
+            return begin;
+        };
+        const auto prior=verify();
+        const U requested=0x3E000000u;
+        f.add(requested,4);f.put(requested,192);
+        fc::reserve_candidate_storage_ordinary(Fixture::candidates,requested,
+                                              static_cast<fc::CandidateBuilderEffects&>(f));
+        check(verify()!=prior,"candidate reserve did not change backing storage");
     }
 }
 void full_real_pipeline(){
@@ -826,5 +1047,9 @@ int main(){try{
     metadata_mode_and_pointer_growth();old_range_cleanup_and_compaction_prefixes();compaction_live_descriptor_and_next();exact_formatter_frame_and_reuse();
     all_reached_dependency_failure_prefixes();
     composed_population_and_real_dispatch_trace();
+    fresh_pose_descriptors_at_dispatch();
+    reused_pose_descriptors_at_dispatch();
+    populated_pose_requirements();
+    moved_pose_records();
     std::cout<<"candidate builder: "<<checks<<" checks passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<"candidate builder failed after "<<checks<<" checks: "<<e.what()<<'\n';return 1;}}

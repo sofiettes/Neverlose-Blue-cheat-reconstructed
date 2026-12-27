@@ -13,16 +13,22 @@ public:
     explicit UnsupportedPointPoseCountPath(const char* reason);
 };
 
-// Immutable decoded views for the native index*72 entry descriptor and the
+// Immutable inputs for the native index*72 entry descriptor and the
 // candidate's pose descriptor at F8+pose_index*12. These methods acquire inputs;
 // they do not implement geometry or return an intersection result. The views
 // must remain valid and must not mutate any calculation input or one another.
 // Missing or undefined acquisition is an explicit unsupported path, never an
-// invented successful geometry result. Pointer decoding and engine ABI stay out.
+// invented successful geometry result. The ray helper can read the original
+// entry layout. Primitive binding and the engine ABI remain external.
 class PointPoseGeometryEffects {
 public:
     virtual ~PointPoseGeometryEffects() = default;
     virtual std::span<const PointRayEntry> ray_entries(std::uint32_t candidate_index) = 0;
+    // Override to use the original descriptor and acquire each field only
+    // when selected. Existing providers retain their decoded entry views.
+    virtual PointRayEntrySource ray_entry_source(std::uint32_t candidate_index) {
+        return ray_entries(candidate_index);
+    }
     virtual std::span<const PointRayPrimitive> pose_primitives(
         const CandidateResultRecord& candidate, std::uint32_t pose_index) = 0;
 };

@@ -1,6 +1,8 @@
 #include "fc/point_calculator.hpp"
 #include "fc/point_sample_bank.hpp"
 #include "fc/point_scalar_transform.hpp"
+#include "fc/point_scalar_target_gate.hpp"
+#include "target_gate_axis_fixture.hpp"
 #include "fc/point_scale.hpp"
 #include "fc/point_calculation_gates.hpp"
 
@@ -468,7 +470,7 @@ std::uint32_t fp_mul(std::uint32_t a, std::uint32_t b) {
 }
 // Independent low-lane equations. They do not use the controller's packed
 // shuffles, so wrong XY interleaving or a combined/reassociated factor fails.
-std::uint32_t refined_reciprocal_length(std::uint32_t square) {
+std::uint32_t refined_reciprocal_length(std::uint32_t square, bool trace = false) {
     const auto estimate = bits(_mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(number(square)))));
     auto product = fp_mul(square, estimate);
     const auto half = fp_mul(bits(-0.5f), product);
@@ -478,22 +480,29 @@ std::uint32_t refined_reciprocal_length(std::uint32_t square) {
     if (!((square & 0x7FFFFFFFu) >= 0x00800000u && !std::isnan(number(square)))) product = 0;
     const auto length = fp_add(product, 0x34000000u);
     const auto reciprocal = bits(_mm_cvtss_f32(_mm_rcp_ss(_mm_set_ss(number(length)))));
+    if (trace) {
+        std::cout << "sample estimates " << std::hex << square << " " << estimate << " "
+                  << length << " " << reciprocal << std::dec << '\n';
+    }
     const auto difference = bits(_mm_cvtss_f32(_mm_sub_ss(_mm_set_ss(1),
         _mm_set_ss(number(fp_mul(length, reciprocal))))));
     return fp_add(fp_mul(difference, reciprocal), reciprocal);
 }
-Vector independent_sample(const Vector& d, Pair pair_value, std::uint32_t range) {
+Vector independent_sample(const Vector& d, Pair pair_value, std::uint32_t range, Pair* y_terms = nullptr,
+                          bool trace = false) {
     const auto square = fp_add(fp_mul(d[1], d[1]), fp_mul(d[0], d[0]));
     const auto nz_nx = fp_mul(d[2], d[0] ^ 0x80000000u);
     const auto nz_ny = fp_mul(d[2], d[1] ^ 0x80000000u);
     const auto total = fp_add(fp_add(fp_mul(nz_ny, nz_ny), fp_mul(nz_nx, nz_nx)), fp_mul(square, square));
-    const auto rs = refined_reciprocal_length(square), rk = refined_reciprocal_length(total);
+    const auto rs = refined_reciprocal_length(square, trace), rk = refined_reciprocal_length(total, trace);
     const auto at230 = fp_mul(d[0] ^ 0x80000000u, rs);
     const auto at210 = fp_mul(rk, nz_nx);
     const auto at220x = fp_mul(d[1], rs), at220y = fp_mul(nz_ny, rk);
     const auto at240 = fp_mul(rk, square);
     const auto x = fp_add(fp_mul(pair_value[1], at210), fp_add(d[0], fp_mul(pair_value[0], at220x)));
-    const auto y = fp_add(d[1], fp_add(fp_mul(pair_value[0], at230), fp_mul(pair_value[1], at220y)));
+    const Pair terms{fp_mul(pair_value[0], at230), fp_mul(pair_value[1], at220y)};
+    if (y_terms) *y_terms = terms;
+    const auto y = fp_add(d[1], fp_add(terms[0], terms[1]));
     const auto z = fp_mul(fp_add(fp_mul(pair_value[1], at240), d[2]), range);
     return {fp_mul(range, x), fp_mul(range, y), z};
 }
@@ -615,6 +624,7 @@ struct ConnectedPose final : fc::PointPoseCountEffects {
 };
 struct ConnectedPolicy final : fc::PointPolicyAdjustEffects {
     Fixture& owner;
+    bool sampled{};
     explicit ConnectedPolicy(Fixture& f) : owner(f) {}
     std::span<const fc::PointRayEntry> ray_entries(std::uint32_t index) override { return owner.ray_entries(index); }
     std::span<const fc::PointRayPrimitive> pose_primitives(const fc::CandidateResultRecord& c, std::uint32_t p) override {
@@ -622,15 +632,93 @@ struct ConnectedPolicy final : fc::PointPolicyAdjustEffects {
     }
     std::uint32_t adjustment_object() override { return owner.adjustment_object(); }
     std::uint32_t timing_object() override { throw std::logic_error("unused policy timing"); }
-    std::uint32_t sample_object() override { throw std::logic_error("unused policy samples"); }
+    std::uint32_t sample_object() override {
+        if (!sampled) throw std::logic_error("unused policy samples");
+        return owner.parameter_object();
+    }
     std::uint32_t read_word(std::uint32_t token, std::uint32_t offset) override { return owner.read_word(token, offset); }
-    std::optional<std::int32_t> control_count() override { throw std::logic_error("unused policy control"); }
+    std::optional<std::int32_t> control_count() override {
+        if (!sampled) throw std::logic_error("unused policy control");
+        return 2;
+    }
     Pair sample_pair(std::uint32_t index) override { return owner.sample_pair(index); }
     std::span<const fc::PointRayPrimitive> policy_primitives(const fc::CandidateResultRecord&, std::uint32_t) override {
         return owner.hits;
     }
 };
-struct ConnectedScalar final : fc::PointScalarEffects {
+void paired_sample_sums(bool emit_words = false) {
+    struct Observation { Vector calculator, policy; std::uint32_t helper_y; };
+    auto compare = [](Vector target, Pair sample, bool print) {
+        Fixture f;
+        put_vector(f.point, 0, target);
+        f.hits[0] = box(xyz(-100, -100, -100), xyz(100, 100, 100));
+        f.words[{Fixture::adjustment, 0xE8}] = bits(1);
+        f.words[{Fixture::parameters, 0x10C}] = bits(1);
+        f.sample = sample;
+        f.candidate[0x138] = 1;
+        store(f.candidate, 0x68, 1);
+        ConnectedPolicy policy(f);
+        policy.sampled = true;
+        Observation observed{};
+        f.policy_action = [&](fc::PointPolicyAdjustState state) {
+            const auto first = state.ray.delta, d = state.direction;
+            check(f.sample_indices.size() == 30 && f.sample_indices.back() == 29,
+                  "expected the first group of identical pairs");
+            fc::adjust_point_policy_ordinary(state, policy);
+            const auto second = state.ray.delta;
+            check(f.sample_indices.size() == 31 && f.sample_indices.back() == 0 &&
+                  word(state.point, 0x28) == 4 && state.direction == d,
+                  "expected one policy pair and four empty banks");
+            check(first[0] == second[0] && first[2] == second[2], "X or Z grouping differs");
+            Pair terms{};
+            const auto expected = independent_sample(d, sample, bits(1), &terms, print);
+            const auto [a, b] = terms;
+            // The third value models the task helper before it normalizes
+            // the perturbed vector. Only the first two come from the fixture.
+            observed = {first, second, fp_add(b, fp_add(a, d[1]))};
+            check(first == expected && second[1] == fp_add(fp_add(b, d[1]), a),
+                  "the two packed paths lost their distinct Y addition order");
+            if (print) {
+                std::cout << "sample Y " << std::hex << d[1] << " " << a << " " << b
+                          << " -> " << first[1] << " " << second[1] << " " << observed.helper_y
+                          << " XZ " << first[0] << " " << first[2] << std::dec << '\n';
+            }
+        };
+        f.run();
+        check(f.policy_calls == 1 && f.point[0x20], "sample comparison did not reach both paths");
+        return observed;
+    };
+    const auto tiny = std::ldexp(1.0f, -24);
+    const auto near_axis = compare(xyz(tiny, tiny, 8), {bits(8), bits(-8)}, !emit_words);
+    check(near_axis.calculator[1] == bits(tiny / 8) && !near_axis.policy[1] && !near_axis.helper_y,
+          "the paired near-vertical case lost its small Y component");
+    // At length 3 epsilon, the original normalization leaves a vector
+    // of length 0.75. Its two basis estimates have different inputs.
+    const auto epsilon = std::ldexp(1.0f, -23);
+    compare(xyz(epsilon, 2 * epsilon, 2 * epsilon), {bits(0.25f), bits(0.5f)}, !emit_words);
+    unsigned same{}, three{}, different{};
+    for (int i = 1; i <= 16; ++i) {
+        for (int j = 1; j <= 16; ++j) {
+            const Pair sample{bits(i / 16.f), bits(j / 16.f)};
+            const auto [first, second, c] = compare(xyz(3, 4, 5), sample, !emit_words && i == 1 && j == 6);
+            const auto a = first[1], b = second[1];
+            if (emit_words) {
+                std::cout << i << " " << j << std::hex;
+                for (auto v : first) std::cout << " " << v;
+                for (auto v : second) std::cout << " " << v;
+                std::cout << " " << c << std::dec << '\n';
+            }
+            same += a == b && b == c;
+            three += a != b && b != c && c != a;
+            different += a != b;
+        }
+    }
+    check(same && three, "sample pairs did not distinguish the three sums");
+    if (emit_words) return;
+    std::cout << "sample Y grid, all equal " << same << ", all distinct " << three
+              << ", calculator vs policy differ " << different << '\n';
+}
+struct ConnectedScalar : fc::PointScalarEffects {
     Fixture& owner;
     unsigned traces{}, powers{};
     explicit ConnectedScalar(Fixture& f) : owner(f) {}
@@ -706,6 +794,130 @@ struct ConnectedGates final : fc::PointCalculationGateEffects {
         throw std::logic_error("unused connected exceptional metric");
     }
 };
+// The box intersection and supplied primary trace return the same point.
+// The two distance evaluations use different binary32 addition orders.
+struct BoundaryScalar final : ConnectedScalar, fc::PointScalarTargetGateEffects {
+    Vector hit{}, expected_end{};
+    std::uint32_t limit{}, gate_score{}, range{bits(4)}, fraction{0x3F0051D2u};
+    static constexpr std::uint32_t other_actor = 0xD0000;
+    unsigned gates{}, ratios{};
+    bool terminal{};
+    explicit BoundaryScalar(Fixture& f) : ConnectedScalar(f) {}
+
+    void trace_primary(fc::PointScalarContext& c, Vector& end, std::uint32_t mask, std::uint32_t token) override {
+        ++traces;
+        check(mask == 0x0600400Bu && token == Fixture::filter, "wrong boundary trace arguments");
+        Vector primary{};
+        for (std::size_t i = 0; i != 3; ++i) primary[i] = bits(number(end[i]) * number(fraction));
+        check(primary == hit, "the scalar ray and fraction must independently reproduce the target");
+        put_vector(c, 0x50, primary);
+        store(c, 0x70, fraction);
+        store(c, 0x90, other_actor);
+    }
+    bool target_gate(fc::PointScalarContext& c, Vector& saved, Vector& end,
+                     std::uint32_t accumulated, std::uint32_t retained,
+                     const fc::PointScalarTarget& target) override {
+        ++gates;
+        check(saved == xyz(0, 0, 0) && word(c, 4) == Fixture::actor && word(c, 0x90) == other_actor,
+              "unequal actor words must require the saved-origin distance");
+        check(target == fc::PointScalarTarget{hit[0], hit[1], hit[2], 0xC3B2A101u},
+              "calculator did not supply the same three coordinates as the primary hit");
+        check(accumulated == bits(0) && retained == range, "expected the full range on the first pass");
+        check(end == expected_end, "unexpected scalar ray end after normalization and range scaling");
+        check(word(c, 0x28) == limit, "calculator distance lost its original grouping");
+        terminal = fc::apply_point_scalar_target_gate(c, {&saved, &end, accumulated, retained,
+            {target[0], target[1], target[2]}, target[3]}, *this);
+        gate_score = word(c, 0x20);
+        return terminal;
+    }
+    std::uint32_t attenuation_base_bits(std::uint32_t object) override { return read_word(object, 0x110); }
+    std::uint32_t pow_return_bits(double base, double exponent) override {
+        check(exponent == double(number(0x3B836638u)), "outer power must widen the rounded fraction exponent");
+        return ConnectedScalar::pow_return_bits(base, exponent);
+    }
+    std::uint32_t pow_to_binary32(double base, double exponent) override {
+        ++ratios;
+        check(base == 1 && exponent > 0 && std::isfinite(exponent), "expected a finite gate exponent");
+        return bits(1);
+    }
+};
+
+struct BoundaryCalculator final : Fixture {
+    BoundaryScalar scalar{*this};
+    std::uint32_t returned{}, ring_count{}, last_actor{};
+    std::uint32_t scalar_return_bits(fc::PointScalarContext& c, std::uint32_t f,
+                                     const fc::PointScalarTarget& target) override {
+        returned = fc::calculate_point_scalar_ordinary(c, f, target, scalar);
+        ring_count = word(c, 0x14);
+        last_actor = word(c, 0x90);
+        if (ring_count)
+            for (std::size_t i = 0; i != 3; ++i)
+                check(word(c, 0x98 + i * 4) == scalar.hit[i], "first ring entry must be the primary hit");
+        return returned;
+    }
+};
+
+void distance_rounding_at_same_point() {
+    for (bool z_major : {true, false}) {
+        BoundaryCalculator f;
+        f.scalar.hit = z_major ? xyz(0.1f, 0.1f, 2) : xyz(0.1f, 2, 0.1f);
+        f.scalar.expected_end = z_major ? Vector{0x3E4C4A37u, 0x3E4C4A37u, 0x407F5CC4u} :
+                                          Vector{0x3E4C4A37u, 0x407F5CC4u, 0x3E4C4A37u};
+        f.scalar.limit = z_major ? 0x400051D2u : 0x400051D1u;
+        put_vector(f.point, 0, z_major ? xyz(0.2f, 0.2f, 4) : xyz(0.2f, 4, 0.2f));
+        f.hits = {z_major ? box(xyz(-1, -1, 2), xyz(1, 1, 3)) :
+                            box(xyz(-1, 2, -1), xyz(1, 3, 1))};
+        f.words[{Fixture::parameters, 0xF0}] = 100;
+        f.words[{Fixture::parameters, 0x10C}] = bits(4);
+        f.words[{Fixture::parameters, 0x110}] = bits(1);
+        f.run(1);
+        check(f.scalar.traces == 1 && f.scalar.gates == 1 && f.scalar.gate_score == bits(100),
+              "one gate should leave the score at 100 on both arms");
+        check(f.scalar.terminal == !z_major && f.scalar.ratios == unsigned(!z_major),
+              "the rounded comparison must decide whether to enter the ratio path");
+        check(f.scalar.powers == unsigned(z_major) && f.ring_count == unsigned(z_major),
+              "only the fallback runs outer attenuation and appends the endpoint");
+        check(f.last_actor == (z_major ? 0u : BoundaryScalar::other_actor),
+              "the fallback's distance-plus-four check clears the trace actor before any surface read");
+        check(f.returned == bits(100) && word(f.point, 0x3C) == bits(100) && f.point[0x20] == 1,
+              "both paths publish the same score with attenuation base one");
+    }
+}
+
+void packed_ratio_at_same_point() {
+    using target_gate_fixture::axis_length;
+    constexpr std::uint32_t x = 0x3F801926u;
+    constexpr std::uint32_t untouched = 0x11223344u;
+    for (std::uint32_t step : {1u, 2u}) {
+        BoundaryCalculator f;
+        f.scalar.hit = {x, 0, 0};
+        f.scalar.limit = x;
+        f.scalar.range = x + step + 1;
+        f.scalar.expected_end = {x + step, 0, 0};
+        f.scalar.fraction = step == 1 ? 0x3F7FFFFEu : 0x3F7FFFFCu;
+        put_vector(f.point, 0, xyz(2, 0, 0));
+        store(f.point, 0x3C, untouched);
+        f.hits = {box(xyz(number(x), -1, -1), xyz(2, 1, 1))};
+        f.words[{Fixture::parameters, 0xF0}] = 100;
+        f.words[{Fixture::parameters, 0x10C}] = f.scalar.range;
+        f.words[{Fixture::parameters, 0x110}] = bits(1);
+        f.run(1);
+        const float ratio = axis_length(x) / axis_length(x + step);
+        const bool reject = ratio > 1;
+        check(f.scalar.traces == 1 && f.scalar.gates == 1 && f.scalar.terminal,
+              "the axis hit should reach the packed calculation at exact equality");
+        check(f.scalar.powers == 0 && f.ring_count == 0 && f.last_actor == BoundaryScalar::other_actor,
+              "both terminal ratio paths must skip the outer ring and actor clear");
+        check(f.scalar.ratios == unsigned(!reject) && f.returned == bits(reject ? -1.0f : 100.0f),
+              "only the ordered ratio above one should reject without power");
+        check(word(f.point, 0x3C) == (reject ? untouched : bits(100)) && f.point[0x20] == unsigned(!reject),
+              "a rejected score must leave the point's score and ready byte untouched");
+        std::cout << "Axis calculator range " << std::hex << f.scalar.range << " end " << x + step
+                  << " ratio " << bits(ratio) << " returned " << f.returned << " point " << word(f.point, 0x3C)
+                  << std::dec << " ready " << unsigned(f.point[0x20]) << '\n';
+    }
+}
+
 struct Connected : Fixture {
     ConnectedTransform transform;
     ConnectedPose pose{*this};
@@ -794,6 +1006,38 @@ struct ViewProfile final : fc::CandidateResultProfile {
     std::uint32_t read_index() noexcept override { return 0; }
     std::uint32_t read_flags(std::uint32_t) noexcept override { return 0; }
 };
+void result_byte_survives_calculation() {
+    using Outcome = fc::CandidateResultOutcome;
+    for (unsigned marker = 0; marker != 256; ++marker) {
+        ViewConnected f;
+        configure_connected(f);
+        f.frame[0xC6] = static_cast<std::uint8_t>(marker);
+        f.run_view();
+        check(f.frame[0xC0] == 1 && f.frame[0xC5] == 1 &&
+              f.frame[0xC6] == marker && f.frame[0xC7] == 0xD7,
+              "calculator or policy changed the byte between pose qualification and retained27");
+
+        fc::CandidateResultAccumulator accumulator{};
+        std::uint32_t counter{};
+        ViewProfile profile;
+        const auto reduce = [&] {
+            return fc::reduce_candidate_result(counter, accumulator, f.candidate,
+                fc::CandidatePointConstView{f.view()}, 0, profile);
+        };
+        check(reduce() == Outcome::FirstSelected && f.candidate[0x95] == 1 &&
+              f.candidate[0x96] == marker && f.candidate[0x97] == 0xD7,
+              "first selection mixed neighboring point bytes");
+        const auto other = static_cast<std::uint8_t>(marker ^ 0xFFu);
+        f.frame[0xC6] = other;
+        check(reduce() == Outcome::Retained && f.candidate[0x96] == marker,
+              "changing only point +26 displaced an otherwise tied incumbent");
+        // Clear the incumbent's qualification to force the paired-flag replacement.
+        f.candidate[0x95] = 0;
+        check(reduce() == Outcome::Replaced && f.candidate[0x95] == 1 &&
+              f.candidate[0x96] == other && f.candidate[0x97] == 0xD7 && counter == 3,
+              "replacement mixed neighboring point bytes");
+    }
+}
 void live_worker_point_views() {
     ViewConnected f; configure_connected(f);
     bool observed_before_policy{},observed_published{};
@@ -839,14 +1083,20 @@ void live_worker_point_views() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     try {
         std::fesetround(FE_TONEAREST); _mm_setcsr(0x1F80);
+        if (argc == 2 && std::string(argv[1]) == "--sample-words") {
+            paired_sample_sums(true);
+            return 0;
+        }
         entry_and_nonzero_option(); fast_gate_and_counter_tail(); quantity_and_scalar_failures();
         condition_table_and_metadata(); sampler_masks_and_stops();
         exceptional_groups_and_remaining_reads(); extra_poses_and_live_ray_inputs();
-        nonvertical_basis_and_rereads();
-        unsupported_and_effect_failure_prefixes(); connected_components(); live_worker_point_views();
+        nonvertical_basis_and_rereads(); paired_sample_sums();
+        unsupported_and_effect_failure_prefixes(); connected_components(); distance_rounding_at_same_point();
+        packed_ratio_at_same_point();
+        live_worker_point_views(); result_byte_survives_calculation();
         std::cout << "point-calculator checks: " << checks << '\n'; return 0;
     } catch (const std::exception& error) {
         std::cerr << "point-calculator failure after " << checks << " checks: " << error.what() << '\n'; return 1;

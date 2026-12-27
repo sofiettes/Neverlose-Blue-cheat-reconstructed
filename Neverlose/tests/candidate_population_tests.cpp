@@ -5,6 +5,7 @@
 #include <cmath>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -125,6 +126,92 @@ void geometry_and_retained_fields(){
     const auto expected=fc::candidate_angle_metric({20,30,0},angles,math);
     check(word(fresh.record,0xD4)==bits(expected),"view was acquired before actual direction math completed");
 }
+void owner_center_boundaries(){
+    // Population supplies only the stored center. Use a separate owner
+    // origin and compare raw intermediate words from the scan expressions.
+    const auto as_float=[](U x){return std::bit_cast<float>(x);};
+    const auto from_record=[&](const Fixture& f,U offset){return as_float(word(f.record,offset));};
+    const auto root=[](float x){return _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x)));};
+    const auto reciprocal=[](float x){return _mm_cvtss_f32(_mm_div_ss(_mm_set_ss(1),_mm_set_ss(x)));};
+    const float lateral=as_float(0x42480001u);
+    unsigned equal{};
+    const auto axis=[&](U x_word,bool rounds_down){
+        Fixture f;
+        const float x=as_float(x_word);
+        f.memory[Fixture::entry]=x_word;
+        f.memory[Fixture::entry+4]=0;f.memory[Fixture::entry+8]=0;
+        f.record[0x1C]=1;f.record[0x1D]=0x57;
+        store(f.record,0x70,0);store(f.record,0x74,bits(64));store(f.record,0x78,0);
+        f.run();
+        check(word(f.record,8)==x_word&&word(f.record,0xC)==0&&word(f.record,0x10)==0&&
+              word(f.record,0x70)==0&&word(f.record,0x74)==bits(64)&&word(f.record,0x78)==0&&
+              f.record[0x1C]==1&&f.record[0x1D]==0x57,"population mixed the center, result or flag");
+        const auto dx=from_record(f,8);
+        const auto length=root(mul(dx,dx));
+        const auto ux=mul(dx,reciprocal(add(0x1p-23f,length)));
+        const auto z=mul(lateral,ux);
+        const auto squared=mul(z,z);
+        check(length==x&&bits(ux)==(rounds_down?0x3F7FFFFFu:0x3F800000u),
+              "owner reciprocal or unit component changed");
+        check(bits(squared)==(rounds_down?0x451C4000u:0x451C4002u)&&sub(lateral,16)<length,
+              "owner lateral boundary or independent radial comparison differs");
+        return squared==2500;
+    };
+    for(U x=35;x<=128;++x){
+        constexpr U rounded[]{41,47,55,61,82,83,94,97,107,109,110,115,121,122,123};
+        const bool down=std::find(std::begin(rounded),std::end(rounded),x)!=std::end(rounded);
+        equal+=axis(bits(static_cast<float>(x)),down);
+    }
+    check(equal==15,"unexpected number of exact lateral ties");
+    check(!axis(0x4223FFFFu,false)&&axis(0x42240000u,true)&&!axis(0x42240001u,false),
+          "isolated boundary at center X=41 disappeared");
+
+    // Adding 16 to the threshold rounds differently from subtracting it from the length.
+    const auto distance=as_float(0x42800002u);
+    const auto radial=sub(root(mul(distance,distance)),16);
+    const auto shorter=as_float(0x42400003u);
+    check(bits(radial)==0x42400004u&&radial>shorter&&add(shorter,16)==distance,
+          "reordered radial comparison no longer separates these binary32 inputs");
+
+    Fixture f;
+    f.memory[Fixture::entry]=bits(21);f.memory[Fixture::entry+4]=bits(18);f.memory[Fixture::entry+8]=bits(39);
+    f.memory[Fixture::entry+0x30]=bits(4);f.memory[Fixture::entry+0x34]=0;f.memory[Fixture::entry+0x38]=bits(12);
+    f.run();
+    const float x=sub(from_record(f,8),4),y=sub(from_record(f,0xC),-8),z=sub(from_record(f,0x10),2);
+    const auto length=root(add(add(mul(z,z),mul(y,y)),mul(x,x)));
+    check(x==18&&y==24&&z==40&&length==50&&word(f.record,0xD0)==0x424828F2u,
+          "asymmetric center or distinct population and scan origins changed");
+    const auto k=reciprocal(add(0x1p-23f,length));
+    const auto ux=mul(x,k),uy=mul(y,k),uz=mul(z,k);
+    const auto vx=sub(60,4),vy=sub(48,-8),vz=sub(add(mul(12,.5f),20),2);
+    const auto cx=sub(mul(vz,uy),mul(vy,uz)),cy=sub(mul(vx,uz),mul(vz,ux)),cz=sub(mul(vy,ux),mul(vx,uy));
+    check(bits(cx)==0xC2051EB7u&&bits(cy)==0x4210A3D6u&&bits(cz)==0xC0D70A3Cu,
+          "mixed-axis cross product changed");
+    check(bits(add(mul(cz,cz),add(mul(cy,cy),mul(cx,cx))))==0x4519C431u&&
+          bits(sub(root(add(add(mul(vz,vz),mul(vy,vy)),mul(vx,vx))),16))==0x4285815Au,
+          "mixed-axis distance reductions changed");
+}
+void pose_requirement_flags(){
+    // Enumerate the low nine bits used across population and pose counting.
+    // Invert all of them at the window call to distinguish the two reads.
+    unsigned four{};
+    for(U flags=0;flags<512;++flags){
+        Fixture f;f.main_path();f.memory[Fixture::entry+0xB0]=flags;
+        const auto expected=(flags&0x80u)&&!(flags&1u)?4u:3u;
+        f.hook=[&](const std::string& event){
+            if(event=="float"){
+                check(word(f.record,0xD8)==expected,"pose requirement was not set before the window call");
+                f.memory[Fixture::entry+0xB0]=flags^0x1FFu;
+            }
+        };
+        f.run();
+        check(f.count("float")==1&&word(f.record,0xD8)==expected&&f.record[0x16]==U(!(flags&0x10u)),
+              "population mixed the saved pose count with a later entry read");
+        four+=word(f.record,0xD8)==4;
+    }
+    check(four==128,"unexpected number of four-pose inputs");
+}
+
 void direct_fast_and_window_math(){
     for(U convar:{0u,Fixture::convar})for(U integer:{0u,1u,0xFFFFFFFFu})for(U global:{0u,1u,0x80000000u}){
         Fixture f;f.memory[0x42501CA4u]=convar;f.integer_value=integer;f.memory[0x42241C4Cu]=global;
@@ -385,7 +472,7 @@ void source_bound_baseline_window(){
 int main(){try{
     check(std::fegetround()==FE_TONEAREST,"nearest/even required");check((_mm_getcsr()&0xFFC0u)==0x1F80u,"masked SSE/gradual underflow required");
     geometry_and_retained_fields();direct_fast_and_window_math();real_history_reduction_and_outer_join();failures_and_exceptional_geometry();
-    complete_window_dispatch_and_aliases();
+    complete_window_dispatch_and_aliases();pose_requirement_flags();owner_center_boundaries();
     live_window_storage_and_laziness();live_window_output_aliases();live_window_failure_prefixes();
     source_bound_baseline_window();
     std::cout<<"candidate population: "<<checks<<" checks passed\n";return 0;

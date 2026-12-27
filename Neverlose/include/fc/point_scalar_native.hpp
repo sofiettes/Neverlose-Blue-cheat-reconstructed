@@ -13,6 +13,7 @@ class WrapperInstructionOperands;
 struct ScalarPrimaryTraceNativeComponents;
 struct ScalarWithoutTargetTraceNativeComponents;
 struct PointScalarTargetGateSharedNativeComponents;
+struct NativePowerSharedNativeComponents;
 // Exact named algorithms at actual source-issued CALL boundaries. Their
 // outputs are the issued call's current physical GP/FP/storage phase; no typed
 // scalar, trace, hit, surface or decision result is manufactured here.
@@ -93,4 +94,11 @@ void calculate_point_scalar_4136df20_with_abi_baseline_ordinary(
     const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
     CandidateNativeFpState&,CandidateNativeConditionState&,
     PointScalarConnectedNativeComponents&,PointScalarNativeOrigins origins = {});
+// Required power source at both own CALLs and the actual target-gate child.
+// The delayed/current-ESI parent stores keep their independent genuine origins.
+void calculate_point_scalar_4136df20_with_abi_baseline_ordinary(
+    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
+    CandidateNativeFpState&,CandidateNativeConditionState&,
+    PointScalarConnectedNativeComponents&,NativePowerSharedNativeComponents&,
+    PointScalarNativeOrigins origins = {});
 }

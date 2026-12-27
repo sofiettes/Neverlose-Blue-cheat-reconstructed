@@ -22,6 +22,7 @@ class CacheSource {
     CandidateFeedbackCachePolicyNativeComponents* policy;
     CandidateFeedbackCacheConnectedNativeComponents* connected;
     NativeFmodSharedNativeComponents* fmod_source;
+    NativePowerSharedNativeComponents* power_source;
     U g(R r) { return cpu.reg(r).read(); }
     void set(R r,U value) { cpu.define_register(r,value); }
     U load(U address,U width=4,bool stack=false) {
@@ -53,7 +54,7 @@ class CacheSource {
     bool equal() { return flags.read(ZF)!=0; }
     void reader(U site) {
         const auto child=cpu.begin_call(site,5);
-        if(connected){if(fmod_source)read_target_feedback_reader_with_abi_baseline_ordinary(child,cpu,fp,flags,connected->reader,*fmod_source,connected->reader_origins);else read_target_feedback_reader_with_abi_baseline_ordinary(child,cpu,fp,flags,connected->reader,connected->reader_origins);return;}
+        if(connected){if(power_source)read_target_feedback_reader_with_abi_baseline_ordinary(child,cpu,fp,flags,connected->reader,*fmod_source,*power_source,connected->reader_origins);else if(fmod_source)read_target_feedback_reader_with_abi_baseline_ordinary(child,cpu,fp,flags,connected->reader,*fmod_source,connected->reader_origins);else read_target_feedback_reader_with_abi_baseline_ordinary(child,cpu,fp,flags,connected->reader,connected->reader_origins);return;}
         if(policy){read_target_feedback_reader_with_abi_baseline_ordinary(child,cpu,fp,flags,policy->reader,policy->reader_origins);return;}
         if(baseline){
             TargetFeedbackReaderBaselineNativeComponents reader{baseline->reader,baseline->compact};
@@ -69,8 +70,8 @@ class CacheSource {
 public:
     CacheSource(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& c,
         CandidateNativeFpState& f,CandidateNativeConditionState& condition,CandidateFeedbackCacheNativeComponents& deps,
-        CandidateFeedbackCacheBaselineNativeComponents* source_baseline=nullptr,CandidateFeedbackCachePolicyNativeComponents* source_policy=nullptr,CandidateFeedbackCacheConnectedNativeComponents* source_connected=nullptr,NativeFmodSharedNativeComponents* fmod=nullptr)
-        :parent(call),cpu(c),fp(f),flags(condition),components(deps),baseline(source_baseline),policy(source_policy),connected(source_connected),fmod_source(fmod) {
+        CandidateFeedbackCacheBaselineNativeComponents* source_baseline,CandidateFeedbackCachePolicyNativeComponents* source_policy,CandidateFeedbackCacheConnectedNativeComponents* source_connected,NativeFmodSharedNativeComponents* fmod,NativePowerSharedNativeComponents* power)
+        :parent(call),cpu(c),fp(f),flags(condition),components(deps),baseline(source_baseline),policy(source_policy),connected(source_connected),fmod_source(fmod),power_source(power) {
         (void)cpu.primitive_context(parent);
         if(g(R::Esp)!=parent.entry_esp)throw UnsupportedCandidateNativeAbiPath("feedback cache entryESP differs from issued CALL");
     }
@@ -170,25 +171,26 @@ public:
 }
 void read_candidate_feedback_compact_cached_with_abi_ordinary(const CandidateNativeCallBoundary& call,
     CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,
-    CandidateFeedbackCacheNativeComponents& components) { CacheSource(call,cpu,fp,flags,components).compact(); }
+    CandidateFeedbackCacheNativeComponents& components) { CacheSource(call,cpu,fp,flags,components,nullptr,nullptr,nullptr,nullptr,nullptr).compact(); }
 void read_target_feedback_cached_with_abi_ordinary(const CandidateNativeCallBoundary& call,
     CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,
-    CandidateFeedbackCacheNativeComponents& components) { CacheSource(call,cpu,fp,flags,components).larger(); }
+    CandidateFeedbackCacheNativeComponents& components) { CacheSource(call,cpu,fp,flags,components,nullptr,nullptr,nullptr,nullptr,nullptr).larger(); }
 void read_candidate_feedback_compact_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,
     CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,
-    CandidateFeedbackCacheBaselineNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,&components).compact(); }
+    CandidateFeedbackCacheBaselineNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,&components,nullptr,nullptr,nullptr,nullptr).compact(); }
 void read_target_feedback_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,
     CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,
-    CandidateFeedbackCacheBaselineNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,&components).larger(); }
+    CandidateFeedbackCacheBaselineNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,&components,nullptr,nullptr,nullptr,nullptr).larger(); }
 void read_candidate_feedback_compact_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,
     CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,
-    CandidateFeedbackCachePolicyNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,nullptr,&components).compact(); }
+    CandidateFeedbackCachePolicyNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,nullptr,&components,nullptr,nullptr,nullptr).compact(); }
 void read_target_feedback_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,
     CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,
-    CandidateFeedbackCachePolicyNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,nullptr,&components).larger(); }
-void read_candidate_feedback_compact_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components).compact(); }
-void read_target_feedback_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components).larger(); }
-void read_candidate_feedback_compact_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components,NativeFmodSharedNativeComponents& fmod) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components,&fmod).compact(); }
-void read_target_feedback_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components,NativeFmodSharedNativeComponents& fmod) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components,&fmod).larger(); }
+    CandidateFeedbackCachePolicyNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,nullptr,&components,nullptr,nullptr,nullptr).larger(); }
+void read_candidate_feedback_compact_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components,nullptr,nullptr).compact(); }
+void read_target_feedback_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components,nullptr,nullptr).larger(); }
+void read_candidate_feedback_compact_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components,NativeFmodSharedNativeComponents& fmod) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components,&fmod,nullptr).compact(); }
+void read_target_feedback_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components,NativeFmodSharedNativeComponents& fmod) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components,&fmod,nullptr).larger(); }
+void read_target_feedback_cached_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateFeedbackCacheConnectedNativeComponents& components,NativeFmodSharedNativeComponents& fmod,NativePowerSharedNativeComponents& power) { CacheSource(call,cpu,fp,flags,components.common,nullptr,nullptr,&components,&fmod,&power).larger(); }
 
 }

@@ -188,8 +188,12 @@ struct WorkerFixture final : fc::PointWorkerEffects, fc::PointScalarTransformEff
         observe_prepare_entry(object,elapsed,option); // Explicit actual-callee fixture scope.
     }
     void prepare_candidate_4148bcf0(fc::CandidateResultRecord&) override { event("prepare-first"); }
+    void prepare_candidate_baseline_4148bcf0(fc::PointWorkerEntryPreparationContext,
+        fc::WrapperInstructionOperands&) override { event("prepare-first"); }
     void prepare_candidate_4149dfe0(fc::CandidateResultRecord&) override { event("prepare-second"); }
     void prepare_candidate_41478530(fc::CandidateResultRecord&,U) override { event("prepare-final"); }
+    U prepare_candidate_baseline_41478530(fc::PointWorkerEntryPreparationContext value,
+        U,fc::WrapperInstructionOperands&) override {event("prepare-final");return value.candidate_token;}
     void format_41bc0660(std::span<std::uint8_t> a,std::span<std::uint8_t> b,std::span<std::uint8_t> c,std::span<std::uint8_t> d) override {
         check(std::string(reinterpret_cast<const char*>(a.data()))=="%s %s %s is 0\n","format literal differs");
         check(std::string(reinterpret_cast<const char*>(b.data()))=="m_Collision","member literal differs");

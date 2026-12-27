@@ -79,6 +79,9 @@ void probe() {
             const auto high = std::bit_cast<float>(parse_u32(second));
             emit('F', std::bit_cast<std::uint32_t>(rng->real(low, high)), *rng);
         } else if (kind == "E") {
+#if defined(FC_OMIT_RANDOM_EXP)
+            throw std::runtime_error("E requires the full exponent implementation");
+#else
             std::string third;
             check(bool(input >> first >> second >> third) && !(input >> extra),
                   "E takes three float-bit arguments");
@@ -86,6 +89,7 @@ void probe() {
             const auto high = std::bit_cast<float>(parse_u32(second));
             const auto exponent = std::bit_cast<float>(parse_u32(third));
             emit('E', std::bit_cast<std::uint32_t>(rng->real_exp(low, high, exponent)), *rng);
+#endif
         } else if (kind == "M") {
             check(!(input >> extra), "M takes no arguments");
             emit('M', _mm_getcsr(), *rng);
@@ -129,6 +133,13 @@ void owned_integration() {
     core.initialize();
     check(core.research_random_generation_count() == 0, "new owned core state has fresh RNG");
     core.research_random_seed(1);
+#if defined(FC_OMIT_RANDOM_EXP)
+    check(std::bit_cast<std::uint32_t>(core.research_random_float(0.0f, 1.0f)) == 0x3ed4fddeu &&
+          core.research_random_generation_count() == 1, "owned real consumes one draw");
+    check(core.research_random_int(0, 2147483646) == 197493099 &&
+          core.research_random_generation_count() == 2, "integer API continues the real stream");
+    core.shutdown();
+#else
     check(core.research_random_float_exp(10.0f, 20.0f, 0.0f) == 20.0f &&
           core.research_random_generation_count() == 1,
           "owned zero exponent retains one-draw behavior");
@@ -148,6 +159,7 @@ void owned_integration() {
     try { (void)core.research_random_float_exp(0.0f, 1.0f, 2.0f); }
     catch (const std::logic_error&) { inactive = true; }
     check(inactive, "owned exponent API rejects inactive core");
+#endif
 }
 
 void golden() {
@@ -197,6 +209,7 @@ void golden() {
         check(rng.snapshot().generation_calls == 2 && rng.snapshot().output != 0,
               "next float draw reinitializes after zero output");
     }
+#if !defined(FC_OMIT_RANDOM_EXP)
     {
         ProfileUniformRandom rng;
         rng.seed(1);
@@ -319,6 +332,7 @@ void golden() {
             }
         }
     }
+#endif
     {
         ProfileUniformRandom rng;
         rng.seed(1);
@@ -374,7 +388,11 @@ int main(int argc, char** argv) {
             probe();
         } else if (argc == 1) {
             golden();
+#if defined(FC_OMIT_RANDOM_EXP)
+            std::cout << "uniform_random_base_tests: ok (exponent cases excluded)\n";
+#else
             std::cout << "uniform_random_tests: ok\n";
+#endif
         } else {
             throw std::runtime_error("usage: uniform_random_tests [--probe]");
         }

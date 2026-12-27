@@ -28,6 +28,7 @@ class UpdateSource {
  TargetFeedbackUpdateSourceNativeComponents* source_components;
  TargetFeedbackUpdateConnectedNativeComponents* connected_components;
  NativeFmodSharedNativeComponents* fmod_source;
+ NativePowerSharedNativeComponents* power_source;
  U g(R r){return cpu.reg(r).read();}void set(R r,U value){cpu.define_register(r,value);}
  U load(U a,U n,bool stack){const auto bytes=stack?cpu.read_stack_bytes(a,n):cpu.storage().read_bytes(a,n);if(bytes.size()!=n)unsupported("update short integer operand");U value=0;for(U i=0;i<n;++i)value|=U(bytes[i])<<(i*8);return value;}
  void store(U a,U value,U n,bool stack){std::array<std::uint8_t,4> bytes{};for(U i=0;i<n;++i)bytes[i]=static_cast<std::uint8_t>(value>>(i*8));if(stack)cpu.write_stack_bytes(a,{bytes.data(),n});else cpu.storage().write_bytes(a,{bytes.data(),n});}
@@ -58,7 +59,7 @@ class UpdateSource {
   if(connected_components){
    if(algorithm==Algorithm::Bounds){query_candidate_feedback_bounds_412f6f30_with_abi_ordinary(child,cpu,fp,flags,connected_components->bounds);return;}
    if(algorithm==Algorithm::History){if(fmod_source)prepare_candidate_history_entry_with_abi_baseline_ordinary(child,cpu,fp,flags,connected_components->history,*fmod_source);else prepare_candidate_history_entry_with_abi_baseline_ordinary(child,cpu,fp,flags,connected_components->history);return;}
-   if(algorithm==Algorithm::Scalar){calculate_point_scalar_4136df20_with_abi_baseline_ordinary(child,cpu,fp,flags,connected_components->scalar,connected_components->scalar_origins[site==0x413FDCD8?0u:1u]);return;}
+   if(algorithm==Algorithm::Scalar){if(power_source)calculate_point_scalar_4136df20_with_abi_baseline_ordinary(child,cpu,fp,flags,connected_components->scalar,*power_source,connected_components->scalar_origins[site==0x413FDCD8?0u:1u]);else calculate_point_scalar_4136df20_with_abi_baseline_ordinary(child,cpu,fp,flags,connected_components->scalar,connected_components->scalar_origins[site==0x413FDCD8?0u:1u]);return;}
   }
   if(source_components){
    if(algorithm==Algorithm::Bounds){query_candidate_feedback_bounds_412f6f30_with_abi_ordinary(child,cpu,fp,flags,source_components->bounds);return;}
@@ -84,7 +85,7 @@ class UpdateSource {
  U xmm_word(U n){const auto b=fp.read_field(xmm(n),0,4);U v=0;for(U i=0;i<4;++i)v|=U(b.bytes[i])<<(i*8);return v;}
  void filter(U site){const auto child=cpu.begin_call(site,5);construct_candidate_filter_with_abi_ordinary(child,cpu);}
 public:
- UpdateSource(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateNativeComponents& components,TargetFeedbackUpdateNativeOrigins origins,TargetFeedbackUpdateSourceNativeComponents* source=nullptr,TargetFeedbackUpdateConnectedNativeComponents* connected=nullptr,NativeFmodSharedNativeComponents* fmod=nullptr):parent(call),cpu(cpu),fp(fp),flags(flags),c(components),origins(origins),source_components(source),connected_components(connected),fmod_source(fmod){(void)cpu.primitive_context(parent);if(g(R::Esp)!=parent.entry_esp)unsupported("update entry ESP differs from issued CALL");}
+ UpdateSource(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateNativeComponents& components,TargetFeedbackUpdateNativeOrigins origins,TargetFeedbackUpdateSourceNativeComponents* source,TargetFeedbackUpdateConnectedNativeComponents* connected,NativeFmodSharedNativeComponents* fmod,NativePowerSharedNativeComponents* power):parent(call),cpu(cpu),fp(fp),flags(flags),c(components),origins(origins),source_components(source),connected_components(connected),fmod_source(fmod),power_source(power){(void)cpu.primitive_context(parent);if(g(R::Esp)!=parent.entry_esp)unsupported("update entry ESP differs from issued CALL");}
  void run(){goto L413FD8F0;
 L413FD8F0: FC_UPDATE_NATIVE_TRACE(0x413FD8F0u,cpu,fp,flags); /* push ebp */ cpu.push_word(g(R::Ebp));
  goto L413FD8F1;
@@ -1567,8 +1568,9 @@ L413FE705: FC_UPDATE_NATIVE_TRACE(0x413FE705u,cpu,fp,flags); /* ret 0xc */ cpu.r
  }
 };
 }
-void update_target_feedback_413fd8f0_with_abi_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateNativeComponents& components,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components,origins).run();}
-void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateSourceNativeComponents& components,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components.common,origins,&components).run();}
-void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateConnectedNativeComponents& components,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components.common,origins,nullptr,&components).run();}
-void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateConnectedNativeComponents& components,NativeFmodSharedNativeComponents& fmod,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components.common,origins,nullptr,&components,&fmod).run();}
+void update_target_feedback_413fd8f0_with_abi_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateNativeComponents& components,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components,origins,nullptr,nullptr,nullptr,nullptr).run();}
+void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateSourceNativeComponents& components,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components.common,origins,&components,nullptr,nullptr,nullptr).run();}
+void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateConnectedNativeComponents& components,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components.common,origins,nullptr,&components,nullptr,nullptr).run();}
+void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateConnectedNativeComponents& components,NativeFmodSharedNativeComponents& fmod,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components.common,origins,nullptr,&components,&fmod,nullptr).run();}
+void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,TargetFeedbackUpdateConnectedNativeComponents& components,NativeFmodSharedNativeComponents& fmod,NativePowerSharedNativeComponents& power,TargetFeedbackUpdateNativeOrigins origins){UpdateSource(call,cpu,fp,flags,components.common,origins,nullptr,&components,&fmod,&power).run();}
 }

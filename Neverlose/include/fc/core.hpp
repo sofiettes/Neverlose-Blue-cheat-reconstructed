@@ -2,9 +2,11 @@
 #include "fc/config.hpp"
 #include "fc/bruteforce.hpp"
 #include "fc/records.hpp"
+#include "fc/straight_throw.hpp"
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,10 +33,16 @@ public:
     virtual void event(const Event&) = 0;
     virtual void shutdown() noexcept = 0;
 };
+struct MenuSwitch {
+    std::string_view tab, section, group, label, key;
+};
 class Renderer {
 public:
     virtual ~Renderer() = default;
     virtual void setting(std::string_view key, std::string_view value) = 0;
+    // The host draws its standard switch and returns the resulting value.
+    // Text-only renderers can leave the setting untouched.
+    virtual bool menu_switch(const MenuSwitch&, bool checked) { return checked; }
     virtual void reset_device() = 0;
     virtual void shutdown() noexcept = 0;
 };
@@ -57,6 +65,10 @@ public:
     void clear_owner(std::uint32_t owner);
     std::string text() const;
     std::string save() const;
+    bool straight_throw_enabled() const;
+    void set_straight_throw(bool enabled);
+    [[nodiscard]] std::optional<StraightThrowResult>
+    straight_throw(const StraightThrowInput& input) const;
     void render();
     void reset_device();
     Token subscribe(Callback);
@@ -68,7 +80,9 @@ public:
     void research_random_seed(std::int32_t);
     std::int32_t research_random_int(std::int32_t low, std::int32_t high);
     float research_random_float(float low, float high);
+#if !defined(FC_OMIT_RANDOM_EXP)
     float research_random_float_exp(float low, float high, float exponent);
+#endif
     std::uint64_t research_random_generation_count() const;
     void research_hurt_profile_rng(EntitySlot);
     void research_feedback_tail(RecordSlot, std::optional<FeedbackTiming>);

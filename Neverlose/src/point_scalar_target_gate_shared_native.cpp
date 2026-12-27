@@ -1,4 +1,5 @@
 #include "fc/point_scalar_target_gate_shared_native.hpp"
+#include "fc/native_power_shared_native.hpp"
 #include <array>
 #include <bit>
 #ifndef FC_SCALAR_TARGET_GATE_SHARED_NATIVE_TRACE
@@ -13,6 +14,7 @@ constexpr U CF=1,PF=4,AF=0x10,ZF=0x40,SF=0x80,OF=0x800,All=0x8D5;
 class TargetGateSource {
  CandidateNativeCallBoundary parent;CandidateNativeAbiState& cpu;CandidateNativeFpState& fp;
  CandidateNativeConditionState& flags;PointScalarTargetGateSharedNativeComponents& c;
+ NativePowerSharedNativeComponents* power_source;
  U g(R r){return cpu.reg(r).read();}void set(R r,U value){cpu.define_register(r,value);}
  U load(U a,U n,bool stack){const auto bytes=stack?cpu.read_stack_bytes(a,n):cpu.storage().read_bytes(a,n);if(bytes.size()!=n)unsupported("target-gate short integer operand");U value=0;for(U i=0;i<n;++i)value|=U(bytes[i])<<(i*8);return value;}
  void store(U a,U value,U n,bool stack){std::array<std::uint8_t,4> bytes{};for(U i=0;i<n;++i)bytes[i]=static_cast<std::uint8_t>(value>>(i*8));if(stack)cpu.write_stack_bytes(a,{bytes.data(),n});else cpu.storage().write_bytes(a,{bytes.data(),n});}
@@ -43,9 +45,9 @@ class TargetGateSource {
 
  void unpack_low(U destination,U source){const auto left=fp.read_field(xmm(destination),0,8),right=fp.read_field(xmm(source),0,8);std::array<std::uint8_t,16> out{};for(U lane=0;lane<2;++lane)for(U b=0;b<4;++b){out[lane*8+b]=left.bytes[lane*4+b];out[lane*8+4+b]=right.bytes[lane*4+b];}fp.write_field(xmm(destination),0,out);}
  void shuffle_words(U destination,U source,U control){std::array<std::uint8_t,16> out{};for(U lane=0;lane<4;++lane){const U selected=(control>>(lane*2))&3u;const auto value=fp.read_field(xmm(source),selected*4,4);for(U b=0;b<4;++b)out[lane*4+b]=value.bytes[b];}fp.write_field(xmm(destination),0,out);}
- void invoke(){const auto child=cpu.begin_call(0x413725F1,5);CandidateNativeOpaqueFpCall joint(child,cpu,fp,flags);CandidateNativePrimitiveEntry entry(child,cpu);c.effects.pow_42032780(entry,joint.context().entry_fp);joint.complete();}
+ void invoke(){const auto child=cpu.begin_call(0x413725F1,5);if(power_source){evaluate_native_power_42032780_with_abi_ordinary(child,cpu,fp,flags,*power_source);return;}CandidateNativeOpaqueFpCall joint(child,cpu,fp,flags);CandidateNativePrimitiveEntry entry(child,cpu);c.effects.pow_42032780(entry,joint.context().entry_fp);joint.complete();}
 public:
- TargetGateSource(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,PointScalarTargetGateSharedNativeComponents& c):parent(call),cpu(cpu),fp(fp),flags(flags),c(c){(void)cpu.primitive_context(parent);if(g(R::Esp)!=parent.entry_esp)unsupported("target-gate entry ESP differs from issued CALL");}
+ TargetGateSource(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,PointScalarTargetGateSharedNativeComponents& c,NativePowerSharedNativeComponents* power):parent(call),cpu(cpu),fp(fp),flags(flags),c(c),power_source(power){(void)cpu.primitive_context(parent);if(g(R::Esp)!=parent.entry_esp)unsupported("target-gate entry ESP differs from issued CALL");}
  void run(){goto L413724B0;
 L413724B0: FC_SCALAR_TARGET_GATE_SHARED_NATIVE_TRACE(0x413724B0u,cpu,fp,flags); /* push esi */ cpu.push_word(g(R::Esi));
  goto L413724B1;
@@ -263,5 +265,6 @@ L4137266F: FC_SCALAR_TARGET_GATE_SHARED_NATIVE_TRACE(0x4137266Fu,cpu,fp,flags); 
  }
 };
 }
-void apply_point_scalar_target_gate_413724b0_with_abi_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,PointScalarTargetGateSharedNativeComponents& c){TargetGateSource(call,cpu,fp,flags,c).run();}
+void apply_point_scalar_target_gate_413724b0_with_abi_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,PointScalarTargetGateSharedNativeComponents& c){TargetGateSource(call,cpu,fp,flags,c,nullptr).run();}
+void apply_point_scalar_target_gate_413724b0_with_abi_ordinary(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,PointScalarTargetGateSharedNativeComponents& c,NativePowerSharedNativeComponents& power){TargetGateSource(call,cpu,fp,flags,c,&power).run();}
 }

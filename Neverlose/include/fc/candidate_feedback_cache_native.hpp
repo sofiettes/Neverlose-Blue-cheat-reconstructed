@@ -5,6 +5,7 @@
 
 namespace fc {
 struct NativeFmodSharedNativeComponents;
+struct NativePowerSharedNativeComponents;
 struct TargetFeedbackReaderPolicyNativeComponents;
 struct TargetFeedbackReaderConnectedNativeComponents;
 struct TargetFeedbackReaderNativeComponents;
@@ -102,4 +103,11 @@ void read_target_feedback_cached_with_abi_baseline_ordinary(
     CandidateNativeFpState&,CandidateNativeConditionState&,
     CandidateFeedbackCacheConnectedNativeComponents&,NativeFmodSharedNativeComponents&);
 
+// Larger-cache misses forward both required math sources through the actual
+// Reader CALL; hits retain their existing lazy dependency behavior.
+void read_target_feedback_cached_with_abi_baseline_ordinary(
+    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
+    CandidateNativeFpState&,CandidateNativeConditionState&,
+    CandidateFeedbackCacheConnectedNativeComponents&,NativeFmodSharedNativeComponents&,
+    NativePowerSharedNativeComponents&);
 }

@@ -98,7 +98,7 @@ float number(U value){return std::bit_cast<float>(value);}
 struct Backend final:fc::CandidateNativeFpInstructionBackend {
  fc::RuntimeMathFixtureFp ordinary;fc::fixtures::ScalarFiveFixtureFp scalar;NativeMulpsFixture mul;NativePackedAddSubFixture packed;NativeScalarMinMaxFixture clamps;NativeCmpEqPsFixture equality;NativeCmpNeqSsFixture inequality;NativeRsqrtssFixture reciprocal;NativeRsqrtpsFixture reciprocal_packed;NativeCmpLeFixture le;NativeFld32Fixture fld;fc::fixtures::UcomissMemoryFixtureFp memory_compare;fc::fixtures::UcomissFixtureFp register_compare;
  std::vector<Request> requests;std::function<void(const Request&)> observer;
- fc::CandidateNativeFpInstructionEffects prepare_instruction(const Request& r,const View& v)override{requests.push_back(r);if(r.opcode==Op::Rsqrtps)return reciprocal_packed.prepare_instruction(r,v);if(r.opcode==Op::CmpLePs||r.opcode==Op::CmpLeSs)return le.prepare_instruction(r,v);if(observer)observer(r);if(r.opcode==Op::CmpNeqSs)return inequality.prepare_instruction(r,v);if(r.opcode==Op::Rsqrtss)return reciprocal.prepare_instruction(r,v);if(r.opcode==Op::Fld32)return fld.prepare_instruction(r,v);if(r.opcode==Op::CmpEqPs)return equality.prepare_instruction(r,v);if(r.opcode==Op::Mulps)return mul.prepare_instruction(r,v);if(r.opcode==Op::Maxss||r.opcode==Op::Minss)return clamps.prepare_instruction(r,v);if(r.opcode==Op::Addps||r.opcode==Op::Subps)return packed.prepare_instruction(r,v);if(r.opcode==Op::Ucomiss)return r.operand_kind==fc::CandidateNativeFpOperandKind::CapturedMemory?memory_compare.prepare_instruction(r,v):register_compare.prepare_instruction(r,v);if(r.opcode==Op::Addss||r.opcode==Op::Subss||r.opcode==Op::Sqrtss||r.opcode==Op::Divss||r.opcode==Op::CmpLtSs)return scalar.prepare_instruction(r,v);return ordinary.prepare_instruction(r,v);}
+ fc::CandidateNativeFpInstructionEffects prepare_instruction(const Request& r,const View& v)override{requests.push_back(r);if(observer)observer(r);if(r.opcode==Op::Rsqrtps)return reciprocal_packed.prepare_instruction(r,v);if(r.opcode==Op::CmpLePs||r.opcode==Op::CmpLeSs)return le.prepare_instruction(r,v);if(r.opcode==Op::CmpNeqSs)return inequality.prepare_instruction(r,v);if(r.opcode==Op::Rsqrtss)return reciprocal.prepare_instruction(r,v);if(r.opcode==Op::Fld32)return fld.prepare_instruction(r,v);if(r.opcode==Op::CmpEqPs)return equality.prepare_instruction(r,v);if(r.opcode==Op::Mulps)return mul.prepare_instruction(r,v);if(r.opcode==Op::Maxss||r.opcode==Op::Minss)return clamps.prepare_instruction(r,v);if(r.opcode==Op::Addps||r.opcode==Op::Subps)return packed.prepare_instruction(r,v);if(r.opcode==Op::Ucomiss)return r.operand_kind==fc::CandidateNativeFpOperandKind::CapturedMemory?memory_compare.prepare_instruction(r,v):register_compare.prepare_instruction(r,v);if(r.opcode==Op::Addss||r.opcode==Op::Subss||r.opcode==Op::Sqrtss||r.opcode==Op::Divss||r.opcode==Op::CmpLtSs)return scalar.prepare_instruction(r,v);return ordinary.prepare_instruction(r,v);}
 };
 struct Case;
 struct Effects final:fc::PointScalarTargetGateSharedNativeEffects {
@@ -146,14 +146,144 @@ void Effects::pow_42032780(const Entry& e,const View& before){
 #undef FC_SCALAR_TARGET_GATE_SHARED_NATIVE_TRACE
 namespace target_gate_shared_fixture {
 void traced(const fc::CandidateNativeCallBoundary& a,fc::CandidateNativeAbiState& b,fc::CandidateNativeFpState& f,fc::CandidateNativeConditionState& d,fc::PointScalarTargetGateSharedNativeComponents& c){fc::fixture_gate_shared_native(a,b,f,d,c);}
+// Observe the register inputs and exception flags between instructions.
+// All cases use the fixture's masked exceptions, FE_TONEAREST and DAZ off.
+void option_lanes(bool trace){
+ W common_exponent{};
+ for(const U option:{0x3F800001u,0x7F800001u,0x7FC00001u,0x00000001u}){
+  Case c(trace);c.m.put(c.q+28,option);
+  for(U i=0;i<3;++i){
+   c.m.put(c.q+16+4*i,bits(float(i+1)));
+   c.m.put(Case::end+4*i,bits(float(2*(i+1))));
+  }
+  std::map<U,U> status;
+  const auto saved=c.backend.observer;
+  c.backend.observer=[&](const Request& r){
+   saved(r);
+   const U pc=r.origin.evidence_instruction;
+   if(pc!=0x41372551&&pc!=0x41372558&&pc!=0x4137255F&&pc!=0x41372577&&pc!=0x4137259F&&pc!=0x413725AB)return;
+   const auto state=c.fp.read_field({Field::Mxcsr,0},0,4);
+   status[pc]=word({state.bytes.data(),4});
+   const auto lanes=[&](std::uint8_t reg){
+    std::array<U,4> values{};
+    const auto raw=c.fp.read_field({Field::XmmRegister,reg},0,16);
+    for(U n=0;n<4;++n)values[n]=word({raw.bytes.data()+4*n,4});
+    return values;
+   };
+   if(pc==0x41372551)check(lanes(0)==std::array<U,4>{bits(3),bits(6),option,0},"Z lanes include the raw option and zero");
+   if(pc==0x41372558)check(lanes(4)==std::array<U,4>{bits(2),bits(4),bits(2),bits(2)},"Y lanes repeat the target in both upper lanes");
+   if(pc==0x4137255F)check(lanes(3)==std::array<U,4>{bits(1),bits(2),bits(3),option},"X lanes include target Z and raw option");
+   if(pc==0x41372577){
+    const auto q=lanes(0);
+    check(q[0]==bits(14)&&q[1]==bits(56),"only target and endpoint occupy the two ratio lanes");
+    if(option==0x3F800001u)check(q[2]==bits(14)&&q[3]==bits(5),"the upper lanes carry different squared distances");
+   }
+  };
+  c.run();c.normal(c.eax_after);
+  check(status.size()==6&&(status.at(0x41372551)&0xFFFFu)==0x1F80,"initial packed subtraction starts with clean masked flags");
+  const bool signaling=option==0x7F800001u,quiet=option==0x7FC00001u;
+  check((status.at(0x41372558)&1)==U(signaling)&&(status.at(0x41372577)&1)==U(signaling),
+        "only a signaling NaN sets invalid in the first packed subtraction");
+  check((status.at(0x41372558)&2)==(option==1?2u:0u),"raw option one acts as a denormal operand");
+  check((status.at(0x4137259F)&1)==U(signaling)&&(status.at(0x413725AB)&1)==U(signaling||quiet),
+        "signaling packed comparison also records a quiet NaN");
+  if(option==0x3F800001u){
+   common_exponent=c.exponent_bits;
+   const double exponent=std::bit_cast<double>(common_exponent);
+   check(exponent>0.009999&&exponent<0.010001,"finite half-length ratio must give an exponent close to 0.01");
+  }
+  check(c.pow_count==1&&c.exponent_bits==common_exponent&&c.m.peek(Case::context+0x20)==bits(25),
+        "different upper option bits leave the low-lane exponent and score unchanged");
+ }
+}
+void rounded_distance(bool trace){
+ for(bool z_major:{true,false}){
+  Case c(trace);
+  const std::array<float,3> hit=z_major?std::array<float,3>{0.1f,0.1f,2}:std::array<float,3>{0.1f,2,0.1f};
+  c.m.put(Case::context+0x90,0xD0000);
+  c.m.put(c.q+8,bits(0));
+  c.m.put(c.q+28,0xC3B2A101u);
+  c.m.put(Case::context+0x28,z_major?0x400051D2u:0x400051D1u);
+  c.m.put(Case::context+0x70,0x3F0051D2u);
+  for(U i=0;i<3;++i){
+   c.m.put(Case::origin+4*i,0);
+   c.m.put(Case::context+0x50+4*i,bits(hit[i]));
+   c.m.put(c.q+16+4*i,bits(hit[i]));
+   c.m.put(Case::end+4*i,hit[i]==2?0x407F5CC4u:0x3E4C4A37u);
+  }
+  const auto saved=c.backend.observer;
+  U seen{};
+  c.backend.observer=[&](const Request& r){
+   saved(r);
+   if(r.origin.evidence_instruction!=0x4137250D)return;
+   const auto x=c.fp.read_field({Field::XmmRegister,0},0,4);
+   seen=word({x.bytes.data(),4});
+  };
+  c.run();c.normal(z_major?0:c.eax_after);
+  check(seen==(z_major?0x400051D1u:0x400051D2u),"captured gate distance differs by one float from the caller");
+  check(c.pow_count==U(!z_major)&&c.m.peek(Case::context+0x20)==bits(z_major?100.0f:25.0f),
+        "the smaller distance falls back and the larger distance admits the supplied quarter factor");
+ }
+}
+// Capture the estimate before either multiply, then the two masked lengths
+// and the actual DIVSS result. Only the fixture supplies the power result.
+void adjacent_axis_pairs(bool trace){
+ for(U x:{0x3F801926u,0x3F8003FFu})for(U reverse:{0u,1u}){
+  Case c(trace);
+  const std::array<U,2> axis{x+reverse,x+1-reverse};
+  c.m.put(c.q+16,axis[0]);c.m.put(Case::end,axis[1]);
+  const auto saved=c.backend.observer;
+  std::array<U,2> q{},estimates{},lengths{};
+  U ratio{};
+  c.backend.observer=[&](const Request& r){
+   saved(r);
+   const auto pair=[&](std::uint8_t reg){
+    const auto raw=c.fp.read_field({Field::XmmRegister,reg},0,8);
+    return std::array<U,2>{word({raw.bytes.data(),4}),word({raw.bytes.data()+4,4})};
+   };
+   switch(r.origin.evidence_instruction){
+    case 0x41372577:q=pair(0);estimates=pair(1);break;
+    case 0x413725AB:lengths=pair(1);break;
+    case 0x413725AF:ratio=pair(1)[0];break;
+   }
+  };
+  c.run();
+  for(U i=0;i<2;++i){
+   check(q[i]==bits(number(axis[i])*number(axis[i])),"axis square must reach the packed estimate");
+   const float r=number(estimates[i]),p=number(q[i])*r;
+   check(lengths[i]==bits((p*r-3.0f)*(-0.5f*p)),"packed length differs from the captured estimate replay");
+  }
+  check(ratio==bits(number(lengths[0])/number(lengths[1])),"axis ratio divides the two corrected lengths");
+  const bool reject=number(ratio)>1;
+  c.normal(reject?Case::end|1:c.eax_after);
+  check(c.pow_count==U(!reject)&&c.m.peek(Case::context+0x20)==bits(reject?-1.0f:25.0f),
+        "rounded ratio controls the ordered rejection");
+  if(trace)std::cout<<"Axis pair "<<std::hex<<axis[0]<<' '<<axis[1]<<" estimates "<<estimates[0]<<' '<<estimates[1]
+                   <<" lengths "<<lengths[0]<<' '<<lengths[1]<<" ratio "<<ratio<<std::dec<<'\n';
+ }
+}
 void paths(bool trace){
+ adjacent_axis_pairs(trace);
+ rounded_distance(trace);
+ option_lanes(trace);
  {Case c(trace);c.run();c.normal(c.eax_after);check(c.pow_count==1&&c.m.peek(Case::context+0x20)==bits(25),"source ratio/pow/FSTP/current scalar multiplication publishes25");const double exponent=std::bit_cast<double>(c.exponent_bits);check(exponent>0.009999&&exponent<0.010001,"ratio1/2 timesretained4 plusaccumulated3 reaches actual pow exponent0.01");}
  for(U fraction:{0x3F800000u,0x3F000000u,0x7FC12345u}){Case c(trace);c.fallback(fraction);c.m.put(c.q,0);c.m.put(c.q+4,0);c.run();const bool rejected=fraction!=0x3F000000;c.normal(rejected?1u:0u);check(c.pow_count==0&&c.m.peek(Case::context+0x20)==(rejected?bits(-1):bits(100)),"zero-threshold fallback handles equal/unordered fraction and leaves unused null formals lazy");}
  {Case c(trace);c.m.put(c.q+28,0x7FC00000);c.m.put(Case::context+0x28,0);c.m.put(Case::context+0x70,bits(1));c.run();c.normal(Case::origin|1);check(c.pow_count==0&&c.m.peek(Case::context+0x20)==bits(-1),"only low option byte selects fallback, preserving raw origin EAX");}
  for(U distance:{bits(3),bits(4),bits(5)}){Case c(trace);c.m.byte(Case::context+0x1B,0);c.m.put(Case::origin,distance);c.run();c.normal(distance>=bits(4)?Case::origin|1:0);check(c.pow_count==0&&c.m.peek(Case::context+0x20)==bits(100),"fallback exact distance below/equal/above threshold has native AL result");}
- for(U distance:{bits(3),bits(5)}){Case c(trace);c.m.put(Case::context+0x90,0);c.m.put(Case::origin,distance);c.run();c.normal(distance==bits(5)?c.eax_after:0);check(c.pow_count==U(distance==bits(5)),"different actual hit checks source distance before entering ratio/pow");}
+ for(U distance:{bits(3),bits(4),bits(5)}){
+  Case c(trace);c.m.put(Case::context+0x90,0);c.m.put(Case::origin,distance);
+  c.run();c.normal(distance>=bits(4)?c.eax_after:0);
+  check(c.pow_count==U(distance>=bits(4)),"unequal actor distance admits equality and larger values");
+ }
  {Case c(trace);c.m.put(c.q+16,bits(3));c.run();c.normal(Case::end|1);check(c.pow_count==0&&c.m.peek(Case::context+0x20)==bits(-1),"ratio greater than1 stores literal failure before pow");}
- for(U raw:{0x7FC12345u,0x7F812345u}){Case c(trace);c.m.put(c.q+16,raw);c.run();c.normal(c.eax_after);check(c.pow_count==1,"unordered ratio follows native JA false into exact pow");}
+ for(U raw:{0x7FC12345u,0x7F812345u}){
+  Case c(trace);c.m.put(c.q+16,raw);c.run();c.normal(c.eax_after);
+  check(c.pow_count==1&&std::bit_cast<double>(c.exponent_bits)==double(number(0x3BC49BA6u)),
+        "masked NaN numerator over a finite length leaves only the accumulated distance in the exponent");
+ }
+ {Case c(trace);c.m.put(c.q+16,0);c.m.put(Case::end,0);c.run();c.normal(c.eax_after);
+  check(c.pow_count==1&&std::isnan(std::bit_cast<double>(c.exponent_bits)),
+        "zero over zero produces an unordered ratio and passes a NaN exponent to power");}
 }
 void current_and_failures(bool trace){
  {Case c(trace);c.on_return=[&](const Entry& e,Phase&,FpPhase&){c.store(e,Case::context+0x20,bits(80));};c.run();c.normal(c.eax_after);check(c.m.peek(Case::context+0x20)==bits(20),"postpow source reads current context scalar80");}
@@ -173,7 +303,6 @@ void current_and_failures(bool trace){
  {Case c(trace);c.on_return=[](const Entry&,Phase& p,FpPhase&){for(R r:{R::Ebx,R::Ecx,R::Edx,R::Edi,R::Ebp})p.gp[U(r)].reset();};c.run();c.normal(c.eax_after);check(c.pow_count==1,"unused current returned GP fields remain lazy throughout epilogue");}
  {Case c(trace);c.components.origins={};c.backend.observer={};c.run();c.normal(c.eax_after);rejected([&]{(void)c.fp.read_field({Field::X87InstructionPointer,0},0,4);},"missing genuine origin remains unbound rather than inventing an address from evidence");check(c.m.peek(Case::context+0x20)==bits(25),"unbound environment does not invent a different numeric/store result");}
  for(U threshold:{0x7FC12345u,0x7F812345u,0x80000000u}){Case c(trace);c.fallback(bits(1));c.m.put(Case::context+0x28,threshold);c.m.put(c.q,0);c.run();c.normal(1);check(c.pow_count==0,"zero/unordered threshold skips an unavailable distance operand lazily");}
- {Case c(trace);c.m.put(c.q+28,0x7F800001);c.run();c.normal(c.eax_after);const auto mx=c.fp.read_field({Field::Mxcsr,0},0,4);check((word({mx.bytes.data(),4})&1)!=0,"raw upper option lanes participate in signaling packed comparison and retain invalid sticky state");}
  {Case c(trace);auto forged=c.parent;++forged.phase.ordinal;rejected([&]{fc::apply_point_scalar_target_gate_413724b0_with_abi_ordinary(forged,c.cpu,c.fp,c.flags,c.components);},"forged entry rejected before source prologue");check(c.m.writes.empty(),"forged entry has no physical stores");}
 }
 }

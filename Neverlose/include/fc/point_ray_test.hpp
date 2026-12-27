@@ -5,8 +5,10 @@
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <variant>
 
 namespace fc {
+class CandidateStorageEffects;
 
 struct PointRayInput {
     PointScalarBits3 start{};
@@ -44,6 +46,15 @@ struct PointRayEntry {
     std::int32_t category{};
 };
 
+// 4149D959 supplies the saved index's 72-byte record. The ray call
+// receives its vector at +28. Keep the 64-byte rows in the same checked
+// storage used by preparation. In particular, a miss never needs metadata.
+struct PointRayDescriptor {
+    CandidateStorageEffects& storage;
+    std::uint32_t candidate_index;
+};
+using PointRayEntrySource = std::variant<std::span<const PointRayEntry>, PointRayDescriptor>;
+
 class UnsupportedPointRayPath final : public std::runtime_error {
 public:
     explicit UnsupportedPointRayPath(const char* reason);
@@ -65,6 +76,15 @@ public:
 // cross-CPU estimate identity, status/NaN-payload and native unwind are unproved.
 bool test_point_ray_ordinary(const PointRayInput& ray,
     std::span<const PointRayEntry> entries, std::span<const PointRayPrimitive> primitives,
+    PointRayResult& result, const PointScalarBits3& scale_origin, std::uint32_t scale_bits,
+    const PointRayThresholds& thresholds, std::uint32_t mode);
+
+// Same calculation with either the decoded projection above or the original
+// descriptor layout. Requires a non-wrapping whole-row range, immutable for
+// this call. Descriptor reads are directional. A failed metadata read keeps
+// the already published fraction and index. Primitive storage remains typed.
+bool test_point_ray_from_source_ordinary(const PointRayInput& ray,
+    PointRayEntrySource entries, std::span<const PointRayPrimitive> primitives,
     PointRayResult& result, const PointScalarBits3& scale_origin, std::uint32_t scale_bits,
     const PointRayThresholds& thresholds, std::uint32_t mode);
 

@@ -1,10 +1,12 @@
 #include "fc/point_ray_test.hpp"
+#include "fc/candidate_storage.hpp"
 
 #include <algorithm>
 #include <bit>
 #include <cfenv>
 #include <cmath>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include <vector>
 #include <xmmintrin.h>
@@ -169,6 +171,91 @@ void ordered_policy_and_failure_retention() {
     auto raw_metadata=output(); check(test(ray,{{0,0xFFFFFFFFu,0}},{primitive},raw_metadata,0) && word(raw_metadata,4)==0xFFFFFFFFu,
         "category0 accessed noncanonical metadata as a threshold index");
 }
+
+// Only the mapped DWORDs exist. Reading the capacity, an entire row or a
+// skipped pointer fails even if the ray would ultimately have the same result.
+using U=std::uint32_t;
+struct RayStorage final : fc::CandidateStorageEffects {
+    std::map<U,std::array<std::uint8_t,4>> cells;
+    std::vector<U> reads;
+    std::size_t short_at{};
+    void put(U address,U data) { store(cells[address],0,data); }
+    std::span<const std::uint8_t> read_bytes(U address,U count) override {
+        if (count!=4) throw std::runtime_error("expected a ray DWORD read");
+        reads.push_back(address);
+        const auto bytes=std::span(cells.at(address));
+        return bytes.first(reads.size()==short_at ? 3u : 4u);
+    }
+    std::span<std::uint8_t> bind_bytes(U,U) override { throw std::runtime_error("mutable ray binding"); }
+    U allocate_41da7b7c(U) override { throw std::runtime_error("ray allocation"); }
+    void copy_4200c9a0(U,U,U) override { throw std::runtime_error("ray copy"); }
+    void dispose_41da7be5(U,U) override { throw std::runtime_error("ray disposal"); }
+    void dispose_aligned_41da7bf3(U,U,U) override { throw std::runtime_error("aligned ray disposal"); }
+};
+
+void descriptor_reads_and_policy() {
+    constexpr U d=0x424B34F0u+72u*64u, a=0x120000u, b=a+64u, p=0x210000u;
+    const Ray ray{{},xyz(10,0,0)};
+    const std::vector<Primitive> shapes{box(xyz(4,2,-1),xyz(6,3,1)),box(xyz(4,-1,-1),xyz(6,1,1))};
+    RayStorage memory;
+    memory.put(d,a);
+    auto run=[&](Result& result,U mode,const Thresholds& bank,U index=64u) {
+        memory.reads.clear();
+        return fc::test_point_ray_from_source_ordinary(ray,fc::PointRayDescriptor{memory,index},
+            shapes,result,{},bits(1),bank,mode);
+    };
+    const auto initial=output();
+    for (U mode:{1u,0u}) {
+        const auto bank=thresholds();
+        auto result=initial;
+        memory.put(d+4,a);
+        check(!run(result,mode,bank) && result==initial && memory.reads==std::vector<U>{d,d+4},
+            "empty ray descriptor read an entry or changed output");
+        memory.put(d+4,b); memory.put(a+0x38,0); memory.put(a+0x34,0);
+        check(!run(result,mode,bank) && result==initial && memory.reads==std::vector<U>{d,d+4,a+0x38,a+0x34},
+            "miss touched metadata or changed output");
+        memory.put(d+4,b+64); memory.put(b+0x38,mode==1 ? 0u : 1u);
+        memory.put(b+0x34,1); memory.put(b+0x30,p); memory.put(p+4,2);
+        const std::vector<Entry> decoded{{0,0,0},{1,2,mode==1 ? 0 : 1}};
+        auto expected=initial;
+        check(test(ray,decoded,shapes,expected,mode,bank) && run(result,mode,bank) && result==expected,
+            "descriptor and decoded ray hits disagree");
+        std::vector<U> reads{d,d+4,a+0x38,a+0x34,b+0x38,b+0x34,b+0x34,b+0x30,p+4,b+0x38};
+        if (mode!=1) reads.insert(reads.end(),{b+0x30,p+4});
+        check(memory.reads==reads,"descriptor loads or per-hit reloads out of order");
+        if (mode==0) {
+            auto low=bank; low[2]=bits(50);
+            memory.put(d+4,b+128); // rejection must precede the unmapped third row
+            result=initial;
+            check(!run(result,mode,low) && result==expected && memory.reads==reads,
+                "threshold rejection lost the accepted output or continued reading");
+        }
+    }
+    memory.put(a+0x38,1);
+    auto result=initial;
+    check(!run(result,1,thresholds()) && result==initial && memory.reads==std::vector<U>{d,d+4,a+0x38},
+        "mode one consumed a primitive before accepting category zero");
+
+    auto unsupported=[&](U index) {
+        result=initial;
+        try { (void)run(result,1,thresholds(),index); }
+        catch (const fc::UnsupportedPointRayPath&) { return true; }
+        return false;
+    };
+    check(unsupported(65) && result==initial && memory.reads.empty(),"index 65 accessed a descriptor");
+    for (U end:{a-64u,a+63u}) {
+        memory.put(d+4,end);
+        check(unsupported(64) && result==initial && memory.reads==std::vector<U>{d,d+4},
+            "malformed descriptor range consumed a row");
+    }
+    memory.put(d+4,b); memory.put(a+0x38,0); memory.put(a+0x34,1); memory.put(a+0x30,p);
+    memory.short_at=7;
+    auto prefix=initial; store(prefix,0x14,bits(0.4f)); store(prefix,0,1);
+    check(unsupported(64) && result==prefix &&
+        memory.reads==std::vector<U>{d,d+4,a+0x38,a+0x34,a+0x34,a+0x30,p+4},
+        "short metadata value lost the fraction/index prefix or wrote later fields");
+}
+
 void scales_and_unsupported_paths() {
     const Ray ray{{},xyz(10,0,0)}; const auto primitive=box(xyz(4,-1,-1),xyz(6,1,1));
     for (const auto scale: {bits(1),0x3F7FFFFEu,0x3F800001u,0x7FC12345u}) {
@@ -222,6 +309,7 @@ int main() {
         check(std::fegetround()==FE_TONEAREST,"nearest/even rounding required");
         check((_mm_getcsr()&0xFFC0u)==0x1F80u,"masked exceptions and gradual underflow required");
         box_geometry_and_retained_fields(); capsule_geometry(); exceptional_and_native_capsule_boundaries(); ordered_policy_and_failure_retention(); scales_and_unsupported_paths(); direct_capsule_output_contract();
+        descriptor_reads_and_policy();
         std::cout<<"point ray checks: "<<checks<<'\n'; return 0;
     } catch(const std::exception& e) {std::cerr<<"point ray failure: "<<e.what()<<'\n';return 1;}
 }

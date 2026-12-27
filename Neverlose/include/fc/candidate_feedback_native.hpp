@@ -4,6 +4,7 @@
 
 namespace fc {
 struct NativeFmodSharedNativeComponents;
+struct NativePowerSharedNativeComponents;
 struct CandidateFeedbackCacheNativeComponents;
 struct CandidateFeedbackCacheBaselineNativeComponents;
 struct CandidateFeedbackCachePolicyNativeComponents;
@@ -74,4 +75,15 @@ void prepare_candidate_feedback_with_abi_baseline_ordinary(
     CandidateNativeFpInstructionBackend&, NativeFmodSharedNativeComponents&,
     CandidateFeedbackNativeOrigins origins = {});
 
+// Required power source enters both actual prescreens and follows the larger
+// cache/Reader/Update/Scalar chain. Compact keeps its existing remainder route.
+void prepare_candidate_feedback_with_abi_baseline_ordinary(
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
+    CandidateNativeFpState&, CandidateNativeConditionState&,
+    CandidateEntryCollectionEffects&, CandidateFeedbackQueryNativeEffects&,
+    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
+    PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
+    CandidateFeedbackCacheConnectedNativeComponents&, WrapperInstructionOperands&,
+    CandidateNativeFpInstructionBackend&, NativeFmodSharedNativeComponents&,
+    NativePowerSharedNativeComponents&, CandidateFeedbackNativeOrigins origins = {});
 }

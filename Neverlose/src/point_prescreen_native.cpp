@@ -1,4 +1,5 @@
 #include "fc/point_prescreen_native.hpp"
+#include "fc/native_power_shared_native.hpp"
 #include "fc/candidate_entry_state.hpp"
 #include "fc/candidate_property_lookup_native.hpp"
 #include "fc/wrapper_instruction_operands.hpp"
@@ -19,6 +20,7 @@ class PrescreenSource {
     CandidateResourceCrtNativeEffects& crt; PointScalarArmorNativeEffects& armor_effects;
     PointPrescreenNativeEffects& effects; WrapperInstructionOperands& operands;
     CandidateNativeFpInstructionBackend& backend; PointPrescreenNativeOrigins origins;
+    NativePowerSharedNativeComponents* power_source;
     U g(R r){return cpu.reg(r).read();}
     void set(R r,U value){cpu.define_register(r,value);}
     U load(U address,U count,bool stack){
@@ -74,7 +76,9 @@ class PrescreenSource {
         if(completion==CandidateNativeFpCompletion::ExceptionDelivered)unsupported("prescreen FP exception delivered; native OS continuation is outside source scope");
     }
     void invoke(Algorithm algorithm,U site){
-        const auto call=cpu.begin_call(site,5);CandidateNativeOpaqueFpCall guard(call,cpu,fp,flags);CandidateNativePrimitiveEntry entry(call,cpu);
+        const auto call=cpu.begin_call(site,5);
+        if(algorithm==Algorithm::Pow&&power_source){evaluate_native_power_42032780_with_abi_ordinary(call,cpu,fp,flags,*power_source);return;}
+        CandidateNativeOpaqueFpCall guard(call,cpu,fp,flags);CandidateNativePrimitiveEntry entry(call,cpu);
         const auto& before=guard.context().entry_fp;
         switch(algorithm){case Algorithm::Header:crt.thread_header_41da7c6a(entry,before);break;case Algorithm::Footer:crt.thread_footer_41da7ce4(entry,before);break;case Algorithm::Atexit:armor_effects.register_atexit_41da7e9b(entry,before);break;case Algorithm::Pow:effects.runtime_pow_42032780(entry,before);break;}
         guard.complete();
@@ -82,7 +86,7 @@ class PrescreenSource {
     void property(U site){const auto call=cpu.begin_call(site,5);lookup_property_41b89800_with_abi_ordinary(call,cpu,flags);}
     void adjustment(U site){const auto call=cpu.begin_call(site,5);adjust_point_scalar_41370d00_with_abi_ordinary(call,cpu,fp,flags,data,crt,armor_effects,operands,backend,origins.adjusted_result_load);}
 public:
-    PrescreenSource(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& c,CandidateNativeFpState& f,CandidateNativeConditionState& conditions,CandidateEntryStateNativeData& d,CandidateResourceCrtNativeEffects& runtime,PointScalarArmorNativeEffects& armor,PointPrescreenNativeEffects& e,WrapperInstructionOperands& o,CandidateNativeFpInstructionBackend& b,PointPrescreenNativeOrigins locations):parent(call),cpu(c),fp(f),flags(conditions),data(d),crt(runtime),armor_effects(armor),effects(e),operands(o),backend(b),origins(locations){
+    PrescreenSource(const CandidateNativeCallBoundary& call,CandidateNativeAbiState& c,CandidateNativeFpState& f,CandidateNativeConditionState& conditions,CandidateEntryStateNativeData& d,CandidateResourceCrtNativeEffects& runtime,PointScalarArmorNativeEffects& armor,PointPrescreenNativeEffects& e,WrapperInstructionOperands& o,CandidateNativeFpInstructionBackend& b,PointPrescreenNativeOrigins locations,NativePowerSharedNativeComponents* power):parent(call),cpu(c),fp(f),flags(conditions),data(d),crt(runtime),armor_effects(armor),effects(e),operands(o),backend(b),origins(locations),power_source(power){
         (void)cpu.primitive_context(parent);if(g(R::Esp)!=parent.entry_esp)unsupported("prescreen entry ESP differs from issued CALL");
     }
     void run(){
@@ -441,5 +445,6 @@ L41479798: FC_PRESCREEN_SOURCE_TRACE(0x41479798u,cpu,fp,flags); /* jmp 0x4147966
     }
 };
 } // namespace
-void prescreen_point_414793d0_with_abi_ordinary(const CandidateNativeCallBoundary& parent,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateEntryStateNativeData& data,CandidateResourceCrtNativeEffects& crt,PointScalarArmorNativeEffects& armor,PointPrescreenNativeEffects& effects,WrapperInstructionOperands& operands,CandidateNativeFpInstructionBackend& backend,PointPrescreenNativeOrigins origins){PrescreenSource(parent,cpu,fp,flags,data,crt,armor,effects,operands,backend,origins).run();}
+void prescreen_point_414793d0_with_abi_ordinary(const CandidateNativeCallBoundary& parent,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateEntryStateNativeData& data,CandidateResourceCrtNativeEffects& crt,PointScalarArmorNativeEffects& armor,PointPrescreenNativeEffects& effects,WrapperInstructionOperands& operands,CandidateNativeFpInstructionBackend& backend,PointPrescreenNativeOrigins origins){PrescreenSource(parent,cpu,fp,flags,data,crt,armor,effects,operands,backend,origins,nullptr).run();}
+void prescreen_point_414793d0_with_abi_ordinary(const CandidateNativeCallBoundary& parent,CandidateNativeAbiState& cpu,CandidateNativeFpState& fp,CandidateNativeConditionState& flags,CandidateEntryStateNativeData& data,CandidateResourceCrtNativeEffects& crt,PointScalarArmorNativeEffects& armor,PointPrescreenNativeEffects& effects,WrapperInstructionOperands& operands,CandidateNativeFpInstructionBackend& backend,NativePowerSharedNativeComponents& power,PointPrescreenNativeOrigins origins){PrescreenSource(parent,cpu,fp,flags,data,crt,armor,effects,operands,backend,origins,&power).run();}
 } // namespace fc

@@ -285,6 +285,52 @@ void eligibility_lazy_paths_and_live_maximum() {
           "fresh signed maximum was replaced by an entry snapshot");
 }
 
+void projected_endpoint_grid() {
+    // The exact projection of (x,y,55) onto (x,y,0) is the upper endpoint.
+    // Count both the rounded projection gap and the actual callback decision.
+    std::array<unsigned, 5> histogram{};
+    unsigned calls{};
+    for (unsigned i = 1; i <= 64; ++i) {
+        for (unsigned j = 1; j <= 64; ++j) {
+            const float x = static_cast<float>(i), y = static_cast<float>(j);
+            const float length = _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(y*y + x*x)));
+            const float inv = 1.0f / length;
+            const float projection = (inv*y)*y + (inv*x)*x;
+            const int gap = static_cast<int>(bits(projection)) - static_cast<int>(bits(length));
+            check(gap >= -2 && gap <= 2, "unexpected projected endpoint gap");
+            ++histogram[static_cast<std::size_t>(gap + 2)];
+
+            Scene scene;
+            scene.end = vector(xyz(x, y, 0));
+            Effects effects(scene);
+            effects.actors[0].center = xyz(x, y, 55);
+            secondary(scene, effects);
+            check(effects.clipped_rays.size() == (gap > 0 ? 0u : 1u),
+                  "rounded endpoint did not select the expected signed distance");
+            if (!effects.clipped_rays.empty()) ++calls;
+        }
+    }
+    check(histogram == std::array<unsigned, 5>{99, 978, 1937, 979, 103} && calls == 3014,
+          "projected endpoint distribution changed");
+
+    // Scale a fixed synthetic direction by six adjacent binary32 numbers.
+    // Each unsigned distance is between 50 and 60. Observe the reconstructed
+    // trace's lower bound through the callback, with all earlier tests fixed.
+    const Bits3 direction{0x3F2F7F76u, 0x3E31786Au, 0x3F3504F2u};
+    for (unsigned step = 0; step < 6; ++step) {
+        const auto scale = std::bit_cast<float>(0x42C921F0u + step);
+        Bits3 endpoint{};
+        for (unsigned k = 0; k < 3; ++k)
+            endpoint[k] = bits(scale * std::bit_cast<float>(direction[k]));
+        Scene scene;
+        scene.end = vector(endpoint);
+        Effects effects(scene);
+        effects.actors[0].center = xyz(48, 64, 80);
+        secondary(scene, effects);
+        check(effects.clipped_rays.size() == step % 2, "adjacent ranges lost the alternating trace decisions");
+    }
+}
+
 void geometry_coordinates_boundaries_and_live_views() {
     for (const auto center : {xyz(0, 0, 0), xyz(100, 0, 0), xyz(50, 60, 0), xyz(50, 60.000003814697265625f, 0),
                               xyz(-1, 0, 0), xyz(101, 0, 0), Bits3{bits(50), 0x7FC12345u, 0}}) {
@@ -431,6 +477,7 @@ int main() {
         check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "unsupported test FP controls");
         primary_ray_and_output_contract(); secondary_order_and_fraction_selection();
         eligibility_lazy_paths_and_live_maximum(); geometry_coordinates_boundaries_and_live_views();
+        projected_endpoint_grid();
         scratch_unknown_seed_partial_copy_and_reuse(); exceptional_ratio_and_backend_failure();
         unsupported_guards_and_failure_boundaries();
         std::cout << "scalar trace: " << checks << " checks passed\n";

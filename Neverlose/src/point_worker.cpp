@@ -1,5 +1,8 @@
 #include "fc/point_worker.hpp"
 #include "fc/candidate_history.hpp"
+#include "fc/candidate_preparation.hpp"
+#include "fc/candidate_worker_final_native.hpp"
+#include "point_selector_detail.hpp"
 
 #include <bit>
 #include <cstddef>
@@ -113,17 +116,6 @@ std::uint32_t quantity(std::uint32_t numerator_base, std::int32_t denominator) {
     const auto result = signed_bits(numerator) / denominator;
     return result >= 2 ? raw(result) : 1u;
 }
-std::uint32_t selector_mask(std::uint32_t selector) noexcept {
-    switch (selector) {
-    case 0: return 1;
-    case 3: return 4;
-    case 4: case 5: case 6: return 2;
-    case 7: case 8: case 9: case 10: return 16;
-    case 11: case 12: return 32;
-    case 15: case 16: case 17: case 18: return 8;
-    default: return 0;
-    }
-}
 
 struct Worker : CandidateResultLiveInputs, PointWorkerProbeBindings, PointWorkerCallerStackBindings {
     CandidateResultRecord& original_candidate;
@@ -136,7 +128,6 @@ struct Worker : CandidateResultLiveInputs, PointWorkerProbeBindings, PointWorker
     std::uint32_t calculator_ordinal{};
     std::uint32_t probe_ordinal{};
     std::uint32_t metadata_header{};
-    std::uint32_t selector_count{};
     std::optional<std::uint32_t> frame_base;
     std::array<std::uint8_t, 8> entry_prepare_arguments;
     bool entry_prepare_arguments_ready = false;
@@ -549,7 +540,7 @@ void Worker::reference_probe() {
             selected = frame.get(0x10); row_index = frame.get(0x2C); config = frame.get(0x40);
             if (selected != 0 && setting != 0) { ++row_index; continue; }
         }
-        const auto bit = selector_mask(selected);
+        const auto bit = detail::point_selector_mask(selected);
         if ((config & bit) == 0) { ++row_index; continue; }
         const auto& shape = primitive(selected);
         const auto origin = ConstBytes{frame.vector_view(0x178)};
@@ -787,7 +778,6 @@ void Worker::movement_reference() {
 
 void Worker::select_rows() {
     const auto initial_convar = global(0x42500A10u);
-    selector_count = 0;
     frame.put(0x188, 0);
     std::uint32_t override_word = 0;
     if (initial_convar != 0) {
@@ -795,6 +785,8 @@ void Worker::select_rows() {
         override_word = (result.edx & 0xFFFFFF00u) | static_cast<std::uint32_t>(result.eax != 0);
     }
     frame.put(0x40, override_word);
+    // 414A7EA9 reads the literal array in order using its end as the base.
+    // EDI runs from -0x38 to -4, then the add reaching zero exits.
     constexpr std::array<std::uint32_t, 14> selectors{3, 4, 6, 0, 8, 7, 10, 9, 12, 11, 15, 17, 16, 18};
     for (const auto selector : selectors) {
         if (signed_bits(selector) >= signed_bits(read(frame.get(0x19C), 4))) continue;
@@ -811,7 +803,7 @@ void Worker::select_rows() {
                 override_word = frame.get(0x40);
                 if (selector != 0 && value != 0) continue;
             }
-            accept = (frame.get(0x10) & selector_mask(selector)) != 0;
+            accept = (frame.get(0x10) & detail::point_selector_mask(selector)) != 0;
         }
         if (accept) {
             const auto count = frame.get(0x188);
@@ -819,7 +811,6 @@ void Worker::select_rows() {
             frame.put(0x188, count + 1u);
         }
     }
-    selector_count = frame.get(0x188);
 }
 
 bool Worker::history_exemption() {
@@ -975,6 +966,10 @@ void Worker::run() {
         preparation_candidate = &bound_candidate(preparation_candidate_token);
         preparation_parent_stack = address(0);
     }
+    const auto preparation_context = [&]() -> PointWorkerEntryPreparationContext {
+        return {preparation_parent_stack, frame.bytes, preparation_parent_stack - 8u, *this,
+            preparation_candidate_token, *preparation_candidate, original_candidate_address, original_candidate};
+    };
     write_word(preparation_candidate ? word(*preparation_candidate, 4) : field(4), 0xB4, 0xFFFFFFFFu);
     auto elapsed = integer(timing);
     const auto timing_object = global(0x4223CA04u);
@@ -982,42 +977,43 @@ void Worker::run() {
     if (operands) {
         // Native ECX is captured before the local stores and outgoing pair
         // copy. Keep it held across pure binding and actual callee effects.
-        const auto captured_token = preparation_candidate_token;
-        auto& captured_candidate = *preparation_candidate;
-        const auto captured_entry = word(captured_candidate, 4);
+        const auto captured_entry = word(*preparation_candidate, 4);
         frame.scalar_store(0x1C8, elapsed);
         frame.bytes[0x1CC] = 1;
         std::memcpy(entry_prepare_arguments.data(), frame.bytes.data() + 0x1C8, 8);
         entry_prepare_arguments_ready = true;
-        const auto parent_stack = preparation_parent_stack;
-        PointWorkerEntryPreparationContext context{parent_stack, frame.bytes,
-            parent_stack - 8u, *this, captured_token, captured_candidate,
-            original_candidate_address, original_candidate};
+        const auto context = preparation_context();
         struct PreparationPhase {
             bool& active;
             explicit PreparationPhase(bool& value) : active(value) { active = true; }
             ~PreparationPhase() { active = false; }
-        } phase(entry_prepare_active);
-        effects.prepare_entry_baseline_413f3ac0(captured_entry,
-            word(entry_prepare_arguments, 0), word(entry_prepare_arguments, 4), context, *operands);
+        };
+        {
+            PreparationPhase phase(entry_prepare_active);
+            effects.prepare_entry_baseline_413f3ac0(captured_entry,
+                word(entry_prepare_arguments, 0), word(entry_prepare_arguments, 4), context, *operands);
+        }
+        effects.prepare_candidate_baseline_4148bcf0(context, *operands);
     } else {
         frame.scalar_store(0x1C8, elapsed);
         frame.bytes[0x1CC] = 1;
         effects.prepare_entry_413f3ac0(field(4), frame.get(0x1C8), frame.get(0x1CC));
+        effects.prepare_candidate_4148bcf0(current_candidate());
     }
     const auto post_preparation_candidate = [&]() -> CandidateResultRecord& {
         return preparation_candidate ? *preparation_candidate : current_candidate();
     };
-    effects.prepare_candidate_4148bcf0(post_preparation_candidate());
     effects.prepare_candidate_4149dfe0(post_preparation_candidate());
     const auto reference_token = effects.reference_token(reference);
     prepare_candidate_feedback_ordinary(post_preparation_candidate(), reference_token, components.feedback);
-    effects.prepare_candidate_41478530(post_preparation_candidate(), timing);
     bool reference_path;
-    if (preparation_candidate) {
-        store(*preparation_candidate, 0x134, word(*preparation_candidate, 0xE0) == 1u ? 4u : word(*preparation_candidate, 0xDC));
-        reference_path = (*preparation_candidate)[0x1D] != 0;
+    if (operands) {
+        const auto returned = effects.prepare_candidate_baseline_41478530(preparation_context(), timing, *operands);
+        auto& receiver = returned == preparation_candidate_token ? *preparation_candidate : bound_candidate(returned);
+        store(receiver, 0x134, word(receiver, 0xE0) == 1u ? 4u : word(receiver, 0xDC));
+        reference_path = receiver[0x1D] != 0;
     } else {
+        effects.prepare_candidate_41478530(current_candidate(), timing);
         store(current_candidate(), 0x134, field(0xE0) == 1u ? 4u : field(0xDC));
         reference_path = current_candidate()[0x1D] != 0;
     }
@@ -1279,6 +1275,12 @@ void Worker::spatial_point() {
 
 UnsupportedPointWorkerPath::UnsupportedPointWorkerPath(const char* reason) : std::runtime_error(reason) {}
 
+std::uint32_t PointWorkerEffects::policy_4139cbe0_return_bits(PointScalarToken,
+    std::uint32_t identifier, PointScalarToken parameters, std::uint32_t option) {
+    // The initialized 4139CBE0 path replaces incoming ECX before using it.
+    return calculate_point_parameter_ordinary(identifier, parameters, option, *this);
+}
+
 PointWorkerEntryPreparationInputs PointWorkerEffects::entry_preparation_inputs_413f3ac0(
     PointWorkerEntryPreparationContext) {
     throw UnsupportedPointWorkerPath("missing baseline worker history-preparation inputs");
@@ -1296,6 +1298,48 @@ void PointWorkerEffects::prepare_entry_baseline_413f3ac0(PointScalarToken entry,
     CandidateHistoryBaselineComponents baseline{operands, inputs.state};
     prepare_candidate_history_entry_baseline_ordinary(entry, timing, option,
         inputs.frame, inputs.storage, inputs.history, baseline);
+}
+
+PointWorkerBankInputs PointWorkerEffects::bank_inputs_4148bcf0(PointWorkerEntryPreparationContext) {
+    throw UnsupportedPointWorkerPath("missing baseline worker primitive-bank inputs");
+}
+
+void PointWorkerEffects::prepare_candidate_baseline_4148bcf0(
+    PointWorkerEntryPreparationContext context, WrapperInstructionOperands& operands) {
+    const auto inputs = bank_inputs_4148bcf0(context);
+    CandidateHistoryBaselineComponents baseline{operands, inputs.state};
+    // 4148BCF0..4148BCFF. CALL, saved EBP, three registers, alignment and
+    // E0h locals. Keep the saved EBP address independent of that alignment.
+    const auto bp = context.parent_stack - 8u;
+    const auto sp = ((bp - 12u) & ~15u) - 0xE0u;
+    prepare_candidate_primitive_banks_baseline_ordinary(context.candidate_token,
+        {sp, bp}, inputs.storage, inputs.history, baseline, inputs.scale, inputs.runtime);
+}
+
+PointWorkerSettingsInputs PointWorkerEffects::settings_inputs_4149dfe0(
+    CandidateResultRecord&, PointScalarToken, PointScalarToken) {
+    throw UnsupportedPointWorkerPath("missing worker settings inputs");
+}
+
+void PointWorkerEffects::prepare_candidate_4149dfe0(CandidateResultRecord& candidate) {
+    const auto token = candidate_token(candidate);
+    const auto stack = frame_token();
+    const auto inputs = settings_inputs_4149dfe0(candidate, token, stack);
+    // CALL, PUSH EBP, three saved registers and 3Ch local bytes. Only
+    // the settings data frame is part of the ordinary projection.
+    prepare_candidate_settings_ordinary(token, {stack - 0x50u, stack - 8u},
+        inputs.storage, inputs.common, inputs.runtime);
+}
+
+PointWorkerFinalInputs PointWorkerEffects::final_inputs_41478530(PointWorkerEntryPreparationContext) {
+    throw UnsupportedPointWorkerPath("missing baseline worker final preparation inputs");
+}
+
+PointScalarToken PointWorkerEffects::prepare_candidate_baseline_41478530(
+    PointWorkerEntryPreparationContext context, std::uint32_t timing, WrapperInstructionOperands& operands) {
+    const auto inputs = final_inputs_41478530(context);
+    return prepare_candidate_worker_final_from_worker_ordinary(context.parent_stack, context.candidate_token,
+        timing, inputs.abi, inputs.common, inputs.components, operands);
 }
 
 void PointWorkerEffects::probe_414b3fc0(PointWorkerProbeContext context,

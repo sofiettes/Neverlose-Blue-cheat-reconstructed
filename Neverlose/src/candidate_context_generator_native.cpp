@@ -53,6 +53,11 @@ U shift(U value,U count,unsigned width,bool left,bool arithmetic,Flags& flags) n
 }
 std::int32_t si(U x) noexcept{return std::bit_cast<std::int32_t>(x);}
 U raw(std::int32_t x) noexcept{return std::bit_cast<U>(x);}
+#if defined(_MSC_VER) && defined(_M_IX86)
+// MSVC 19.44 /O2 can fold MOVD into UNPCKLPS as a load through the
+// scalar bits (e.g. 3C800000h at 4146CB60). Keep the register transfer.
+__declspec(noinline)
+#endif
 F scalar(U x) noexcept{return _mm_castsi128_ps(_mm_cvtsi32_si128(si(x)));}
 U low(F x) noexcept{return raw(_mm_cvtsi128_si32(_mm_castps_si128(x)));}
 std::uint64_t low64(F x) noexcept{const auto a=std::bit_cast<std::array<U,4>>(x);return a[0]|std::uint64_t(a[1])<<32;}

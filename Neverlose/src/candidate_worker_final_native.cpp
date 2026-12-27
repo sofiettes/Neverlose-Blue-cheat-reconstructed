@@ -593,4 +593,21 @@ label_41478EAD:;
     ebp=abi.pop_word(); // 41478EBF
     abi.return_from_closed(call.return_eip,4);return; // 41478EC0
 }
+
+U prepare_candidate_worker_final_from_worker_ordinary(U parent_stack, U candidate, U timing,
+    Abi& abi, CandidateEntryCollectionEffects& common, CandidateWorkerFinalNativeComponents& components,
+    WrapperInstructionOperands& operands) {
+    if ((parent_stack & 15u) != 0 || abi.reg(Register::Esp).read() != parent_stack)
+        throw UnsupportedCandidateWorkerFinalPath("final preparation requires the aligned worker stack");
+    abi.define_register(Register::Esi, parent_stack);
+    abi.define_register(Register::Edi, candidate);
+    abi.define_register(Register::Ebx, timing);
+    abi.define_register(Register::Ecx, candidate);
+    abi.push_word(timing);
+    const auto call = abi.begin_call(0x414A5D1Du, 5);
+    prepare_candidate_worker_final_with_abi_ordinary(call, abi, common, components, operands);
+    if (abi.reg(Register::Esp).read() != parent_stack || abi.reg(Register::Esi).read() != parent_stack)
+        throw UnsupportedCandidateWorkerFinalPath("final preparation redirected the worker frame");
+    return abi.reg(Register::Edi).read();
+}
 } // namespace fc

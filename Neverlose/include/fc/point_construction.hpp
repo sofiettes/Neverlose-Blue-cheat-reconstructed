@@ -3,6 +3,7 @@
 #include "fc/candidate_result.hpp"
 #include "fc/point_ray_test.hpp"
 #include "fc/point_scalar.hpp"
+#include "fc/point_parameter.hpp"
 #include "fc/client_capsule_geometry.hpp"
 
 namespace fc {
@@ -54,8 +55,10 @@ public:
     // an unproved extra rounding step. The first input is widened from the
     // separately rounded binary32 expression. These calls may mutate inputs.
     virtual std::uint32_t math_420338d0_return_bits(double argument) = 0;
+    // The fallback requests the shared inputs only on its recomputation arm.
+    virtual PointParameterInputs& point_parameter_inputs();
     virtual std::uint32_t fallback_412c0bf0_return_bits(std::uint32_t identifier,
-        PointScalarToken parameters) = 0;
+        PointScalarToken parameters);
 
     // Wrapper-resolved client call with ECX=output, EDX=start and stack(delta,
     // endpoint-pair,radius). The matched client body returns plain RET; the
@@ -77,9 +80,9 @@ public:
 PointScalarToken append_point_default_ordinary(PointConstructionVector& vector,
     PointConstructionEffects& effects);
 
-// Complete196-row4149ED20 scale policy, distinct from actor413F77E0. Actual
-// profile traversal, signed settings, distance, clamps and fallback stay inline;
-// only the actual typed math/parameter callees remain external. Returns the
+// Ordinary 4149ED20 scale policy, distinct from actor 413F77E0. The 194
+// ordinary rows exclude the terminal call and trap. Default 412C0BF0
+// uses the saved value or calls 4139CBE0 for two nonzero arguments. Returns the
 // helper's FLD32/caller-FSTP32 bits, including masked signaling-NaN quieting.
 std::uint32_t calculate_point_construction_scale_ordinary(const PointRayPrimitive& primitive,
     std::span<const std::uint8_t> reference_xyz, std::uint32_t cap_bits,

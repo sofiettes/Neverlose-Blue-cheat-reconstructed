@@ -1,132 +1,6 @@
 #include "candidate_worker_final_native_fixture.hpp"
-#include "candidate_worker_final_native_literal_seeds.hpp"
 
 namespace {
-using Context=fc::CandidateNativePrimitiveCallContext;
-struct ParentFixture final:NativeCase,fc::CandidateWorkerFinalNativeEffects,
-    fc::CandidateWorkerFinalNativeData,fc::CandidatePrimitiveBankNativeEffects,
-    fc::CandidateContextHistoryNativeEffects,fc::CandidateContextLookupNativeEffects,
-    fc::CandidateContextGeneratorCalls {
-    static constexpr U candidate=0xB00000u,entry_record=0xC00000u,context=0xD00000u,
-        bank_entries=0xE10000u,shape=0xE20000u,bank_data=0xE30000u,
-        index_table=0xF00000u,history=0xF10000u,entity=0xF20000u,entity_table=0xF21000u,
-        parent_S=0x9004000u,worker_sp=parent_S+0x190Cu,cookie=0xC370C00Du;
-    fc::CandidateContextGeneratorComponents generator{*this,*this};
-    fc::CandidateWorkerFinalNativeComponents components{*this,*this,generator,*this,*this,*this,*this};
-    U entry_candidate=candidate,entry_worker_sp=worker_sp;
-    bool bind_entry_candidate=true,fail_entry_fs=false;
-    std::optional<U> deny_write,partial_write;
-    std::size_t partial_prefix{};
-    U stack_coverage_begin=stack_begin;
-    U entity_result{},engine_integer{},next_allocation=0x1100000u;
-    std::vector<std::array<U,4>> copies;std::vector<std::array<U,3>> fills;
-    std::vector<std::pair<double,double>> moduli;
-    std::vector<U> entity_calls,initial_fs_queries;
-    std::vector<std::string> diagnostics;
-    std::vector<std::pair<U,std::vector<std::uint8_t>>> source_writes;
-    std::optional<U> throw_site;
-    ParentFixture(){
-        seed_parent_bank_literals(*this);
-        map(candidate,0x400);map(entry_record,0x7000);map(context,0x12000);
-        map(bank_entries,64);map(shape,64);map(bank_data,0x4000,0xDC);
-        map(index_table,0x100);map(history,0x100);map(entity,0x100);map(entity_table,0x100);
-        map(0x7FFE0000u,0x1000);
-        put(0x42262700u,cookie);put(0x424B004Cu,context);put(0x424F45B0u,context);
-        put(0x424B1C74u,10);put(0x424F4B7Cu,0);put(context+0x10930u,0);put(context+0x4Cu,9);
-        put(0x424B1C98u,index_table);putb(index_table+8u,1);putb(index_table+9u,1);
-        put(context+4u,0);put(context+0xD0Cu,1);put(context+0xF3Cu,history);put(context+0xF40u,history+0x38u);put(context+0xF44u,history+0x38u);
-        putb(history+1u,1);put(entity,entity_table);put(entity_table+0xCu,0xE17C000Cu);operands[0x4135F366u]=entity;
-        put(context+0xCE0u,1);put(0x4223DC24u,0);
-        put(candidate,actor);put(candidate+4u,entry_record);put(candidate+0x4Cu,0);put(candidate+0xDCu,0);
-        put(entry_record+0xB0u,0);put(entry_record+0x38u,0);put(entry_record+0x68u,0);
-        for(U offset:{0u,4u,8u,0xCu,0x1Cu,0x20u,0x24u,0x2Cu,0x30u,0x34u}){put(history+offset,0);put(context+0xF04u+offset,0);}
-        putb(history+1u,1);
-        process_inputs(3);put(actor+0x158u,0);put(0x42501CA8u,0x1A0u);put(actor+0x1A0u,0);put(0x42501CB0u,0x1A4u);put(actor+0x1A4u,bits(1));
-        for(U i=0;i<3;++i){
-            const U p=entry_record+0xC0u+i*48u;
-            for(U n=0;n<12;++n)put(p+n*4u,0);
-            put(p,bits(1));put(p+0x14u,bits(1));put(p+0x28u,bits(1));put(p+0x2Cu,bits(float(10+i*10)));
-        }
-        for(U i=0;i<3;++i)put(0x42077EA8u+i*4u,0);
-        for(U n=0;n<12;++n)put(bank_entries+n*4u,bits((n==0||n==5||n==10)?1.0f:0.0f));
-        put(bank_entries+0x30u,shape);put(bank_entries+0x34u,0);put(shape,0);
-        for(U i=0;i<3;++i){put(shape+8u+i*4u,bits(-1));put(shape+0x14u+i*4u,bits(1));}put(shape+0x30u,bits(1));
-        put(0x424B34F0u,bank_entries);put(0x424B34F4u,bank_entries+64u);put(0x424B34F8u,bank_entries+64u);
-        for(U i=0;i<4;++i){const U d=candidate+0x13Cu+i*12u,p=bank_data+i*0x1000u;put(d,p);put(d+4u,p+80u);put(d+8u,p+80u);}
-    }
-    U tls_array_word_for_fs2c_load(U site)override{return NativeCase::tls_array_word_for_fs2c_load(site);}
-    void write_bytes(U token,std::span<const std::uint8_t> bytes)override{
-        source_writes.emplace_back(token,std::vector<std::uint8_t>(bytes.begin(),bytes.end()));
-        if(deny_write&&token==*deny_write)throw Failure{};
-        if(partial_write&&token==*partial_write){const auto destination_bytes=Case::bind_bytes(token,U(bytes.size()));std::memcpy(destination_bytes.data(),bytes.data(),partial_prefix);throw Failure{};}
-        NativeCase::write_bytes(token,bytes);
-    }
-    U exception_chain_head_at_entry()override{initial_fs_queries.push_back(0);if(fail_entry_fs)throw Failure{};return NativeCase::entry_fs;}
-    U integer_virtual34_from_target(const Entry& entry,U table_value,U target)override{return NativeCase::integer_virtual34_from_target(entry,table_value,target);}
-    void actual_start(const Entry& entry){NativeCase::start(entry);if(throw_site==entry.native().call.instruction)throw Failure{};}
-    void format_41bc0660(const Entry& entry)override{
-        actual_start(entry);const auto bytes=entry.native().storage.read_bytes(arg(entry,0),16);
-        diagnostics.emplace_back(reinterpret_cast<const char*>(bytes.data()));if(on_format)on_format();finish(entry);
-    }
-    void copy_4200c9a0(const Entry& entry)override{
-        actual_start(entry);const U destination=arg(entry,0),source=arg(entry,1),count=arg(entry,2);
-        copies.push_back({entry.native().call.instruction,destination,source,count});if(count>0x100000u)throw Failure{};
-        if(count){const auto bytes=entry.native().storage.read_bytes(source,count);const std::vector<std::uint8_t> captured(bytes.begin(),bytes.end());entry.native().storage.write_bytes(destination,captured);}
-        finish(entry,0,destination);
-    }
-    U fmod_42031040_binary32(const Entry& entry)override{
-        actual_start(entry);const auto bytes=entry.stack_bytes(entry.reg(Reg::Esp).read()+4u,16);
-        std::array<double,2> values;std::memcpy(values.data(),bytes.data(),16);moduli.emplace_back(values[0],values[1]);
-        finish(entry,0,0xFA000000u+U(entry.native().call.phase.ordinal));return bits(static_cast<float>(std::fmod(values[0],values[1])));
-    }
-    U allocate_aligned_41da7bac(const Entry& entry)override{
-        actual_start(entry);const U count=arg(entry,0),alignment=arg(entry,1);check(alignment==16u||alignment==32u,"actual bank allocator source alignment");
-        const U result=next_allocation;next_allocation+=0x10000u;map(result,count,0xDC);finish(entry,0,result);return result;
-    }
-    void fill_4200cf20(const Entry& entry)override{
-        actual_start(entry);const U destination=arg(entry,0),value=arg(entry,1),count=arg(entry,2);fills.push_back({destination,value,count});
-        if(count){const std::vector<std::uint8_t> bytes(count,std::uint8_t(value));entry.native().storage.write_bytes(destination,bytes);}finish(entry,0,destination);
-    }
-    void dispose_aligned_41da7bf3(const Entry& entry)override{actual_start(entry);(void)arg(entry,0);(void)arg(entry,1);(void)arg(entry,2);finish(entry);}
-    U engine_integer_virtual30_from_target(U,U,U,const Context& context_value)override{
-        const Entry entry(context_value.call,*active);actual_start(entry);finish(entry,0,engine_integer);return engine_integer;
-    }
-    U entity_virtual0c_from_target(U receiver,U table_value,U target,U index_value,const Context& context_value)override{
-        const Entry entry(context_value.call,*active);actual_start(entry);entity_calls.push_back(context_value.call.instruction);
-        check(receiver==entity&&table_value==entity_table&&target==0xE17C000Cu&&arg(entry,0)==index_value,"real native lookup captures target after actual argument store");
-        finish(entry,4,entity_result);return entity_result;
-    }
-    std::uint8_t actor_virtual278_al_from_target(U,U,U,const Context&)override{throw Failure{};}
-    U actor_network_virtual28_from_target(U,U,U,const Context&)override{throw Failure{};}
-    // Published generator remains a real linked source dependency. Its named
-    // allocator/copy/fill/CRT primitives share the checked fixture provider.
-    U allocate_41da7b7c_with_abi(const Entry& entry)override{
-        actual_start(entry);const U count=arg(entry,0),result=next_allocation;next_allocation+=0x10000u;map(result,count,0xDC);finish(entry,0,result);return result;
-    }
-    void fill_4200cf20_with_abi(const Entry& entry)override{fill_4200cf20(entry);}
-    void copy_4200c9a0_with_abi(const Entry& entry)override{copy_4200c9a0(entry);}
-    void dispose_41da7be5_with_abi(const Entry& entry)override{actual_start(entry);(void)arg(entry,0);(void)arg(entry,1);finish(entry);}
-    U fmod_42031040_binary32_with_abi(const Entry& entry)override{return fmod_42031040_binary32(entry);}
-    U sin_420338d0_binary32_with_abi(double,const Context& context_value)override{const Entry entry(context_value.call,*active);return native_math(entry,false);}
-    U cos_42030390_binary32_with_abi(double,const Context& context_value)override{const Entry entry(context_value.call,*active);return native_math(entry,true);}
-    U entity_list_virtual0c_from_target(U,U,U,U)override{throw Failure{};}
-    U entity_list_virtual10_from_target(U,U,U,U)override{throw Failure{};}
-    std::uint8_t actor_virtual278_al_from_target(U,U,U)override{throw Failure{};}
-    U actor_index_virtual28_from_target(U,U,U)override{throw Failure{};}
-    U resource_virtual08_from_target(U,U,U,U)override{throw Failure{};}
-    void surface_virtual10_from_target(U,U,U,U,U,U,U,U)override{throw Failure{};}
-    void trace_virtual14_from_target(U,U,U,U,U,U,U)override{throw Failure{};}
-    U fmod_42031040_binary32(double,double)override{throw Failure{};}
-    void run_parent(U timing_word=64,std::function<void(Boundary&,Abi&)> alter={}){
-        Abi abi(*this,{stack_coverage_begin,std::uint64_t(stack_begin)+stack_size,"authored complete parent and all joined child CPU stack"},*this,0x50415245u);active=&abi;
-        abi.define_register(Reg::Ebx,saved_bx);abi.define_register(Reg::Esi,saved_si);abi.define_register(Reg::Edi,saved_di);
-        abi.define_register(Reg::Ebp,saved_bp);if(bind_entry_candidate)abi.define_register(Reg::Ecx,entry_candidate);abi.define_register(Reg::Esp,entry_worker_sp);
-        abi.push_word(timing_word);auto call=abi.begin_call(0x414A5D1Du,5);if(alter)alter(call,abi);
-        try{fc::prepare_candidate_worker_final_with_abi_ordinary(call,abi,*this,components,*this);}
-        catch(...){if(on_failure)on_failure(abi);active=nullptr;throw;}
-        last_esp=abi.reg(Reg::Esp).read();last_fs=abi.exception_chain_head();if(on_exit)on_exit(abi);active=nullptr;
-    }
-};
 
 void early_exits_and_real_success(){
     ParentFixture early;early.put(0x424F45B0u,0);early.run_parent();
@@ -147,6 +21,94 @@ void early_exits_and_real_success(){
         check(full.copies[i][3]==144u,"metadata count3 limits source scratch copy to144 bytes");
     }
     check(full.get(ParentFixture::parent_S+0xD0u+144u)==0xC7C7C7C7u,"short source copy retains actual unwritten matrix scratch remainder");
+}
+
+void worker_angle_and_descriptor_order(){
+    using F=ParentFixture;
+    constexpr U s=F::parent_S,c=F::candidate;
+    constexpr std::array<float,3> offsets{45,-45,90};
+    // The first pass copies the input unchanged. The later passes each
+    // add their own displacement to that same input before calling fmod.
+    struct Angles {float input;std::array<float,3> normalized;};
+    constexpr Angles cases[]={
+        {135,{180,90,-135}}, {-135,{-90,-180,-45}},
+        {170,{-145,125,-100}}, {-170,{-125,145,-80}},
+        {495,{180,90,-135}}, {-495,{-90,-180,-45}}
+    };
+    for(const auto& angles:cases){
+        F f;
+        f.entry_worker_sp=s+0x1910u;
+        f.put(F::entry_record+0x68u,bits(angles.input));
+        for(U i=0;i<3;++i)f.put(0x42077EA8u+4u*i,bits(offsets[i]));
+        // Distinct sentinels cover all five earlier descriptors and the pose word.
+        for(U offset=0xF8u;offset<=0x134u;offset+=4u)f.put(c+offset,0xA5000000u+offset);
+        const auto earlier=f.snapshot(c+0xF8u,0x40u);
+        f.before_actual=[&](const Entry& entry){
+            const auto site=entry.native().call.instruction;
+            if(site!=0x41478CEEu&&site!=0x41478DEDu)return;
+            const auto i=U(f.copies.size());
+            check(i<4u&&site==(i==0?0x41478CEEu:0x41478DEDu)&&f.moduli.size()==i,
+                "one original copy precedes three interleaved modulus and copy calls");
+            check(f.arg(entry,0)==s+0xD0u&&f.arg(entry,1)==F::entry_record+0xC0u&&f.arg(entry,2)==144u,
+                "each angle pass copies three original matrices into the same scratch range");
+            check(f.word(entry,s+0xC8u)==bits(i==0?angles.input:angles.normalized[i-1u]),
+                "copy sees the expected angle including the exact signed 180 boundaries");
+            check(f.word(entry,s+(i==0?8u:12u))==c+0x13Cu+12u*i&&f.getb(c+0x138u)==0,
+                "copy sees the next final descriptor before publication");
+            if(i!=0){
+                check(f.moduli.back()==std::pair<double,double>{angles.input+offsets[i-1u],360.0},
+                    "modulus receives the independently displaced angle and 360 as two doubles");
+            }
+        };
+        const bool fail_last=angles.input==-170;
+        if(fail_last)f.deny_write=F::bank_data+0x3000u;
+        if(fail_last)caught<Failure>([&]{f.run_from_worker();});
+        else check(f.run_from_worker()==c,"ordinary final call returned a different candidate");
+        check(f.copies.size()==4&&f.moduli.size()==3&&f.get(s+0x18D8u)==f.entry_worker_sp-12u&&
+            f.get(s+0x18DCu)==s,"aligned worker entry retains the parent frame through all four copies");
+        check(f.snapshot(c+0xF8u,0x40u)==earlier,"final preparation preserves earlier descriptors and pose");
+        std::vector<U> destinations;
+        for(const auto& [token,bytes]:f.source_writes){
+            if(token!=s-16u||bytes.size()!=4)continue;
+            U value;std::memcpy(&value,bytes.data(),4);
+            if(value>=c+0x13Cu&&value<c+0x16Cu)destinations.push_back(value);
+        }
+        check(destinations==std::vector<U>{c+0x13Cu,c+0x148u,c+0x154u,c+0x160u},
+            "four bank calls receive the final descriptor addresses in order");
+        check(f.getb(c+0x138u)==(fail_last?0u:1u),"only completion of the last bank publishes the ready byte");
+        if(fail_last){
+            check(f.get(F::bank_data+0x2000u)!=0xDCDCDCDCu&&f.get(F::bank_data+0x3000u)==0xDCDCDCDCu,
+                "last bank failure preserves the third bank and leaves the rejected word unchanged");
+        }else check(f.last_esp==f.entry_worker_sp&&f.last_fs==NativeCase::entry_fs,
+            "aligned worker call restores the original stack and exception head");
+    }
+}
+
+void worker_call_boundary(){
+    using F=ParentFixture;
+    constexpr U stack=F::parent_S+0x1910u;
+    F misaligned;
+    caught<fc::UnsupportedCandidateWorkerFinalPath>([&]{misaligned.run_from_worker();});
+    check(misaligned.source_writes.empty(),"invalid worker frame issued a CALL");
+    for(unsigned mode=0;mode<3;++mode) {
+        F f;f.entry_worker_sp=stack;f.put(0x424F45B0u,0);
+        f.put(0x42508430u,Case::engine);f.put(Case::table+0x34u,0xAABB1234u);
+        f.before_actual=[&](const Entry& entry){
+            check(entry.native().call.instruction==0x41B8AD9Cu&&
+                f.word(entry,stack-4)==0xFFFFFFFEu&&f.word(entry,stack-8)==0x414A5D22u&&
+                f.word(entry,stack-12)==NativeCase::saved_bp&&f.word(entry,stack-16)==0xFFFFFFFEu&&
+                f.word(entry,stack-20)==F::candidate&&f.word(entry,stack-24)==stack,
+                "final prologue did not receive the worker CALL, timing and saved registers");
+            if(mode) {
+                const auto bytes=std::bit_cast<std::array<std::uint8_t,4>>(0xB10000u);
+                entry.native().storage.write_bytes(stack-(mode==1?20:24),bytes);
+            }
+        };
+        if(mode==2)caught<fc::UnsupportedCandidateWorkerFinalPath>([&]{f.run_from_worker(0xFFFFFFFEu);});
+        else check(f.run_from_worker(0xFFFFFFFEu)==(mode?0xB10000u:F::candidate)&&f.last_esp==stack,
+            "worker did not receive the live EDI after RET4");
+        check(f.actual_sites.size()==1&&f.getb(F::candidate+0x138u)==0,"unexpected final early return");
+    }
 }
 
 void entry_validation_and_probe_data(){
@@ -340,6 +302,7 @@ int main(){try{
     check(std::fegetround()==FE_TONEAREST,"nearest/even required");check((_mm_getcsr()&0xFFC0u)==0x1F80u,"strict masked gradual SSE2 required");
     early_exits_and_real_success();entry_validation_and_probe_data();context_index_lookup_and_generator_joins();
     copy_domains_and_actual_failures();actual_bank_and_return_aliases();
+    worker_angle_and_descriptor_order();worker_call_boundary();
     std::cout<<"candidate worker final native: "<<checks<<" checks passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<"candidate worker final native after "<<checks<<": "<<e.what()<<'\n';return 1;}
 catch(...){std::cerr<<"candidate worker final native after "<<checks<<": unexpected actual failure\n";return 1;}}

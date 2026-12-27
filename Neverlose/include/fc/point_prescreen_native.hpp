@@ -2,6 +2,7 @@
 #include "fc/point_scalar_adjustment_native.hpp"
 
 namespace fc {
+struct NativePowerSharedNativeComponents;
 // The named CRT pow algorithm remains a separately supplied primitive. The
 // two physical binary64 arguments and returned raw80 state belong to the
 // exact issued call; no host pow or precomputed float result is substituted.
@@ -28,4 +29,13 @@ void prescreen_point_414793d0_with_abi_ordinary(
     PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
     WrapperInstructionOperands&, CandidateNativeFpInstructionBackend&,
     PointPrescreenNativeOrigins origins = {});
+// Required power source at the actual414794E1 CALL; parent narrowing metadata
+// and its current-frame continuation remain independently supplied.
+void prescreen_point_414793d0_with_abi_ordinary(
+    const CandidateNativeCallBoundary&, CandidateNativeAbiState&,
+    CandidateNativeFpState&, CandidateNativeConditionState&,
+    CandidateEntryStateNativeData&, CandidateResourceCrtNativeEffects&,
+    PointScalarArmorNativeEffects&, PointPrescreenNativeEffects&,
+    WrapperInstructionOperands&, CandidateNativeFpInstructionBackend&,
+    NativePowerSharedNativeComponents&, PointPrescreenNativeOrigins origins = {});
 }

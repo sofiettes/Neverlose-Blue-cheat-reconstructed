@@ -32,6 +32,7 @@ struct Fixture final : fc::CandidateStorageEffects, fc::CandidateEntryCollection
     std::vector<Region> regions;
     std::vector<Access> accesses;
     std::vector<U> epochs{0, 0}, epoch_indices;
+    std::vector<std::size_t> epoch_positions;
     std::vector<double> arguments;
     std::vector<U> returns;
     std::vector<U> observed_math_returns;
@@ -133,6 +134,7 @@ struct Fixture final : fc::CandidateStorageEffects, fc::CandidateEntryCollection
     }
     U thread_epoch(U index) override {
         calls.emplace_back("epoch"); epoch_indices.push_back(index);
+        epoch_positions.push_back(accesses.size());
         check(epoch_indices.size() <= epochs.size(), "unexpected eager epoch acquisition");
         return epochs[epoch_indices.size() - 1u];
     }
@@ -209,6 +211,28 @@ void preset_and_probability_goldens() {
     }
 }
 
+void finite_sample_thresholds() {
+    // The settings projection uses the fixture's finite ceil contract. Check
+    // its outputs against the point percentage rule without running the core.
+    for (std::int32_t requested = 0; requested <= 100; ++requested) {
+        Fixture f;
+        f.put(f.row() + 0x5C4, static_cast<U>(requested));
+        f.run();
+        const auto percent = std::bit_cast<std::int32_t>(f.word(f.candidate + 0x60));
+        const auto required = std::bit_cast<std::int32_t>(f.word(f.candidate + 0x64));
+        check(percent == requested && required >= 0 && required <= 128,
+            "ordinary settings changed the requested percent or published an invalid sample count");
+        for (std::int32_t successes = 0; successes <= 128; ++successes) {
+            const float measured = static_cast<float>(successes) * (100.0f / 128.0f);
+            const bool by_percent = static_cast<std::int32_t>(measured) >= percent;
+            const bool by_count = successes >= required;
+            const bool exact = successes * 100 >= requested * 128;
+            check(by_count == exact && by_percent == exact,
+                "sample count or truncated point percentage disagrees with the exact 128-sample threshold");
+        }
+    }
+}
+
 void profile_indices_and_choices() {
     for (U first = 0; first < 16; ++first) for (U second = 0; second < 16; ++second) {
         Fixture f; f.profile = first; f.tail = second;
@@ -255,6 +279,9 @@ void auto_and_flag_goldens() {
         check(f.epoch_indices == std::vector<U>{7, 7}, "auto policy consumes its second initialized epoch");
         check(f.position(0x424B03B4) < f.position(0x42518540) &&
             f.position(0x42518540, 1) < f.position(0x424B03B4, 1), "the two native cache/TLS read orders differ");
+        check(f.epoch_positions[0] == f.position(0x42518540) + 1 &&
+            f.epoch_positions[1] == f.position(0x424B03B4, 1) + 1,
+            "thread epochs must be consumed at the comparison after both global loads");
     }
     for (const auto [valuecc, mode, wanted] : std::array<std::array<U, 3>, 5>{{
         {0x12345678, 0, 0}, {63, 0, 1}, {0xFFFFFFFF, 0, 1}, {0x12345678, 2, 1}, {0x12345678, 0xFFFFFFFE, 0}}}) {
@@ -445,7 +472,7 @@ int main() {
     static_assert(sizeof(void*) == 4, "authored validation must target x86");
     try {
         check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "masked nearest/even gradual-underflow SSE environment required");
-        preset_and_probability_goldens(); profile_indices_and_choices(); auto_and_flag_goldens();
+        preset_and_probability_goldens(); finite_sample_thresholds(); profile_indices_and_choices(); auto_and_flag_goldens();
         override_and_lazy_inputs(); raw_indices_and_epoch_failures(); live_crt_and_candidate_aliases(); failures_and_live_exit();
         crt_call_words_and_return_failures();
         std::cout << "candidate settings: " << checks << " checks passed\n";

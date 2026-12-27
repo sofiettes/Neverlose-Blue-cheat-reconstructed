@@ -2,12 +2,16 @@
 #include "fc/uniform_random.hpp"
 #include "text_setting.hpp"
 #include <algorithm>
+#include <chrono>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
 namespace fc {
 namespace {
+constexpr MenuSwitch straight_throw_switch{
+    "Miscellaneous", "Main", "Movement", "Straight Throw", "misc.straight_throw"};
+
 struct RecordTrace final : RecordEffects {
     std::vector<std::string> operations;
     void observed_write(ObservedField field, std::size_t slot, std::uint64_t value) override {
@@ -29,6 +33,8 @@ void check_record_slot(std::uint32_t slot) {
 }
 struct Core::State {
     ConfigDocument document;
+    bool straight_throw_enabled{};
+    StraightThrowPreview throw_preview;
     neverlose::recovered::TextSetting setting{"Source-owned research"};
     OwnedBruteforceStore bruteforce;
     ProfileUniformRandom research_random;
@@ -46,6 +52,12 @@ void Core::initialize(std::string_view input) {
     if (state_ || initializing_ || stopping_ || dispatching_) throw std::logic_error("core cannot initialize now");
     auto staged = std::make_unique<State>();
     staged->document = ConfigDocument::parse(input);
+    const auto toggle = staged->document.fields.find(std::string(straight_throw_switch.key));
+    if (toggle != staged->document.fields.end()) {
+        if (toggle->second != "0" && toggle->second != "1")
+            throw std::invalid_argument("invalid Straight Throw switch value");
+        staged->straight_throw_enabled = toggle->second == "1";
+    }
     const auto found = staged->document.fields.find("setting.text");
     if (found != staged->document.fields.end())
         staged->setting.import_value_prefix(neverlose::recovered::TextSetting::Value{found->second});
@@ -113,13 +125,52 @@ std::string Core::save() const {
     document.fields["setting.text"] = state_->setting.stored();
     return document.serialize();
 }
+bool Core::straight_throw_enabled() const {
+    require_active();
+    return state_->straight_throw_enabled;
+}
+void Core::set_straight_throw(bool enabled) {
+    require_active();
+    if (enabled == state_->straight_throw_enabled) return;
+    // An untouched profile retains its original field set. Check the existing
+    // document budget before committing a switch edit.
+    auto document = state_->document;
+    document.fields["setting.text"] = state_->setting.stored();
+    document.fields[std::string(straight_throw_switch.key)] = enabled ? "1" : "0";
+    (void)document.serialize();
+    state_->document = std::move(document);
+    state_->straight_throw_enabled = enabled;
+    state_->throw_preview.reset();
+}
+std::optional<StraightThrowResult> Core::straight_throw(const StraightThrowInput& input) const {
+    if (!straight_throw_enabled()) return std::nullopt;
+    auto result = calculate_straight_throw(input);
+    if (!result) {
+        state_->throw_preview.reset();
+        return std::nullopt;
+    }
+    const double seconds = input.presentation_seconds ? *input.presentation_seconds :
+        std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    state_->throw_preview.update(input, *result, seconds);
+    return result;
+}
 void Core::render() {
     require_active();
     // Own the rendered bytes across a renderer callback that may request shutdown.
+    const auto generation = generation_;
     const auto value = text();
     renderer_.setting("setting.text", value);
+    if (!active() || generation_ != generation) return;
+    const bool checked = state_->straight_throw_enabled;
+    const bool next = renderer_.menu_switch(straight_throw_switch, checked);
+    if (active() && generation_ == generation && next != checked) set_straight_throw(next);
 }
-void Core::reset_device() { require_active(); renderer_.reset_device(); if (active()) render(); }
+void Core::reset_device() {
+    require_active();
+    state_->throw_preview.reset();
+    renderer_.reset_device();
+    if (active()) render();
+}
 Core::Token Core::subscribe(Callback callback) {
     require_active();
     if (!callback) throw std::invalid_argument("empty event callback");
@@ -177,10 +228,12 @@ float Core::research_random_float(float low, float high) {
     require_active();
     return state_->research_random.real(low, high);
 }
+#if !defined(FC_OMIT_RANDOM_EXP)
 float Core::research_random_float_exp(float low, float high, float exponent) {
     require_active();
     return state_->research_random.real_exp(low, high, exponent);
 }
+#endif
 void Core::research_hurt_profile_rng(EntitySlot slot) {
     require_active();
     recovered_hurt_tail(state_->bruteforce, state_->research_random, slot);

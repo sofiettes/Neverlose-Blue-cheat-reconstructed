@@ -143,6 +143,38 @@ void raw_flag_gate_and_pair_order() {
     }
 }
 
+void forced_pair_winner_ordinals() {
+    // Ordinal 3 applies (0,1) under 60h and (3,0) under A0h or E0h.
+    struct Row { std::uint32_t flags; std::vector<Bits2> pairs; };
+    const Row rows[]{
+        {0x20, {{0, 0}, {1, 0}, {2, 0}}},
+        {0x60, {{0, 0}, {1, 0}, {2, 0}, {0, 1}}},
+        {0xA0, {{0, 0}, {1, 0}, {2, 0}, {3, 0}}},
+        {0xE0, {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {0, 1}}},
+    };
+    for (const auto& row : rows) {
+        for (std::uint32_t ordinal = 0; ordinal < row.pairs.size(); ++ordinal) {
+            auto output = initial_outputs();
+            Effects effects(output);
+            effects.flags = row.flags;
+            effects.trace_hook = [winner = row.pairs[ordinal]](Effects& e) {
+                // Choose by the applied pair and tag the actual trace position independently.
+                const bool closest = e.applications.back().pair == winner;
+                const auto tag = 0x100u + static_cast<std::uint32_t>(e.active);
+                e.results[e.active] = {xyz(closest ? 1.0f : 2.0f, 0, 0), tag, expected_entity};
+                e.matches[e.active] = tag;
+            };
+            run(output, effects);
+            check(effects.applications.size() == row.pairs.size() && effects.requests.size() == row.pairs.size(),
+                  "forced winner changed the number of replay choices or traces");
+            check(effects.applications[ordinal].pair == row.pairs[ordinal], "winning replay pair differs");
+            check(output.result == Bits2{0, ordinal}, "winning replay ordinal differs");
+            check(output.distance_bits == bits(1.0f) && output.auxiliary_word == 0x100u + ordinal,
+                  "distance and auxiliary word did not come from the winning trace");
+        }
+    }
+}
+
 void exact_effect_order_and_ray_fields() {
     auto output = initial_outputs();
     Effects effects(output);
@@ -419,6 +451,7 @@ int main() {
     try {
         check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "unsupported test FP controls");
         raw_flag_gate_and_pair_order();
+        forced_pair_winner_ordinals();
         exact_effect_order_and_ray_fields();
         threshold_and_selection_boundaries();
         finite_rounding_grouping_regressions();

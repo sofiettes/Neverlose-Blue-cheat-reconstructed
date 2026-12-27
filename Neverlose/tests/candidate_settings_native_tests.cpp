@@ -175,6 +175,49 @@ void finite_goldens(bool trace){
     constexpr std::array<Damage,10> damage{{{31,0,0xFFFFFFFF,6},{31,0,99,104},{31,0,100,105},{10,100,5,5},{10,100,100,100},{10,101,10,11},{10,160,10,70},{10,1,0x7FFFFFFF,0x80000004},{10,99,95,99},{10,99,0xFFFFFFFF,4}}};
     for(auto d:damage){Case f(trace);f.configure(d.preset,0);f.storage.put(Case::type+0x20,d.type,2);f.storage.put(f.candidate+0x50,d.health);f.run();f.normal(d.expected,0,0,0,0x12345678,d.type==31);}
 }
+// 1.28f and .32f have the same significand. Use integer arithmetic to
+// predict each rounded product and its exact widening to binary64.
+W expected_argument(U percent, U exponent) {
+    const U product = percent * 0xA3D70Au;
+    const U shift = static_cast<U>(std::bit_width(product)) - 24u;
+    U rounded = product >> shift;
+    if (shift) {
+        const U lost = product - (rounded << shift);
+        const U half = 1u << (shift - 1u);
+        if (lost > half || (lost == half && (rounded & 1u))) ++rounded;
+    }
+    return (W(exponent + shift) << 52) + (W(rounded - 0x800000u) << 29);
+}
+
+void all_sample_thresholds(bool trace) {
+    for (U percent = 0; percent <= 100; ++percent) {
+        const U n128 = (percent * 128 + 99) / 100;
+        const U n32 = (percent * 32 + 99) / 100;
+        for (const U fast : {0u, 1u}) {
+            Case f(trace);
+            f.configure(20, percent);
+            f.storage.put(0x42528B28, fast);
+            f.run();
+            f.normal(15, percent, n128, n32);
+            const auto& calls = f.storage.math_arguments;
+            if (percent == 0 || percent == 100) {
+                check(calls.empty(), "endpoint counts must bypass both math calls");
+                continue;
+            }
+            check(calls == std::vector<std::pair<U,W>>{
+                    {0x4149E2D4, expected_argument(percent, 1023)},
+                    {0x4149E300, expected_argument(percent, 1021)}},
+                "count arguments must round in binary32 before widening");
+            check(f.storage.get(Case::bp - 0x44) == std::bit_cast<U>(static_cast<float>(n128)) &&
+                f.storage.get(Case::bp - 0x48) == std::bit_cast<U>(static_cast<float>(n32)),
+                "both historical FSTP32 results must match the independent integer ceilings");
+            if (fast)
+                check(f.storage.get(Case::sp - 8, 8) == std::bit_cast<W>(static_cast<double>(n32)),
+                    "positive fast return must rewrite the second argument");
+        }
+    }
+}
+
 void automatic_and_choices(bool trace){
     struct Auto{U health,scalar,limit,type,expected;};
     constexpr std::array<Auto,10> cases{{{9,0x3F800000,200,10,12},{10,0x3F800000,200,10,13},{100,0x3F800000,200,10,105},{9,0x3E23D70A,200,10,1},{200,0x3F800000,500,40,70},{200,0x3F800000,500,9,105},{10,0,200,10,1},{10,0x7FC12345,200,10,1},{10,0x7F800000,200,10,1},{10,0x3F800000,0,10,0xFFFFFFFB}}};
@@ -304,7 +347,7 @@ void entry_alignment_and_argument_prefixes(bool trace){
 }
 } // namespace
 int main(){try{
-    for(bool trace:{false,true}){finite_goldens(trace);automatic_and_choices(trace);reporter_current_frame_and_raw80(trace);real_argument_rewrites_change_owned_policy(trace);terminal_and_epoch_prefixes(trace);saved_GP_and_failure_prefixes(trace);entry_alignment_and_argument_prefixes(trace);}
+    for(bool trace:{false,true}){finite_goldens(trace);all_sample_thresholds(trace);automatic_and_choices(trace);reporter_current_frame_and_raw80(trace);real_argument_rewrites_change_owned_policy(trace);terminal_and_epoch_prefixes(trace);saved_GP_and_failure_prefixes(trace);entry_alignment_and_argument_prefixes(trace);}
     std::ofstream file("settings-native-coverage.json");file<<"{\"rows\":[";bool comma=false;for(U a:coverage){if(comma)file<<',';file<<a;comma=true;}file<<"],\"public_entries\":"<<public_entries<<",\"trace_entries\":"<<trace_entries<<"}\n";
     file.close();check(bool(file),"source coverage receipt written");
     std::cout<<"candidate Settings native: "<<checks<<" checks passed; rows "<<coverage.size()<<" public "<<public_entries<<" traced "<<trace_entries<<"\n";return 0;

@@ -12,8 +12,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+add_library(fc_straight_throw STATIC src/straight_throw.cpp)
+target_include_directories(fc_straight_throw PUBLIC include)
+if(MSVC)
+  target_compile_options(fc_straight_throw PRIVATE /W4 /WX /permissive- /EHsc /fp:strict)
+endif()
+
 if(FC_BUILD_FULL_CORE)
 add_library(fc_core STATIC src/config.cpp src/core.cpp src/bruteforce.cpp src/records.cpp src/uniform_random.cpp src/uniform_random_exp.cpp)
+target_link_libraries(fc_core PUBLIC fc_straight_throw)
 target_include_directories(fc_core PUBLIC include PRIVATE recovered/ui-controls)
 if(MSVC)
   target_compile_options(fc_core PRIVATE /W4 /permissive- /EHsc /Zi /fp:strict)
@@ -113,12 +120,40 @@ set(FC_ORDINARY_COMPONENTS
   point_scale
   point_calculation_gates
   point_calculator
+  point_parameter
   point_construction
   client_capsule_geometry
   target_feedback_compact
   target_feedback_collection
   target_feedback_reader
   candidate_feedback
+  resolver_poses
+  resolver_samples
+  resolver_history
+  resolver_motion
+  resolver_trace
+  resolver_animation
+  resolver_ik
+  resolver_matrices
+  resolver_replay
+  resolver_studio
+  resolver_preparation
+  resolver_record
+  resolver_interpolation
+  resolver_admission
+  resolver_history_rows
+  resolver_world
+  resolver_timing
+  resolver_pending
+  resolver_capture
+  resolver
+  antiaim_sides
+  antiaim_targets
+  antiaim_cadence
+  antiaim_feedback
+  antiaim_movement
+  antiaim_owner
+  antiaim_weapon
   point_worker
   target_selection
   point_worker_probe
@@ -161,10 +196,41 @@ target_link_libraries(fc_point_pose_count PUBLIC fc_point_ray_test)
 target_link_libraries(fc_point_policy_adjust PUBLIC fc_point_ray_test)
 target_link_libraries(fc_point_calculation_gates PUBLIC fc_candidate_geometry)
 target_link_libraries(fc_point_calculator PUBLIC fc_point_ray_test)
-target_link_libraries(fc_point_construction PUBLIC fc_point_ray_test fc_client_capsule_geometry)
+target_link_libraries(fc_point_construction PUBLIC fc_point_ray_test fc_client_capsule_geometry fc_point_parameter)
 target_link_libraries(fc_target_feedback_reader PUBLIC fc_target_feedback_compact)
 target_link_libraries(fc_candidate_feedback PUBLIC fc_target_feedback_reader)
-target_link_libraries(fc_point_worker PUBLIC fc_point_scalar_transform fc_point_construction fc_point_calculator fc_candidate_feedback fc_candidate_result fc_point_worker_probe fc_candidate_history)
+target_link_libraries(fc_resolver_history PUBLIC fc_shot_pair_selection fc_shot_result_geometry)
+target_link_libraries(fc_resolver_motion PUBLIC fc_resolver_samples)
+target_link_libraries(fc_resolver_trace PUBLIC fc_client_capsule_geometry)
+# IK uses the studio transforms, and sequence blending captures IK locks.
+# Both are static libraries, so CMake can repeat this pair for consumers.
+target_link_libraries(fc_resolver_ik PUBLIC fc_resolver_motion fc_resolver_matrices)
+target_link_libraries(fc_resolver_matrices PUBLIC fc_resolver_ik)
+target_link_libraries(fc_resolver_animation PUBLIC fc_resolver_motion fc_resolver_poses fc_resolver fc_resolver_trace)
+target_link_libraries(fc_resolver_replay PUBLIC fc_resolver_history fc_resolver_trace fc_resolver_preparation)
+target_link_libraries(fc_resolver_studio PUBLIC fc_resolver_matrices)
+target_link_libraries(fc_resolver_preparation PUBLIC fc_resolver_ik)
+target_link_libraries(fc_resolver PUBLIC fc_resolver_poses fc_resolver_samples
+  fc_resolver_history fc_candidate_feedback fc_resolver_motion fc_resolver_trace
+  fc_resolver_matrices fc_resolver_replay fc_resolver_studio fc_resolver_preparation)
+target_link_libraries(fc_resolver_history_rows PUBLIC fc_resolver_preparation)
+target_link_libraries(fc_resolver_world PUBLIC fc_resolver_history_rows)
+target_link_libraries(fc_resolver_record PUBLIC fc_resolver_animation fc_resolver_studio fc_resolver_history_rows)
+target_link_libraries(fc_resolver_interpolation PUBLIC fc_resolver_animation)
+target_link_libraries(fc_resolver_admission PUBLIC fc_resolver_animation fc_resolver_history_rows)
+target_link_libraries(fc_resolver_timing PUBLIC fc_resolver_admission)
+target_link_libraries(fc_resolver_pending PUBLIC fc_resolver_history_rows)
+target_link_libraries(fc_resolver_capture PUBLIC fc_resolver_pending fc_resolver_timing fc_resolver_interpolation)
+target_link_libraries(fc_antiaim_sides PUBLIC fc_point_scalar)
+target_link_libraries(fc_antiaim_targets PUBLIC fc_antiaim_sides)
+target_include_directories(fc_antiaim_feedback PRIVATE recovered/antiaim-accessors)
+target_link_libraries(fc_antiaim_owner PUBLIC fc_antiaim_veto fc_antiaim_sides)
+target_link_libraries(fc_antiaim_weapon PUBLIC fc_antiaim_owner)
+target_include_directories(fc_antiaim_owner PRIVATE recovered/antiaim-accessors)
+target_sources(fc_antiaim_owner PRIVATE src/antiaim_body.cpp)
+target_link_libraries(fc_point_worker PUBLIC fc_point_scalar_transform fc_point_construction
+  fc_point_calculator fc_candidate_feedback fc_candidate_result fc_point_worker_probe
+  fc_candidate_history fc_candidate_preparation fc_candidate_settings fc_candidate_worker_final_native)
 target_link_libraries(fc_candidate_population PUBLIC fc_candidate_geometry)
 target_link_libraries(fc_target_selection PUBLIC fc_target_selection_helpers)
 target_link_libraries(fc_candidate_dispatch PUBLIC fc_point_worker)
@@ -237,6 +303,31 @@ target_link_libraries(fc_mock_slice PRIVATE fc_core)
 endif()
 if(BUILD_TESTING)
   add_subdirectory(recovered)
+  add_executable(fc_straight_throw_tests tests/straight_throw_tests.cpp)
+  if(FC_BUILD_FULL_CORE)
+    target_link_libraries(fc_straight_throw_tests PRIVATE fc_core)
+  else()
+    # Share the existing mock Core and ordinary generator across both tests.
+    # Exponent calls require the separate, excluded table.
+    add_library(fc_test_core_without_exp STATIC
+      src/config.cpp src/core.cpp src/bruteforce.cpp src/records.cpp src/uniform_random.cpp)
+    target_compile_definitions(fc_test_core_without_exp PUBLIC FC_OMIT_RANDOM_EXP)
+    target_include_directories(fc_test_core_without_exp PUBLIC recovered/ui-controls)
+    target_link_libraries(fc_test_core_without_exp PUBLIC fc_straight_throw)
+    target_link_libraries(fc_straight_throw_tests PRIVATE fc_test_core_without_exp)
+    add_executable(fc_uniform_random_base_tests tests/uniform_random_tests.cpp)
+    target_link_libraries(fc_uniform_random_base_tests PRIVATE fc_test_core_without_exp)
+    if(MSVC)
+      foreach(item fc_test_core_without_exp fc_uniform_random_base_tests)
+        target_compile_options(${item} PRIVATE /W4 /permissive- /EHsc /fp:strict)
+      endforeach()
+    endif()
+    add_test(NAME research.uniform_random_base COMMAND fc_uniform_random_base_tests)
+  endif()
+  if(MSVC)
+    target_compile_options(fc_straight_throw_tests PRIVATE /W4 /permissive- /EHsc /fp:strict)
+  endif()
+  add_test(NAME features.straight_throw COMMAND fc_straight_throw_tests)
   if(FC_BUILD_FULL_CORE)
   add_executable(fc_foundation_tests tests/foundation_tests.cpp)
   target_link_libraries(fc_foundation_tests PRIVATE fc_core)
@@ -425,14 +516,75 @@ if(BUILD_TESTING)
   # Keep this authored test name clear of Windows installer-name heuristics.
   set_target_properties(fc_candidate_dispatch_tests PROPERTIES OUTPUT_NAME fc_candidate_jobs_tests)
   target_link_libraries(fc_candidate_primitive_bank_native_tests PRIVATE fc_candidate_primitive_bank)
-  target_link_libraries(fc_point_calculator_tests PRIVATE fc_point_pose_count fc_point_scalar fc_point_scalar_transform fc_point_policy_adjust fc_point_scale fc_point_calculation_gates fc_candidate_result)
+  target_link_libraries(fc_candidate_entry_state_tests PRIVATE fc_resolver)
+  target_link_libraries(fc_point_calculator_tests PRIVATE fc_point_pose_count fc_point_scalar fc_point_scalar_target_gate fc_point_scalar_transform fc_point_policy_adjust fc_point_scale fc_point_calculation_gates fc_candidate_result)
   target_link_libraries(fc_target_feedback_collection_tests PRIVATE fc_target_feedback_compact)
   target_link_libraries(fc_target_feedback_reader_tests PRIVATE fc_target_feedback_collection)
-  target_link_libraries(fc_candidate_feedback_tests PRIVATE fc_target_feedback_collection)
+  target_link_libraries(fc_candidate_feedback_tests PRIVATE fc_target_feedback_collection fc_shot_pair_selection)
+  target_sources(fc_point_worker_tests PRIVATE tests/point_worker_final_join.cpp)
   foreach(worker_fixture_target IN ITEMS fc_point_worker_tests fc_candidate_dispatch_tests fc_candidate_builder_tests)
     target_link_libraries(${worker_fixture_target} PRIVATE fc_point_pose_count fc_point_scalar fc_point_policy_adjust fc_point_scale fc_point_calculation_gates fc_target_feedback_collection)
   endforeach()
   target_link_libraries(fc_target_selection_tests PRIVATE fc_candidate_result)
+  target_link_libraries(fc_resolver_history_tests PRIVATE fc_target_feedback_compact)
+  target_link_libraries(fc_resolver_samples_tests PRIVATE fc_target_feedback_reader)
+  target_link_libraries(fc_resolver_motion_tests PRIVATE fc_target_feedback_reader)
+  target_link_libraries(fc_resolver_trace_tests PRIVATE fc_shot_pair_selection)
+  target_link_libraries(fc_resolver_animation_tests PRIVATE fc_resolver)
+  target_link_libraries(fc_resolver_ik_tests PRIVATE fc_resolver_matrices)
+  target_link_libraries(fc_resolver_studio_tests PRIVATE fc_resolver_trace fc_resolver_poses)
+  target_link_libraries(fc_resolver_record_tests PRIVATE fc_resolver_interpolation fc_resolver_world)
+  target_link_libraries(fc_resolver_tests PRIVATE fc_target_feedback_collection)
+  target_link_libraries(fc_resolver_capture_tests PRIVATE fc_resolver_record)
+  target_link_libraries(fc_resolver_pending_tests PRIVATE fc_resolver_animation)
+  add_custom_target(fc_resolver_checks DEPENDS fc_resolver_tests fc_resolver_poses_tests
+    fc_resolver_samples_tests fc_resolver_history_tests fc_resolver_motion_tests fc_resolver_trace_tests
+    fc_resolver_ik_tests fc_resolver_animation_tests fc_resolver_matrices_tests fc_resolver_replay_tests
+    fc_resolver_studio_tests fc_resolver_preparation_tests fc_resolver_record_tests
+    fc_resolver_admission_tests fc_resolver_interpolation_tests
+    fc_resolver_history_rows_tests fc_resolver_world_tests fc_resolver_timing_tests
+    fc_resolver_pending_tests fc_resolver_capture_tests)
+  target_link_libraries(fc_antiaim_owner_tests PRIVATE fc_antiaim_cadence fc_antiaim_feedback fc_antiaim_movement)
+  # Optional differential comparison. These programs emit authored fixtures
+  # only. The original image is never a build or CTest dependency.
+  add_custom_target(fc_antiaim_vectors)
+  add_custom_target(fc_antiaim_game_vectors DEPENDS fc_antiaim_vectors)
+  foreach(part IN ITEMS target cadence weapon owner late prepare feedback body gates geometry hull ray)
+    set(vector_target fc_antiaim_${part}_vectors)
+    add_executable(${vector_target} EXCLUDE_FROM_ALL tools/antiaim_${part}_vectors.cpp)
+    if(MSVC)
+      target_compile_options(${vector_target} PRIVATE /W4 /WX /permissive- /EHsc /fp:strict)
+      if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        target_compile_options(${vector_target} PRIVATE /arch:SSE2)
+      endif()
+    endif()
+    if(part STREQUAL "geometry" OR part STREQUAL "hull" OR part STREQUAL "ray")
+      add_dependencies(fc_antiaim_game_vectors ${vector_target})
+    else()
+      add_dependencies(fc_antiaim_vectors ${vector_target})
+    endif()
+  endforeach()
+  target_link_libraries(fc_antiaim_geometry_vectors PRIVATE fc_client_capsule_geometry)
+  target_link_libraries(fc_antiaim_ray_vectors PRIVATE fc_antiaim_targets fc_client_capsule_geometry)
+  target_link_libraries(fc_antiaim_hull_vectors PRIVATE fc_resolver_world)
+  target_link_libraries(fc_antiaim_target_vectors PRIVATE fc_antiaim_targets)
+  target_link_libraries(fc_antiaim_owner_vectors PRIVATE fc_antiaim_owner)
+  target_link_libraries(fc_antiaim_body_vectors PRIVATE fc_antiaim_owner)
+  target_link_libraries(fc_antiaim_gates_vectors PRIVATE fc_antiaim_owner)
+  target_link_libraries(fc_antiaim_prepare_vectors PRIVATE fc_antiaim_nested_prepare)
+  target_link_libraries(fc_antiaim_late_vectors PRIVATE fc_antiaim_owner fc_antiaim_movement)
+  target_link_libraries(fc_antiaim_feedback_vectors PRIVATE fc_antiaim_feedback)
+  target_include_directories(fc_antiaim_feedback_vectors PRIVATE recovered/antiaim-accessors)
+  target_link_libraries(fc_antiaim_cadence_vectors PRIVATE fc_antiaim_cadence)
+  target_link_libraries(fc_antiaim_weapon_vectors PRIVATE fc_antiaim_weapon fc_antiaim_targets)
+  add_custom_target(fc_antiaim_checks DEPENDS
+    fc_antiaim_prepare_tests fc_antiaim_nested_prepare_tests fc_antiaim_veto_tests
+    fc_antiaim_sides_tests fc_antiaim_cadence_tests fc_antiaim_owner_tests
+    fc_antiaim_targets_tests fc_antiaim_weapon_tests
+    fc_antiaim_feedback_tests fc_antiaim_movement_tests
+    recovered_api_overloads_tests recovered_bruteforce_state_tests recovered_desync_math_tests
+    recovered_hidden_overrides_tests recovered_inverter_decision_tests recovered_inverter_request_tests
+    recovered_localization_key_tests recovered_rotation_math_tests recovered_turn16_quantization_tests)
   add_executable(fc_target_feedback_pipeline_tests tests/target_feedback_pipeline_tests.cpp)
   target_link_libraries(fc_target_feedback_pipeline_tests PRIVATE fc_target_feedback_reader fc_target_feedback_collection)
   if(MSVC)
@@ -1325,7 +1477,24 @@ if(BUILD_TESTING)
 endif()
 # FC_HISTORY_SHARED_NATIVE_TEST_END
 
+# FC_CONSTRUCTOR_SHARED_NATIVE_ADDITIVE_BEGIN
+add_library(fc_candidate_entry_state_constructor_shared_native STATIC src/candidate_entry_state_constructor_shared_native.cpp)
+target_link_libraries(fc_candidate_entry_state_constructor_shared_native PUBLIC fc_candidate_native_fp_state fc_candidate_property_lookup_native)
+if(MSVC)
+ target_compile_options(fc_candidate_entry_state_constructor_shared_native PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+endif()
+# FC_CONSTRUCTOR_SHARED_NATIVE_ADDITIVE_END
 
+# FC_CONSTRUCTOR_SHARED_NATIVE_TEST_BEGIN
+if(BUILD_TESTING)
+ add_executable(fc_candidate_entry_state_constructor_shared_native_tests tests/candidate_entry_state_constructor_shared_native_tests.cpp)
+ target_link_libraries(fc_candidate_entry_state_constructor_shared_native_tests PRIVATE fc_candidate_entry_state_constructor_shared_native)
+ if(MSVC)
+  target_compile_options(fc_candidate_entry_state_constructor_shared_native_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.candidate_entry_state_constructor_shared_native COMMAND fc_candidate_entry_state_constructor_shared_native_tests)
+endif()
+# FC_CONSTRUCTOR_SHARED_NATIVE_TEST_END
 
 # FC_CMPNEQSS37_NATIVE_TESTS_BEGIN
 if(BUILD_TESTING)
@@ -1365,8 +1534,25 @@ if(BUILD_TESTING)
 endif()
 # FC_HISTORY_TIME_SHARED_NATIVE_TEST_END
 
+# FC_HISTORY_CONTROLLER_SHARED_NATIVE_BEGIN
+add_library(fc_candidate_history_controller_shared_native STATIC src/candidate_history_controller_shared_native.cpp)
+target_link_libraries(fc_candidate_history_controller_shared_native PUBLIC fc_candidate_actor_resource_native fc_candidate_property_lookup_native)
+if(MSVC)
+ target_compile_options(fc_candidate_history_controller_shared_native PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+endif()
+# FC_HISTORY_CONTROLLER_SHARED_NATIVE_END
 
 
+# FC_HISTORY_CONTROLLER_SHARED_NATIVE_TEST_BEGIN
+if(BUILD_TESTING)
+ add_executable(fc_candidate_history_controller_shared_native_tests tests/candidate_history_controller_shared_native_tests.cpp src/runtime_math_fixture_fp.cpp tests/native_scalar_min_max_fixture.cpp tests/scalar_five_fixture_fp.cpp)
+ target_link_libraries(fc_candidate_history_controller_shared_native_tests PRIVATE fc_candidate_history_controller_shared_native fc_candidate_history_shared_native)
+ if(MSVC)
+  target_compile_options(fc_candidate_history_controller_shared_native_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.candidate_history_controller_shared_native COMMAND fc_candidate_history_controller_shared_native_tests)
+endif()
+# FC_HISTORY_CONTROLLER_SHARED_NATIVE_TEST_END
 
 # FC_POINT_SCALAR_NATIVE_TEST_BEGIN
 if(BUILD_TESTING)
@@ -1812,7 +1998,45 @@ endif()
 target_link_libraries(fc_point_scalar_loss_shared_native PUBLIC fc_candidate_relation_shared_native)
 # FC_RELATION_SOURCE_LINK_END
 
+# FC_FMOD_X87_PROTOCOL_TEST_BEGIN
+if(BUILD_TESTING)
+ add_executable(fc_native_fmod_x87_protocol_tests tests/native_fmod_x87_protocol_tests.cpp)
+ target_link_libraries(fc_native_fmod_x87_protocol_tests PRIVATE fc_candidate_native_fp_state)
+ if(MSVC)
+  target_compile_options(fc_native_fmod_x87_protocol_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.native_fmod_x87_protocol COMMAND fc_native_fmod_x87_protocol_tests)
+endif()
+# FC_FMOD_X87_PROTOCOL_TEST_END
 
+# FC_MOVEMENT_SHARED_NATIVE_BEGIN
+add_library(fc_candidate_movement_shared_native STATIC src/candidate_movement_shared_native.cpp)
+target_link_libraries(fc_candidate_history_generator_shared_native PUBLIC fc_candidate_movement_shared_native)
+target_link_libraries(fc_candidate_movement_shared_native PUBLIC fc_candidate_movement_trace_shared_native fc_candidate_angle_vectors_native fc_candidate_entity_handle_native fc_candidate_actor_resource_native fc_candidate_property_lookup_native)
+if(MSVC)
+ target_compile_options(fc_candidate_movement_shared_native PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+endif()
+# FC_MOVEMENT_SHARED_NATIVE_END
+
+# FC_MOVEMENT_SHARED_NATIVE_TEST_BEGIN
+if(BUILD_TESTING)
+ add_executable(fc_candidate_movement_shared_native_tests tests/candidate_movement_shared_native_tests.cpp src/runtime_math_fixture_fp.cpp tests/scalar_five_fixture_fp.cpp tests/native_mulps_fixture.cpp tests/native_packed_add_sub_fixture.cpp tests/native_rsqrtss_fixture.cpp tests/native_scalar_min_max_fixture.cpp tests/native_ucomiss_memory_fixture.cpp tests/ucomiss_fixture_fp.cpp)
+ target_link_libraries(fc_candidate_movement_shared_native_tests PRIVATE fc_candidate_movement_shared_native)
+ if(MSVC)
+  target_compile_options(fc_candidate_movement_shared_native_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.candidate_movement_shared_native COMMAND fc_candidate_movement_shared_native_tests)
+ add_executable(fc_prediction_join_tests tests/prediction_join_tests.cpp
+   src/runtime_math_fixture_fp.cpp tests/scalar_five_fixture_fp.cpp tests/native_mulps_fixture.cpp
+   tests/native_packed_add_sub_fixture.cpp tests/native_rsqrtss_fixture.cpp
+   tests/native_scalar_min_max_fixture.cpp tests/native_ucomiss_memory_fixture.cpp tests/ucomiss_fixture_fp.cpp)
+ target_link_libraries(fc_prediction_join_tests PRIVATE fc_candidate_history_lookup_shared_native)
+ if(MSVC)
+  target_compile_options(fc_prediction_join_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.prediction_join COMMAND fc_prediction_join_tests)
+endif()
+# FC_MOVEMENT_SHARED_NATIVE_TEST_END
 
 # FC_LOSS_RELATION_SOURCE_JOIN_TEST_BEGIN
 if(BUILD_TESTING)
@@ -1824,17 +2048,6 @@ if(BUILD_TESTING)
  add_test(NAME research.loss_relation_source_join COMMAND fc_loss_relation_source_join_tests)
 endif()
 # FC_LOSS_RELATION_SOURCE_JOIN_TEST_END
-
-# FC_FMOD_X87_PROTOCOL_TEST_BEGIN
-if(BUILD_TESTING)
- add_executable(fc_native_fmod_x87_protocol_tests tests/native_fmod_x87_protocol_tests.cpp)
- target_link_libraries(fc_native_fmod_x87_protocol_tests PRIVATE fc_candidate_native_fp_state)
- if(MSVC)
-  target_compile_options(fc_native_fmod_x87_protocol_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
- endif()
- add_test(NAME research.native_fmod_x87_protocol COMMAND fc_native_fmod_x87_protocol_tests)
-endif()
-# FC_FMOD_X87_PROTOCOL_TEST_END
 
 # FC_NATIVE_FMOD_SHARED_NATIVE_BEGIN
 add_library(fc_native_fmod_shared_native STATIC src/native_fmod_shared_native.cpp)
@@ -1854,17 +2067,6 @@ if(BUILD_TESTING)
  add_test(NAME research.native_fmod_x87 COMMAND fc_native_fmod_x87_tests)
 endif()
 # FC_NATIVE_FMOD_X87_TEST_END
-
-# FC_NATIVE_FMOD_SHARED_NATIVE_TEST_BEGIN
-if(BUILD_TESTING)
- add_executable(fc_native_fmod_shared_native_tests tests/native_fmod_shared_native_tests.cpp tests/native_fmod_x87_fixture.cpp)
- target_link_libraries(fc_native_fmod_shared_native_tests PRIVATE fc_native_fmod_shared_native)
- if(MSVC)
-  target_compile_options(fc_native_fmod_shared_native_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
- endif()
- add_test(NAME research.native_fmod_shared_native COMMAND fc_native_fmod_shared_native_tests)
-endif()
-# FC_NATIVE_FMOD_SHARED_NATIVE_TEST_END
 
 # FC_ANGLE_FMOD_SOURCE_LINK_BEGIN
 target_link_libraries(fc_candidate_angle_normalization_native PUBLIC fc_native_fmod_shared_native)
@@ -1892,6 +2094,17 @@ if(BUILD_TESTING)
  add_test(NAME research.angle_difference_fmod_source_join COMMAND fc_angle_difference_fmod_source_join_tests)
 endif()
 # FC_ANGLE_DIFFERENCE_FMOD_SOURCE_JOIN_TEST_END
+
+# FC_NATIVE_FMOD_SHARED_NATIVE_TEST_BEGIN
+if(BUILD_TESTING)
+ add_executable(fc_native_fmod_shared_native_tests tests/native_fmod_shared_native_tests.cpp tests/native_fmod_x87_fixture.cpp)
+ target_link_libraries(fc_native_fmod_shared_native_tests PRIVATE fc_native_fmod_shared_native)
+ if(MSVC)
+  target_compile_options(fc_native_fmod_shared_native_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.native_fmod_shared_native COMMAND fc_native_fmod_shared_native_tests)
+endif()
+# FC_NATIVE_FMOD_SHARED_NATIVE_TEST_END
 
 # FC_GENERATOR_FMOD_SOURCE_JOIN_BEGIN
 target_link_libraries(fc_candidate_history_generator_shared_native PUBLIC fc_native_fmod_shared_native)
@@ -1986,28 +2199,6 @@ if(BUILD_TESTING)
 endif()
 # FC_HISTORY_FMOD_SOURCE_JOIN_END
 
-# FC_RUNTIME_MATH_HELPERS_TEST_BEGIN
-if(BUILD_TESTING)
- add_executable(fc_runtime_math_helpers_tests tests/runtime_math_helpers_tests.cpp tests/native_fmod_x87_fixture.cpp src/runtime_math_fixture_fp.cpp)
- target_link_libraries(fc_runtime_math_helpers_tests PRIVATE fc_runtime_math_native)
- if(MSVC)
-  target_compile_options(fc_runtime_math_helpers_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
- endif()
- add_test(NAME research.runtime_math_helpers COMMAND fc_runtime_math_helpers_tests)
-endif()
-# FC_RUNTIME_MATH_HELPERS_TEST_END
-
-# FC_DOUBLE_SSE_PROTOCOL_TEST_BEGIN
-if(BUILD_TESTING)
- add_executable(fc_native_double_sse_protocol_tests tests/native_double_sse_protocol_tests.cpp)
- target_link_libraries(fc_native_double_sse_protocol_tests PRIVATE fc_candidate_native_fp_state)
- if(MSVC)
-  target_compile_options(fc_native_double_sse_protocol_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
- endif()
- add_test(NAME research.native_double_sse_protocol COMMAND fc_native_double_sse_protocol_tests)
-endif()
-# FC_DOUBLE_SSE_PROTOCOL_TEST_END
-
 # FC_READER_FMOD_SOURCE_JOIN_BEGIN
 target_link_libraries(fc_target_feedback_reader_native PUBLIC fc_native_fmod_shared_native)
 if(BUILD_TESTING)
@@ -2019,6 +2210,28 @@ if(BUILD_TESTING)
  add_test(NAME research.reader_fmod_source_join COMMAND fc_reader_fmod_source_join_tests)
 endif()
 # FC_READER_FMOD_SOURCE_JOIN_END
+
+# FC_NATIVE_DOUBLE_SSE_NUMERIC_TEST_BEGIN
+if(BUILD_TESTING)
+ add_executable(fc_native_double_sse_tests tests/native_double_sse_tests.cpp tests/native_double_sse_fixture.cpp)
+ target_link_libraries(fc_native_double_sse_tests PRIVATE fc_candidate_native_fp_state)
+ if(MSVC)
+  target_compile_options(fc_native_double_sse_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.native_double_sse COMMAND fc_native_double_sse_tests)
+endif()
+# FC_NATIVE_DOUBLE_SSE_NUMERIC_TEST_END
+
+# FC_RUNTIME_MATH_HELPERS_TEST_BEGIN
+if(BUILD_TESTING)
+ add_executable(fc_runtime_math_helpers_tests tests/runtime_math_helpers_tests.cpp tests/native_fmod_x87_fixture.cpp src/runtime_math_fixture_fp.cpp)
+ target_link_libraries(fc_runtime_math_helpers_tests PRIVATE fc_runtime_math_native)
+ if(MSVC)
+  target_compile_options(fc_runtime_math_helpers_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.runtime_math_helpers COMMAND fc_runtime_math_helpers_tests)
+endif()
+# FC_RUNTIME_MATH_HELPERS_TEST_END
 
 # FC_CACHE_FMOD_SOURCE_JOIN_BEGIN
 if(BUILD_TESTING)
@@ -2042,16 +2255,16 @@ if(BUILD_TESTING)
 endif()
 # FC_FEEDBACK_FMOD_SOURCE_JOIN_END
 
-# FC_NATIVE_DOUBLE_SSE_NUMERIC_TEST_BEGIN
+# FC_DOUBLE_SSE_PROTOCOL_TEST_BEGIN
 if(BUILD_TESTING)
- add_executable(fc_native_double_sse_tests tests/native_double_sse_tests.cpp tests/native_double_sse_fixture.cpp)
- target_link_libraries(fc_native_double_sse_tests PRIVATE fc_candidate_native_fp_state)
+ add_executable(fc_native_double_sse_protocol_tests tests/native_double_sse_protocol_tests.cpp)
+ target_link_libraries(fc_native_double_sse_protocol_tests PRIVATE fc_candidate_native_fp_state)
  if(MSVC)
-  target_compile_options(fc_native_double_sse_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+  target_compile_options(fc_native_double_sse_protocol_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
  endif()
- add_test(NAME research.native_double_sse COMMAND fc_native_double_sse_tests)
+ add_test(NAME research.native_double_sse_protocol COMMAND fc_native_double_sse_protocol_tests)
 endif()
-# FC_NATIVE_DOUBLE_SSE_NUMERIC_TEST_END
+# FC_DOUBLE_SSE_PROTOCOL_TEST_END
 
 # FC_POW_X87_PROTOCOL_TEST_BEGIN
 if(BUILD_TESTING)
@@ -2165,6 +2378,45 @@ if(BUILD_TESTING)
 endif()
 # FC_NATIVE_POWER_SHARED_NATIVE_END
 
+# FC_NATIVE_POWER_PARENT_SOURCE_LINK_BEGIN
+target_link_libraries(fc_point_prescreen_native PUBLIC fc_native_power_shared_native)
+target_link_libraries(fc_point_scalar_native PUBLIC fc_native_power_shared_native)
+target_link_libraries(fc_point_scalar_target_gate_shared_native PUBLIC fc_native_power_shared_native)
+# FC_NATIVE_POWER_PARENT_SOURCE_LINK_END
+
+# FC_NATIVE_POWER_PARENT_JOINS_BEGIN
+if(BUILD_TESTING)
+ add_executable(fc_native_power_parent_joins_tests
+  tests/native_power_parent_joins_tests.cpp
+  tests/native_power_prescreen_join_tests.cpp tests/native_power_gate_join_tests.cpp
+  tests/native_power_scalar_join_tests.cpp tests/native_power_outer_join_tests.cpp
+  src/runtime_math_fixture_fp.cpp tests/scalar_five_fixture_fp.cpp
+  tests/native_mulps_fixture.cpp tests/native_packed_add_sub_fixture.cpp
+  tests/native_scalar_min_max_fixture.cpp tests/native_cmpeqps_fixture.cpp
+  tests/native_cmpneqss_fixture.cpp tests/native_rsqrtss_fixture.cpp
+  tests/native_rsqrtps_fixture.cpp tests/native_cmple_fixture.cpp
+  tests/native_fld32_fixture.cpp tests/native_ucomiss_memory_fixture.cpp
+  tests/ucomiss_fixture_fp.cpp tests/native_double_sse_fixture.cpp
+  tests/native_fmod_x87_fixture.cpp tests/native_pow_x87_fixture.cpp)
+ target_link_libraries(fc_native_power_parent_joins_tests PRIVATE
+  fc_candidate_feedback_native fc_point_scalar_native fc_native_power_shared_native)
+ if(MSVC)
+  target_compile_options(fc_native_power_parent_joins_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.native_power_parent_joins COMMAND fc_native_power_parent_joins_tests)
+
+ add_executable(fc_native_power_sample_join_tests
+  tests/native_power_sample_join_tests.cpp tests/native_double_sse_fixture.cpp
+  tests/native_fmod_x87_fixture.cpp tests/native_pow_x87_fixture.cpp)
+ target_link_libraries(fc_native_power_sample_join_tests PRIVATE
+  fc_point_sample_bank fc_native_power_shared_native)
+ if(MSVC)
+  target_compile_options(fc_native_power_sample_join_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ endif()
+ add_test(NAME research.native_power_sample_join COMMAND fc_native_power_sample_join_tests)
+endif()
+# FC_NATIVE_POWER_PARENT_JOINS_END
+
 # FC_NATIVE_REPORT_X87_PROTOCOL_TEST_BEGIN
 if(BUILD_TESTING)
  add_executable(fc_native_report_x87_protocol_tests tests/native_report_x87_protocol_tests.cpp)
@@ -2175,15 +2427,6 @@ if(BUILD_TESTING)
  add_test(NAME research.native_report_x87_protocol COMMAND fc_native_report_x87_protocol_tests)
 endif()
 # FC_NATIVE_REPORT_X87_PROTOCOL_TEST_END
-
-# FC_NATIVE_REPORT_X87_NUMERIC_TEST_BEGIN
-if(BUILD_TESTING AND MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
- add_executable(fc_native_report_x87_tests tests/native_report_x87_fixture_tests.cpp tests/native_report_x87_fixture.cpp)
- target_link_libraries(fc_native_report_x87_tests PRIVATE fc_candidate_native_fp_state)
- target_compile_options(fc_native_report_x87_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
- add_test(NAME research.native_report_x87 COMMAND fc_native_report_x87_tests)
-endif()
-# FC_NATIVE_REPORT_X87_NUMERIC_TEST_END
 
 # FC_RUNTIME_MATH_ERROR_HELPERS_BEGIN
 add_library(fc_runtime_math_error_helpers STATIC src/runtime_math_error_helpers.cpp)
@@ -2231,6 +2474,15 @@ if(BUILD_TESTING)
  add_test(NAME research.runtime_math_control_helpers COMMAND fc_runtime_math_control_helpers_tests)
 endif()
 # FC_RUNTIME_MATH_CONTROL_HELPERS_END
+
+# FC_NATIVE_REPORT_X87_NUMERIC_TEST_BEGIN
+if(BUILD_TESTING AND MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+ add_executable(fc_native_report_x87_tests tests/native_report_x87_fixture_tests.cpp tests/native_report_x87_fixture.cpp)
+ target_link_libraries(fc_native_report_x87_tests PRIVATE fc_candidate_native_fp_state)
+ target_compile_options(fc_native_report_x87_tests PRIVATE /W4 /WX /permissive- /EHsc /Zi /fp:strict /arch:SSE2)
+ add_test(NAME research.native_report_x87 COMMAND fc_native_report_x87_tests)
+endif()
+# FC_NATIVE_REPORT_X87_NUMERIC_TEST_END
 
 # FC_RUNTIME_MATH_HANDLE_NATIVE_BEGIN
 add_library(fc_runtime_math_handle_native STATIC src/runtime_math_handle_native.cpp)

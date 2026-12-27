@@ -40,12 +40,16 @@ struct Effects final : fc::PointPolicyAdjustEffects {
     std::optional<std::int32_t> control;
     fc::PointScalarBits2 sample{};
     std::vector<std::string> events;
-    std::vector<std::uint32_t> samples, bank_calls, indices;
+    std::vector<std::uint32_t> samples, bank_calls, indices, counts_before, fractions_before;
     std::vector<Entry> entries{{0,0x12345678u,0}};
     std::array<std::vector<Primitive>,4> primitives{{{box(2,3)},{box(2,3)},{box(2,3)},{box(2,3)}}};
     std::vector<fc::PointScalarActorRay> observed_rays;
     std::string failing_event;
-    void event(std::string name) { events.push_back(name); if(name==failing_event) throw Failure{}; }
+    unsigned failing_attempt{};
+    void event(std::string name) {
+        events.push_back(name);
+        if(name==failing_event&&(!failing_attempt||samples.size()==failing_attempt))throw Failure{};
+    }
     fc::PointScalarToken adjustment_object() override { event("adjustment");return 11; }
     fc::PointScalarToken timing_object() override { event("timing");return 22; }
     fc::PointScalarToken sample_object() override { event("sample-object");return 33; }
@@ -94,6 +98,8 @@ struct Fixture {
     void run(){fc::adjust_point_policy_ordinary(state(),effects);}
 };
 std::span<const Primitive> Effects::policy_primitives(const Candidate& c,std::uint32_t bank) {
+    counts_before.push_back(word(fixture->point,0x28));
+    fractions_before.push_back(word(fixture->result,0x14));
     event("bank"+std::to_string(bank));
     check(&c==fixture->current,"policy primitives did not receive actual descriptor owner");
     check(bank<4,"fixed bank out of bounds");bank_calls.push_back(bank);observed_rays.push_back(fixture->ray);return primitives[bank];
@@ -156,7 +162,8 @@ void dispatch_and_lazy_reads() {
 void raw_required_and_sample_indices() {
     struct Case{std::uint32_t required,samples,count;};
     for(const auto c: {Case{0,1,4},Case{1,1,4},Case{2,2,4},Case{32,32,4},Case{33,0,0},
-                       Case{0x7FFFFFFF,0,0},Case{0x80000000u,0,0},Case{0x80000001u,0,0},Case{0xFFFFFFFFu,1,4}}){
+                       Case{0x7FFFFFFF,0,0},Case{0x80000000u,0,0},Case{0x80000001u,0,0},
+                       Case{0x80000020u,0,0},Case{0x80000021u,1,4},Case{0xFFFFFFFFu,1,4}}){
         Fixture f;f.use_samples(c.required);store(f.point,0x28,0xFFFFFFFFu);const auto before=f.point;
         f.run();check(f.effects.samples.size()==c.samples,"raw signed requirement/wrapped failure budget changed sample count");
         check(word(f.point,0x28)==0xFFFFFFFFu+c.count,"sample qualification did not increment once per group modulo32");
@@ -171,6 +178,43 @@ void raw_required_and_sample_indices() {
     check(f.effects.samples.back()==120,"early stop consumed sample124");
     Fixture thirty_two;thirty_two.use_samples(32);thirty_two.all_nonempty();thirty_two.effects.primitives[1]={box(20,21)};
     thirty_two.run();check(thirty_two.effects.samples.size()==32&&word(thirty_two.point,0x28)==3,"possible group was abandoned when another group became impossible");
+}
+// The miss budget decides whether to start another attempt. The bank
+// loop itself tests every unqualified nonempty descriptor, including a
+// bank which can no longer qualify even with all remaining samples.
+void one_hit_bank_and_three_misses() {
+    for(unsigned required=1;required<=32;++required)for(unsigned winner=0;winner<4;++winner) {
+        Fixture f;f.use_samples(required);f.all_nonempty();
+        for(unsigned i=0;i<4;++i)if(i!=winner)f.effects.primitives[i]={box(20,21)};
+        f.run();
+        const auto exhausted=33u-required;
+        const auto attempts=std::max(required,exhausted);
+        const auto calls=required+3*attempts;
+        check(f.effects.samples.size()==attempts&&f.effects.samples.back()==4*(attempts-1)&&
+              f.effects.bank_calls.size()==calls&&word(f.point,0x28)==1,"one-hit-bank stopping time differs");
+        std::vector<std::uint32_t> order,counts;
+        for(unsigned t=1;t<=attempts;++t)for(unsigned i=0;i<4;++i) {
+            if(i==winner&&t>required)continue;
+            order.push_back(i);counts.push_back(t>required?1u:0u);
+        }
+        check(f.effects.bank_calls==order&&f.effects.counts_before==counts,
+              "failed bank dropped early or winner incremented during the scan");
+        check(f.effects.fractions_before==std::vector<std::uint32_t>(calls,bits(1))&&
+              word(f.result,0x14)==bits(order.back()==winner?.2f:1.0f),"bank reset or last result differs");
+        if(required==32)check(calls==128&&calls-(required+3*exhausted)==93,
+                              "maximum number of visits after individual failure differs");
+    }
+    // Bank 3 cannot qualify after the first attempt. Its acquisition on
+    // the last pass resets bank 2's fraction and still precedes publication
+    // of bank 2's 32nd success.
+    Fixture late;late.use_samples(32);late.all_nonempty();
+    for(unsigned i:{0u,1u,3u})late.effects.primitives[i]={box(20,21)};
+    late.effects.failing_event="bank3";late.effects.failing_attempt=32;
+    bool failed=false;
+    try {late.run();}catch(const Failure&){failed=true;}
+    check(failed&&late.effects.samples.size()==32&&late.effects.bank_calls.size()==127&&
+          late.effects.counts_before.size()==128&&word(late.point,0x28)==0&&
+          word(late.result,0x14)==bits(1),"late acquisition skipped or final count published early");
 }
 void sample_ray_math_and_retention() {
     for(const auto dz:{2.0f,-2.0f}){
@@ -224,7 +268,7 @@ int main(){
         check(std::fegetround()==FE_TONEAREST,"nearest/even rounding is required");
         check((_mm_getcsr()&0xFFC0u)==0x1F80u,"masked SSE exceptions and gradual underflow are required");
         direct_empty_and_raw_enable();direct_real_geometry();dispatch_and_lazy_reads();raw_required_and_sample_indices();
-        sample_ray_math_and_retention();exceptions_retain_native_stores();
+        one_hit_bank_and_three_misses();sample_ray_math_and_retention();exceptions_retain_native_stores();
         std::cout<<"point policy adjustment: "<<checks<<" checks passed\n";return 0;
     }catch(const std::exception& e){std::cerr<<"point policy adjustment failed after "<<checks<<" checks: "<<e.what()<<'\n';return 1;}
 }

@@ -4,6 +4,7 @@
 #include <array>
 namespace fc {
 struct CandidateHistoryGrowthSharedNativeComponents;
+struct CandidateMovementSharedNativeComponents;
 struct NativeFmodSharedNativeComponents;
 class CandidateHistoryGeneratorSharedNativeEffects {
 public:
@@ -22,6 +23,9 @@ struct CandidateHistoryGeneratorSharedNativeComponents {
     CandidateHistoryGeneratorSharedNativeEffects& effects;
     CandidateNativeFpInstructionBackend& numeric;
     CandidateHistoryGeneratorSharedNativeOrigins origins{};
+    // At 41343753 the child owns the issued call and RET4 when supplied.
+    // A null pointer retains the external movement boundary for existing fixtures.
+    CandidateMovementSharedNativeComponents* movement{};
 };
 struct CandidateHistoryGeneratorSourceNativeComponents {
     CandidateHistoryGeneratorSharedNativeComponents& common;
@@ -29,9 +33,9 @@ struct CandidateHistoryGeneratorSourceNativeComponents {
 };
 // Complete 421-row 41343200 parent, with all nine CALLs, actual four saves,
 // 0x6C locals, current formals/GP/FP/conditions and physical RET4. All four
-// classifier CALLs enter shared source. Growth, fill, movement and fmod remain
-// exact named native boundaries; no completed history or movement result is
-// substituted. Native divide faults retain their actual prefixes.
+// classifier CALLs enter shared source. Optional movement source receives
+// the same CPU, FP and condition state. Other calls keep their named native
+// boundaries. Native divide faults retain their actual prefixes.
 void generate_candidate_context_history_with_abi_ordinary(
     const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
     CandidateNativeFpState&,CandidateNativeConditionState&,

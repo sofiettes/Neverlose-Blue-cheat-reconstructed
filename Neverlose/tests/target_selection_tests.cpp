@@ -1,6 +1,7 @@
 #include "fc/target_selection.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cfenv>
 #include <functional>
@@ -258,6 +259,97 @@ void property_reads_and_float_tail() {
     }
 }
 
+void three_way_float_order() {
+    // Only the float tail differs. B beats A and C beats B on distance,
+    // while A beats C on the angular gap. Each permutation ends on slot 2.
+    constexpr std::array<float,3> angles{0,10,20}, distances{30,20,10};
+    std::array<unsigned,3> order{0,1,2};
+    do {
+        Fixture cycle(3), tied(3);
+        for(unsigned slot=0;slot<3;++slot) {
+            const auto id=order[slot];
+            put(cycle.record(slot),0xD4,bits(angles[id]));
+            put(cycle.record(slot),0xD0,bits(distances[id]));
+            // B and C tie exactly after either displaces the farther A.
+            put(tied.record(slot),0xD4,bits(id==0?0.0f:15.0f));
+            put(tied.record(slot),0xD0,bits(id==0?30.0f:10.0f));
+        }
+        check(cycle.run()==Fixture::token(2),"three-way D4/D0 cycle lost traversal order");
+        const auto first_near=order[0]==0?1u:0u;
+        check(tied.run()==Fixture::token(first_near),"D4 gap of 15 or exact tie displaced the first nearer record");
+    } while(std::next_permutation(order.begin(),order.end()));
+}
+
+void pending_record_and_recent_stamp() {
+    // Both records qualify for the recency walk. Only the newer one has a
+    // preceding pending record. A C8 match skips its stamp read altogether.
+    constexpr U bank=0x800000;
+    struct Case { unsigned samples; float scalar; U stamp; std::uint8_t poses; bool match; };
+    for (const auto& test : std::array<Case,6>{{
+        {117,101.0f,46,1,true},  // 91.40625%, elapsed 31
+        {116,101.0f,46,1,false}, // 90.625% truncates to 90
+        {117,100.9f,46,1,false}, // truncation leaves equality
+        {117,101.0f,45,1,false}, // elapsed 32
+        {117,101.0f,46,0,false},
+        {128,101.0f,77,1,true}
+    }}) {
+        Fixture f;
+        f.recovered_helpers=true;
+        f.recent();
+        f.set_global(Fixture::receiver+0x1154,bank);
+        f.set_global(Fixture::receiver+0x1158,bank+0xF1A0);
+        f.set_global(0x424B1C74,0);
+        f.set_global(0x4223E328,1000);
+        for(unsigned i=0;i<2;++i) {
+            f.set_global(Fixture::entry(i)+0x40,0);
+            f.set_global(Fixture::entry(i)+0x84,0);
+            f.stamp(i,99-i);
+        }
+        // Authored inputs at the producer boundary. Neither a producer nor
+        // an event delivery is simulated by the selector.
+        f.set_global(bank+0x18,1);
+        f.set_global(bank+0x1C,test.stamp);
+        f.set_global(bank+0xA8,static_cast<U>(static_cast<float>(test.samples)*0.78125f));
+        f.set_global(bank+0xB0,static_cast<U>(test.scalar));
+        f.memory[bank+0xCC]=test.poses;
+        const unsigned winner=test.match?1u:0u;
+        check(f.run()==Fixture::token(winner)&&f.record(0)[0xC8]==static_cast<std::uint8_t>(test.match)&&
+              f.record(winner)[0xC9]==1&&f.record(1-winner)[0xC9]==0,
+              "pending qualification and recent stamp chose inconsistent records");
+        check(f.reads('g',0x425056E8+4)==(test.match?0u:1u)&&f.gate_calls==(test.match?1u:2u),
+              "qualified record reached the recency walk or skipped its peer");
+    }
+}
+
+void shared_pending_stamp() {
+    // Independent snapshots on either side of a first-nonzero stamp removal.
+    // Keep an otherwise qualifying record past the shortened end.
+    constexpr U bank=0x800000, stride=0xF1A0;
+    constexpr std::array<U,3> indices{0,7,9};
+    for (bool shortened : {false,true}) {
+        Fixture f(3);
+        f.recovered_helpers=true;
+        f.set_global(Fixture::receiver+0x1154,bank);
+        f.set_global(Fixture::receiver+0x1158,bank+(shortened?2u:3u)*stride);
+        for(unsigned slot=0;slot<3;++slot) {
+            put(f.record(slot),0x4C,indices[slot]);
+            const U address=bank+slot*stride;
+            const U target=shortened&&slot!=0?indices[3-slot]:indices[slot];
+            f.set_global(address+0x18,target);
+            f.set_global(address+0x1C,77);
+            f.set_global(address+0xA8,91);
+            f.set_global(address+0xB0,103);
+            f.memory[address+0xCC]=1;
+        }
+        check(f.run()==Fixture::token(shortened?1u:0u),
+              "shared pending stamp broke target-specific ranking");
+        check(f.record(0)[0xC8]==1&&f.record(1)[0xC8]==(shortened?0:1)&&f.record(2)[0xC8]==1,
+              "duplicate stamps hid a distinct target or skipped index zero");
+        check(f.reads('r',bank+2*stride)==(shortened?0u:1u),
+              "pending traversal ignored the live end or failed to stop on the matching target");
+    }
+}
+
 void failure_prefixes() {
     Fixture q(3);q.qualified={1};q.on_qualify=[](Fixture&,unsigned i){if(i==1)throw Failure{};};
     check(throws<Failure>([&]{q.run();})&&q.record(0)[0xC8]==1&&q.record(1)[0xC8]==0&&q.qualify_calls==2,
@@ -347,7 +439,8 @@ int main() {
         check((_mm_getcsr()&0xFFC0u)==0x1F80u,"fixture requires masked SSE exceptions and gradual underflow");
         fast_count_and_inactive_paths();qualification_marks_and_cached_walk();recent_timestamp_arithmetic();
         inline_entry_gates_and_fresh_calls();ranking_raw_bytes_signed_fields_and_precedence();
-        property_reads_and_float_tail();failure_prefixes();recovered_helpers_and_reducer_pipeline();
+        property_reads_and_float_tail();three_way_float_order();pending_record_and_recent_stamp();shared_pending_stamp();
+        failure_prefixes();recovered_helpers_and_reducer_pipeline();
         std::cout<<"target selection authored checks: "<<checks<<'\n';return 0;
     } catch(const std::exception& failure) { std::cerr<<failure.what()<<'\n';return 1; }
 }

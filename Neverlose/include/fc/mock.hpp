@@ -1,5 +1,7 @@
 #pragma once
 #include "fc/core.hpp"
+#include <functional>
+#include <map>
 #include <stdexcept>
 #include <utility>
 
@@ -28,9 +30,16 @@ public:
     void setting(std::string_view key, std::string_view value) override {
         frames.emplace_back(std::string(key), std::string(value));
     }
+    bool menu_switch(const MenuSwitch& control, bool checked) override {
+        const bool next = switch_input ? switch_input(control, checked) : checked;
+        switches[std::string(control.key)] = next;
+        return next;
+    }
     void reset_device() override { ++resets; }
     void shutdown() noexcept override { ++stops; }
     unsigned resets{}, stops{};
     std::vector<std::pair<std::string, std::string>> frames;
+    std::map<std::string, bool> switches;
+    std::function<bool(const MenuSwitch&, bool)> switch_input;
 };
 }

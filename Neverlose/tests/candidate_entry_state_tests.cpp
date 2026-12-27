@@ -1,4 +1,7 @@
 #include "fc/candidate_entry_state.hpp"
+#include "fc/resolver.hpp"
+#include "fc/resolver_trace.hpp"
+#include "projection_output_cases.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -114,7 +117,7 @@ struct Case final:fc::CandidateStorageEffects,fc::CandidateEntryCollectionEffect
         const auto bytes=bind_bytes(state,0x30);std::fill(bytes.begin(),bytes.end(),std::uint8_t{0});put(state+4,bits(1));
         for(U i=0;i<256;++i){matrix(i,0,0,float(10+i*10));put(masks+i*4u,0x7FF00u);}
     }
-    U process(){return fc::process_candidate_entry_matrices_return_bits_ordinary(actor,matrices,0x7FF00u,state,process_frame(),*this,*this,*this);}
+    U process(U mask=0x7FF00u){return fc::process_candidate_entry_matrices_return_bits_ordinary(actor,matrices,mask,state,process_frame(),*this,*this,*this);}
 };
 
 void state_fields_and_baseline(){
@@ -157,6 +160,200 @@ void analytic_matrix_corrections(){
     interpolation.put(0x424B34E0u,7);interpolation.process();
     check(interpolation.get(Case::matrices+0x2C)==bits(-4)&&interpolation.get(Case::matrices+48+0x2C)==bits(6)&&interpolation.get(Case::matrices+96+0x2C)==0x41C33333u,
         "flag-bank native interpolation and binary32 rounding golden");
+}
+
+void weighted_height_boundaries(){
+    // Same inputs as the independent resolver preparation fixture.
+    Case rounded;
+    rounded.process_inputs(4);
+    rounded.putb(Case::state,1);
+    rounded.put(Case::state+0x20,bits(70));
+    rounded.put(0x424B34D4u,2);
+    rounded.put(0x424B34D8u,3);
+    rounded.put(0x424B34E0u,2);
+    rounded.matrix(0,0,0,67);
+    rounded.matrix(1,0,0,10);
+    rounded.matrix(2,0,0,0);
+    rounded.matrix(3,0,0,0);
+    check(rounded.process()==1,"weighted correction reaches the return");
+    check(rounded.get(Case::matrices+0x2C)==bits(66),"one unit of full vertical correction");
+    check(rounded.get(Case::matrices+48+0x2C)==0x411DD9CBu,"weight uses the rounded reciprocal of 67");
+
+    Case equal;
+    equal.process_inputs(7);
+    equal.putb(Case::state,1);
+    equal.put(Case::state+0x20,bits(72));
+    equal.put(0x424B34D4u,2);
+    equal.put(0x424B34D8u,3);
+    equal.put(0x424B34E0u,0x70);
+    equal.matrix(0,0,0,70);
+    equal.matrix(2,0,0,70);
+    equal.matrix(3,0,0,72);
+    for(U i=4;i<7;++i)equal.matrix(i,0,0,float(67+i));
+    check(equal.process()==1,"equal head and lower ankle reach the comparison");
+    check(equal.get(Case::matrices+4*48+0x2C)==bits(71),"below the step leaves the original height");
+    check(equal.get(Case::matrices+5*48+0x2C)==bits(70),"exactly at the step takes full weight");
+    check(equal.get(Case::matrices+6*48+0x2C)==bits(71),"above the step takes full weight");
+}
+
+void origin_matrix_corrections(){
+    // The origin caller at 414C9823 supplies 100h. Zero angles give the
+    // second angle vector (0,-1,0), isolating the projection in Y.
+    constexpr U mask=0x100u;
+    for(float sign:{-1.0f,1.0f}){
+        Case c;c.process_inputs();
+        c.put(Case::state+0x20,bits(4));c.matrix(0,0,sign*5,0);
+        c.put(Case::masks,mask);c.put(Case::masks+4,0x200u);
+        const auto untouched=c.snapshot(Case::matrices+48,48);
+        check(c.process(mask)==1,"origin projection reaches matrix processing");
+        const U expected=sign<0?0xC03FFFFFu:0x403FFFFFu;
+        check(c.get(Case::matrices+0x1C)==expected,"signed projection includes the denominator epsilon");
+        check(c.get(Case::matrices+0x2C)==0,"pure Y projection leaves height at zero");
+        check(c.snapshot(Case::matrices+48,48)==untouched,"bit nine alone does not match the origin mask");
+    }
+    Case horizontal;horizontal.process_inputs();horizontal.put(Case::state+0x20,bits(4));
+    horizontal.matrix(0,16,0,0);horizontal.process(mask);
+    check(horizontal.get(Case::matrices+0xC)==bits(11),"horizontal radius is limited independently of projection");
+    Case vertical;vertical.process_inputs();vertical.put(Case::state+4,bits(0.125f));
+    vertical.put(Case::state+0xC,bits(8));vertical.put(Case::state+0x20,bits(16));
+    vertical.put(Case::masks,0x200u);vertical.put(Case::masks+4,mask);
+    // The reference is still read from row zero. H=8+(16-8)*0.625=13.
+    // Its ten-unit input gives delta 10-(13-4)=1 for each selected row.
+    vertical.process(mask);
+    check(vertical.get(Case::matrices+0x2C)==bits(10),"unselected reference translation is retained");
+    check(vertical.get(Case::matrices+48+0x2C)==bits(19),"selected height uses the interpolated reference");
+    Case small;small.process_inputs();small.put(Case::state+0x20,bits(4));
+    small.matrix(0,0,0,0.001f);
+    const auto original=small.snapshot(Case::matrices,144);
+    check(small.process(mask)==0&&small.snapshot(Case::matrices,144)==original,
+          "the exact component tolerance returns before correction");
+}
+
+// The choice path joins at 4134F37A even on a hit. Follow it through
+// 4134F75C with one stable matrix destination. Stop before the two observers.
+void resolver_correction_after_choice(){
+    constexpr std::array<float,3> origin{0,0,2},record_origin{0,0,1};
+    constexpr U bank=0x4570u,count=3,bytes=count*48u;
+    for(const bool select_reference:{false,true}){
+        Case c;c.process_inputs(count);
+        c.putb(Case::actor+0x100,0xFE); // ordinary subtraction, no weighted rows
+        c.put(Case::actor+0x114,bits(0));
+        c.put(Case::actor+0x14C,bits(11));
+        c.put(Case::timing+0x24,bits(0.5f));
+        const std::array<U,count> flags{select_reference?0x100u:0x80u,0x40000u,0x80000u};
+        for(U i=0;i<count;++i)c.put(Case::masks+4*i,flags[i]);
+        std::vector<std::byte> owner(0x8D70);
+        auto output=std::as_writable_bytes(c.bind_bytes(Case::matrices,bytes));
+        std::copy(output.begin(),output.end(),owner.begin()+bank);
+        const auto initial=owner;
+        std::fill(output.begin(),output.end(),std::byte{0xCC});
+        const auto correct=[&](U compact,bool copied,float before,float after,bool moved){
+            const auto prior=c.snapshot(Case::matrices,bytes);
+            const auto slot=fc::apply_resolver_choice_ordinary({2,compact},owner,origin,record_origin,flags,output);
+            check(copied?slot==2u:!slot,"choice stage selected the wrong bank or repeated a copy");
+            if(!copied) check(c.snapshot(Case::matrices,bytes)==prior,"hit changed output before correction");
+            check(c.get(Case::matrices+48+0x2C)==bits(before),"unexpected row before second correction");
+            const float interval=number(c.get(Case::timing+0x20));
+            const float time=interval*number(c.get(Case::timing+0x24))+(1.0f-interval);
+            const auto state=fc::construct_candidate_entry_state_ordinary(Case::state,Case::actor,
+                bits(time),0xA6A6A601u,c.state_frame(),c,c,c);
+            check(state==Case::state&&c.get(state+4)==bits(0.9921875f)&&c.get(state+0x20)==bits(11),
+                  "supplied time or actor height lost");
+            check(c.get(state+0x14)==bits(6)&&c.get(state+0x24)==bits(10),"missing constructor triples");
+            // Frame +54 and +44 are state +24 and +14 respectively.
+            c.xyz(state+0x24,0,0,0);
+            c.xyz(state+0x14,origin[0],origin[1],origin[2]);
+            const auto key=owner;
+            const auto changed=c.process(0x7FF00u);
+            check((changed&0xFFu)==(moved?1u:0u),"unexpected processor result after choice");
+            check(key==owner&&std::equal(initial.begin()+bank,initial.begin()+bank+bytes,owner.begin()+bank),
+                  "second correction reached owner state or source matrices");
+            const float expected[]{select_reference?9.0f:10.0f,after,30.0f};
+            for(U row=0;row<count;++row)for(U col=0;col<12;++col){
+                const float value=col==11?expected[row]:(col%5==0?1.0f:0.0f);
+                check(c.get(Case::matrices+48*row+4*col)==bits(value),"wrong corrected cell after choice");
+            }
+        };
+        // Height limit = 2+11-4 = 9. A selected reference reaches the
+        // limit on the first pass. An excluded one stays at 10.
+        correct(0,true,21,select_reference?19.0f:20.0f,true);
+        correct(0,false,select_reference?19.0f:20.0f,19,!select_reference);
+        correct(0,false,19,select_reference?19.0f:18.0f,!select_reference);
+        correct(0x101,true,21,select_reference?19.0f:20.0f,true);
+    }
+}
+
+void projection_output_rows(){
+    for(const auto& row:projection_output::examples){
+        Case c;
+        c.process_inputs(4);
+        c.put(0x424B34D4u,2);
+        c.put(0x424B34D8u,3);
+        c.put(Case::state+8,bits(row.eye[2]));
+        c.xyz(Case::state+0x14,row.eye[0],row.eye[1],0);
+        c.put(Case::state+0x20,bits(row.height));
+        c.xyz(Case::state+0x24,row.angles[0],row.angles[1],row.angles[2]);
+        c.matrix(0,row.reference[0],row.reference[1],row.reference[2]);
+        for(U i=0;i<4;++i)c.put(Case::masks+4*i,i==1?0x100u:0x80u);
+        auto expected=c.snapshot(Case::matrices,4*48);
+        for(U i=0;i<3;++i)
+            std::memcpy(expected.data()+48+12+16*i,&row.expected[i],sizeof(U));
+        check(c.process()==static_cast<U>(row.admitted),"projection acceptance through both distance checks");
+        check(c.snapshot(Case::matrices,4*48)==expected,"projection affects only the selected translation");
+    }
+}
+
+void projection_basis_from_angles(){
+    using Triple=std::array<float,3>;
+    const Frame frame{0x9001004u,0};
+    // The local client matrix stores left in column one. Compare right
+    // numerically, since negating an exact cancellation can change zero's sign.
+    const auto compare=[&](Triple degrees){
+        Case c;
+        c.xyz(Case::actor+c.get(0x42500650u),degrees[0],degrees[1],degrees[2]);
+        const U input=c.construct()+0x24;
+        check(c.get(input+8)==bits(degrees[2]),"ordinary state retains the supplied roll");
+        fc::candidate_entry_angle_vectors_ordinary(input,Case::state,
+            Case::state+0x10,Case::state+0x20,frame,c,c);
+        std::vector<std::pair<char,double>> expected;
+        for(float angle:degrees){
+            const float radians=angle*number(0x3C8EFA35u);
+            expected.emplace_back('s',radians);
+            expected.emplace_back('c',radians);
+        }
+        check(c.trig_calls==expected,"pitch, yaw and roll reach each core callback as widened binary32");
+        const auto matrix=fc::resolver_client_angle_matrix_ordinary(degrees);
+        Triple right{},from_matrix{};
+        for(U i=0;i<3;++i){
+            right[i]=number(c.get(Case::state+0x10+4*i));
+            from_matrix[i]=-matrix[i][1];
+            check(number(c.get(Case::state+4*i))==matrix[i][0],"forward column");
+            check(right[i]==from_matrix[i],"negated left column");
+            check(number(c.get(Case::state+0x20+4*i))==matrix[i][2],"up column");
+        }
+        return std::pair{right,from_matrix};
+    };
+    const auto zero=compare({0,0,0});
+    check(bits(zero.first[0])==0&&bits(zero.second[0])==0x80000000u,
+          "negating the zero-angle matrix column changes the X zero sign");
+    compare({20,-35,15});
+    compare({90,45,-30});
+    const auto cutoff=[&](Triple degrees,Triple point,Triple origin,std::array<U,3> axis,U core_word,U client_word){
+        const auto [a,b]=compare(degrees);
+        for(U i=0;i<3;++i)
+            check(bits(a[i])==axis[i]&&bits(b[i])==axis[i],"shared nonzero right component");
+        const float core=((point[2]*a[2]+point[0]*a[0])+point[1]*a[1])
+                        -((origin[2]*a[2]+origin[1]*a[1])+origin[0]*a[0]);
+        const float client=((point[0]*b[0]+point[1]*b[1])+point[2]*b[2])
+                          -((origin[1]*b[1]+origin[0]*b[0])+origin[2]*b[2]);
+        check(bits(core)==core_word&&bits(client)==client_word,"projection order at three units");
+        check((std::abs(core)>3.0f)!=(std::abs(client)>3.0f),"strict projection outcomes differ");
+    };
+    const Triple vertical{0,0,64};
+    const std::array<U,3> symmetric{0x3F1CC470u,0xBF1CC470u,0xBF000000u};
+    cutoff({0,45,30},{-6,-6,58},vertical,symmetric,0x40400008u,0x40400000u);
+    cutoff({5,14,5},{-9,-5,61},vertical,{0x3E6F3CECu,0xBF77EBC2u,0xBDB1D0D3u},0x40400000u,0x40400001u);
+    cutoff({0,45,30},vertical,{6,6,58},symmetric,0xC0400008u,0xC0400000u);
 }
 
 void angle_vectors_and_captured_targets(){
@@ -384,7 +581,10 @@ void floating_boundaries_and_actual_throws(){
 }
 int main(){try{
     check(std::fegetround()==FE_TONEAREST,"nearest/even required");check((_mm_getcsr()&0xFFC0u)==0x1F80u,"masked exceptions/gradual underflow required");
-    state_fields_and_baseline();analytic_matrix_corrections();angle_vectors_and_captured_targets();directional_angle_storage();client_chain_math();
+    state_fields_and_baseline();analytic_matrix_corrections();weighted_height_boundaries();origin_matrix_corrections();
+    resolver_correction_after_choice();
+    projection_output_rows();
+    projection_basis_from_angles();angle_vectors_and_captured_targets();directional_angle_storage();client_chain_math();
     state_diagnostics_and_failure_prefixes();real_processor_client_tail();analytic_client_grid();
     floating_boundaries_and_actual_throws();
     std::cout<<"candidate entry state: "<<checks<<" checks passed\n";return 0;

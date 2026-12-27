@@ -93,6 +93,8 @@ public:
     std::array<unsigned, 16> events{};
     unsigned event_count{}, candidate_reads{}, flag_reads{};
     std::uint32_t flags{}, seen_accumulator_token{}, seen_candidate_token{};
+    std::uint32_t later_flags{};
+    bool change_flags{};
     std::uint32_t aggregate_at_flags{};
     bool missing_accumulator{}, missing_flags{};
 
@@ -131,7 +133,7 @@ public:
             (static_cast<std::uint32_t>(accumulator_bytes[0x1a]) << 16) |
             (static_cast<std::uint32_t>(accumulator_bytes[0x1b]) << 24);
         if (missing_flags) throw std::runtime_error("missing entry");
-        return flags;
+        return change_flags && flag_reads > 1 ? later_flags : flags;
     }
     Outcome run() {
         return fc::reduce_candidate_result(*this, fc::CandidatePointConstView{point}, profile);
@@ -222,6 +224,17 @@ void live_lazy_entry_flags_and_partial_writes() {
 }
 
 void live_accumulator_overlap_rereads() {
+    // Deliberately use overlapping views to bound any claim about ordinary separate storage.
+    LiveInputs shared;
+    shared.accumulator_bytes = fc::CandidateResultAccumulatorView{shared.point.data() + 0x0C, 0x1C};
+    set(shared.point, 0x0C, 0x30);
+    set(shared.point, 0x24, 0);
+    real(shared.point, 0x34, 1);
+    real(shared.point, 0x3C, 100);
+    check(shared.run() == Outcome::FirstSelected && get(shared.point, 0x24) == 0x3F800000u &&
+          shared.candidate[0x95] == 0 && shared.candidate[0x96] == 0x80 && shared.candidate[0x97] == 0x3F,
+          "overlapping aggregate write was absent from the subsequently copied result");
+
     LiveInputs active;
     active.accumulator_bytes = fc::CandidateResultAccumulatorView{active.candidate.data() + 0xac, 0x1c};
     set(active.candidate, 0xac, 0x30);
@@ -455,6 +468,52 @@ void profile_priority_and_raw_flags() {
     }
 }
 
+void special_class_and_later_count_order() {
+    // Both counts stay below three, or both reach it. The early class
+    // comparison ties. The later exact count ordering reads flags again.
+    for (const auto base : {1u, 3u}) for (const auto first : {0u, 4u}) {
+        LiveInputs f;
+        f.candidate[0xc0] = 1;
+        f.accumulator[8] = 1;
+        f.flags = first;
+        f.change_flags = true;
+        f.later_flags = first ^ 4;
+        set(f.point, 0x28, base + 1);
+        set(f.candidate, 0x98, base);
+        set(f.point, 0x2c, 1);
+        set(f.candidate, 0x9c, 2);
+        const auto expected = f.later_flags ? Outcome::Replaced : Outcome::Retained;
+        check(f.run() == expected && f.flag_reads == 2,
+              "tied policy classes must use the second flag read for exact count order");
+    }
+
+    // The full signed domain is broader than counts produced by four
+    // banks. Exercise boundary words separately from the geometry cases.
+    constexpr std::array<std::uint32_t, 8> counts{0,1,2,3,4,0x7fffffffu,0x80000000u,0xffffffffu};
+    constexpr std::array<std::uint8_t, 4> pose_flags{0,1,2,255};
+    for (const auto mask : {0u,4u}) for (const auto n : counts) for (const auto o : counts)
+    for (const auto next : pose_flags) for (const auto old : pose_flags) {
+        LiveInputs f;
+        f.accumulator[8] = 1;
+        f.candidate[0xc0] = 1;
+        f.flags = mask;
+        f.point[0x25] = next;
+        f.candidate[0x95] = old;
+        set(f.point, 0x28, n);
+        set(f.candidate, 0x98, o);
+        const auto newer = std::bit_cast<std::int32_t>(n);
+        const auto prior = std::bit_cast<std::int32_t>(o);
+        const bool different_class = (newer >= 3) != (prior >= 3);
+        const bool immediate = next != old || different_class;
+        const bool replace = different_class && (mask || next == old) ? newer >= 3 :
+                             next != old ? next != 0 : newer > prior;
+        const auto outcome = f.run();
+        check(outcome == (replace ? Outcome::Replaced : Outcome::Retained) &&
+              f.flag_reads == (immediate ? 1u : 2u),
+              "special-mode class, raw pose byte or continuation differs");
+    }
+}
+
 void gaps_integer_order_and_ties() {
     for (bool close_gap : {false,true}) {
         Fixture f;
@@ -509,6 +568,30 @@ void gaps_integer_order_and_ties() {
     last.active();
     real(last.point, 0x38, 1); real(last.point, 0x3c, 2);
     check(last.run() == Outcome::Replaced, "final float38/3C fallback differs");
+}
+
+// Compare all quantized percentages in both directions. The integer
+// expectation uses count differences, independent of the float cutoff.
+void sample_count_precedence() {
+    for (std::uint32_t old_hits = 0; old_hits <= 128; ++old_hits) {
+        for (std::uint32_t hits = 0; hits <= 128; ++hits) {
+            const auto gap = hits > old_hits ? hits - old_hits : old_hits - hits;
+            for (std::uint32_t mode : {0u, 1u, 2u, 3u}) {
+                Fixture f;
+                f.active();
+                f.entry_flags = (mode & 1u) * 4u;
+                real(f.point, 0x34, static_cast<float>(hits) * (100.0f / 128));
+                real(f.candidate, 0xa4, static_cast<float>(old_hits) * (100.0f / 128));
+                set(f.point, 0x28, 2); set(f.candidate, 0x98, mode < 2 ? 1 : 2);
+                set(f.point, 0x2c, 1); set(f.candidate, 0x9c, mode < 2 ? 2 : 1);
+                f.point[0x21] = 1;
+                const bool expected = gap > 6 ? hits > old_hits :
+                    mode < 2 ? f.entry_flags != 0 : hits >= old_hits;
+                check(f.run() == (expected ? Outcome::Replaced : Outcome::Retained),
+                      "sample gap, count precedence or exact tie resolved incorrectly");
+            }
+        }
+    }
 }
 
 void unordered_maxima_and_signed_zero() {
@@ -576,7 +659,9 @@ int main() {
         unsupported_and_profile_timing();
         initial_profile_gates();
         profile_priority_and_raw_flags();
+        special_class_and_later_count_order();
         gaps_integer_order_and_ties();
+        sample_count_precedence();
         unordered_maxima_and_signed_zero();
         live_context_aliases_and_acquisition_order();
         live_lazy_entry_flags_and_partial_writes();

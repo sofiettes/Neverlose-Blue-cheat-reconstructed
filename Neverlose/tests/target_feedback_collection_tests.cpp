@@ -153,6 +153,47 @@ void raw_flags_and_laziness() {
     live.hook=[&](const std::string& name) { if(name=="fmod"&&live.fm_calls==3) live.put(Effects::current+0xB0,0x41); };
     live.run(); check(live.result()==std::vector<std::uint32_t>{selected},"branch flags were reread or per-entry live flags were cached");
 }
+void flag_reads_at_each_scan() {
+    enum class Scan { Optional, OptionalRetry, First, Second, Dual, DualRetry };
+    struct Change { unsigned flip; std::uint8_t stored6,stored5; bool accept,read5; };
+    const Change changes[]{
+        {0,1,1,true,true}, {0x80,1,1,true,true}, {0x40,1,1,false,false},
+        {0x20,1,1,false,true}, {0,2,1,false,false}, {0,1,255,false,true},
+    };
+    for (auto scan : {Scan::Optional,Scan::OptionalRetry,Scan::First,Scan::Second,Scan::Dual,Scan::DualRetry}) {
+        const bool optional=scan==Scan::Optional||scan==Scan::OptionalRetry;
+        const bool dual=scan==Scan::Dual||scan==Scan::DualRetry;
+        const bool retry=scan==Scan::OptionalRetry||scan==Scan::DualRetry;
+        for(const auto& change:changes) {
+            Effects e;
+            const auto flags=0x60u|static_cast<unsigned>(scan==Scan::First);
+            e.put(Effects::current+0xB0,flags);
+            e.put(Effects::current+0x80,static_cast<unsigned>(dual));
+            if(optional)e.put(0x7000,1);
+            const auto token=e.entry(static_cast<std::uint8_t>(scan==Scan::First),
+                                     static_cast<std::uint8_t>(scan==Scan::Second),1,1,1,
+                                     scan==Scan::OptionalRetry?100.0f:0.0f,
+                                     scan==Scan::DualRetry?100.0f:0.0f);
+            // The first read selects a scan. Change inputs only at the
+            // targeted per-entry read, after any required angle rejection.
+            unsigned reads{};
+            e.hook=[&](const std::string& event){
+                if(event!="word:"+std::to_string(Effects::current+0xB0))return;
+                if(++reads!=(retry?3u:2u))return;
+                e.put(Effects::current+0xB0,flags^change.flip);
+                e.memory[token+0x1C]=change.stored6;
+                e.memory[token+0x1B]=change.stored5;
+            };
+            e.run(optional?0x7000u:0u);
+            const auto expected=change.accept?std::vector<std::uint32_t>{token}:std::vector<std::uint32_t>{};
+            check(reads>=(retry?3u:2u)&&e.result()==expected,"collection used stale flags or normalized raw bytes");
+            const auto flag5_reads=std::count(e.byte_reads.begin(),e.byte_reads.end(),token+0x1B);
+            const auto flag6_reads=std::count(e.byte_reads.begin(),e.byte_reads.end(),token+0x1C);
+            check(static_cast<unsigned>(flag6_reads)==reads-1&&flag5_reads==(change.read5?flag6_reads:retry?1:0),
+                  "collection did not short-circuit on the first flag mismatch");
+        }
+    }
+}
 void angular_and_optional_paths() {
     for(auto angle:{-350.0f,-35.0f,35.0f,std::nextafter(35.0f,100.0f),180.0f,350.0f}) {
         Effects e; e.put(Effects::current+0xB0,0); const auto token=e.entry(0,1,1,0,0,angle);
@@ -237,7 +278,7 @@ void growth_failures_and_compact_bridge() {
 int main() {
     std::fesetround(FE_TONEAREST); _mm_setcsr(0x1F80);
     try {
-        ring_order_and_initial_math(); raw_flags_and_laziness(); angular_and_optional_paths();
+        ring_order_and_initial_math(); raw_flags_and_laziness(); flag_reads_at_each_scan(); angular_and_optional_paths();
         dual_angle_fallback_and_nonfinite(); fresh_descriptor_and_pass_snapshots(); growth_failures_and_compact_bridge();
         std::cout<<"target feedback collection: "<<checks<<" checks passed\n"; return 0;
     } catch(const std::exception& e) { std::cerr<<"collector failed after "<<checks<<" checks: "<<e.what()<<'\n'; return 1; }

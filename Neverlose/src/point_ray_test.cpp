@@ -1,4 +1,5 @@
 #include "fc/point_ray_test.hpp"
+#include "fc/candidate_storage.hpp"
 
 #include <bit>
 #include <cstddef>
@@ -675,6 +676,51 @@ PointRayInput scaled_ray(const PointRayInput& ray,const PointScalarBits3& origin
     output.delta={bits(delta_xy),bits(_mm_shuffle_ps(delta_xy,delta_xy,0x55)),bits(delta_z)};
     return output;
 }
+
+// Keep the vector bounds from entry, then read fields at their original
+// uses. A row is neither copied nor decoded speculatively on this path.
+class RayEntries {
+    std::span<const PointRayEntry> decoded;
+    CandidateStorageEffects* storage{};
+    std::uint32_t current{}, end{};
+
+    std::uint32_t load(std::uint32_t address) const {
+        const auto bytes=storage->read_bytes(address,4);
+        if(bytes.size()!=4)
+            throw UnsupportedPointRayPath("short ray descriptor DWORD");
+        return word(bytes,0);
+    }
+public:
+    explicit RayEntries(PointRayEntrySource source) {
+        if(const auto* view=std::get_if<std::span<const PointRayEntry>>(&source)) {
+            decoded=*view;
+            return;
+        }
+        const auto& binding=std::get<PointRayDescriptor>(source);
+        if(binding.candidate_index>=65u)
+            throw UnsupportedPointRayPath("unsupported ray descriptor index");
+        storage=&binding.storage;
+        const auto descriptor=0x424B34F0u+binding.candidate_index*72u;
+        current=load(descriptor); // 414F640F, 414F64D4
+        end=load(descriptor+4u);
+        if(end<current||(end-current)%0x40u!=0)
+            throw UnsupportedPointRayPath("invalid ray descriptor range");
+    }
+    bool empty() const noexcept {return storage?current==end:decoded.empty();}
+    void advance() {
+        if(storage)current+=0x40u;
+        else decoded=decoded.subspan(1);
+    }
+    std::int32_t category() const {
+        return storage?std::bit_cast<std::int32_t>(load(current+0x38u)):decoded.front().category;
+    }
+    std::uint32_t index() const {
+        return storage?load(current+0x34u):decoded.front().primitive_index;
+    }
+    std::uint32_t metadata() const {
+        return storage?load(load(current+0x30u)+4u):decoded.front().metadata_value;
+    }
+};
 }
 
 UnsupportedPointRayPath::UnsupportedPointRayPath(const char* reason):std::runtime_error(reason) {}
@@ -689,46 +735,60 @@ bool test_point_ray_ordinary(const PointRayInput& input,
     std::span<const PointRayEntry> entries,std::span<const PointRayPrimitive> primitives,
     PointRayResult& result,const PointScalarBits3& scale_origin,std::uint32_t scale_bits,
     const PointRayThresholds& thresholds,std::uint32_t mode) {
+    return test_point_ray_from_source_ordinary(input,entries,primitives,result,scale_origin,
+        scale_bits,thresholds,mode);
+}
+
+bool test_point_ray_from_source_ordinary(const PointRayInput& input,
+    PointRayEntrySource entries,std::span<const PointRayPrimitive> primitives,
+    PointRayResult& result,const PointScalarBits3& scale_origin,std::uint32_t scale_bits,
+    const PointRayThresholds& thresholds,std::uint32_t mode) {
     const auto ray=scaled_ray(input,scale_origin,scale_bits);
+    if(mode>=thresholds.size()) throw UnsupportedPointRayPath("unresolved native invocation threshold index");
+    const auto threshold=mode==1?_mm_setzero_ps():scalar(thresholds[mode]);
+    RayEntries row(entries);
     std::array<std::uint32_t,7> fractions{};
     fractions.fill(0x3F800000u);
-    auto intersect=[&](const PointRayEntry& entry,std::size_t count) {
-        if (entry.category<0 || static_cast<std::uint32_t>(entry.category)>=count)
+    auto intersect=[&](std::int32_t category,std::size_t count) {
+        const auto index=row.index();
+        if (category<0 || static_cast<std::uint32_t>(category)>=count)
             throw UnsupportedPointRayPath("uninitialized native category fraction cell");
-        if (entry.primitive_index>=primitives.size())
+        if (index>=primitives.size())
             throw UnsupportedPointRayPath("unresolved native pose primitive index");
-        const auto accepted=primitive_fraction(ray,primitives[entry.primitive_index],result,
-            fractions[static_cast<std::size_t>(entry.category)])>=0;
+        const auto accepted=primitive_fraction(ray,primitives[index],result,
+            fractions[static_cast<std::size_t>(category)])>=0;
         if (accepted) {
-            store(result,0,entry.primitive_index);
-            store(result,4,entry.metadata_value);
+            store(result,0,row.index()); // 414F6489..648C, 414F6560..6563
+            store(result,4,row.metadata());
         }
         return accepted;
     };
     if (mode==1) {
         bool accepted_zero{};
-        for (const auto& entry:entries) {
-            if (entry.category!=0 && !accepted_zero) return false;
-            if (entry.category>=3 && accepted_zero) return true;
-            if (!intersect(entry,3)) continue;
+        for (;!row.empty();row.advance()) {
+            const auto category=row.category();
+            if (category!=0 && !accepted_zero) return false;
+            if (category>=3 && accepted_zero) return true;
+            if (!intersect(category,3)) continue;
             accepted_zero=true;
-            if (entry.category!=0) return false;
+            if (row.category()!=0) return false;
         }
         return accepted_zero;
     }
-    if (mode>=thresholds.size()) throw UnsupportedPointRayPath("unresolved native invocation threshold index");
-    const auto threshold=scalar(thresholds[mode]);
     std::int32_t selected_category=7;
     bool accepted_zero{};
-    for (const auto& entry:entries) {
-        if (selected_category!=7 && selected_category!=entry.category) return true;
-        if (entry.category>=3 && accepted_zero) return true;
-        if (!intersect(entry,7)) continue;
-        if (entry.category==0) { accepted_zero=true; continue; }
-        if (entry.metadata_value>=thresholds.size())
+    for (;!row.empty();row.advance()) {
+        const auto category=row.category();
+        if (selected_category!=7 && selected_category!=category) return true;
+        if (category>=3 && accepted_zero) return true;
+        if (!intersect(category,7)) continue;
+        const auto hit_category=row.category();
+        if (hit_category==0) { accepted_zero=true; continue; }
+        const auto metadata=row.metadata(); // 414F6577..657A reloads both fields
+        if (metadata>=thresholds.size())
             throw UnsupportedPointRayPath("unresolved native metadata threshold index");
-        if (above(threshold,scalar(thresholds[entry.metadata_value]))) return false;
-        selected_category=entry.category;
+        if (above(threshold,scalar(thresholds[metadata]))) return false;
+        selected_category=hit_category;
     }
     return selected_category!=7 || accepted_zero;
 }

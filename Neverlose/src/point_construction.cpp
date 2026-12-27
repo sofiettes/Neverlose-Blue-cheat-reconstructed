@@ -1,5 +1,7 @@
 #include "fc/point_construction.hpp"
+#include "point_selector_detail.hpp"
 
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstring>
@@ -18,7 +20,11 @@ template<class T> void store(T& a, std::size_t offset, std::uint32_t value) noex
 }
 std::int32_t signed_bits(std::uint32_t x) noexcept { return std::bit_cast<std::int32_t>(x); }
 std::uint32_t raw(std::int32_t x) noexcept { return std::bit_cast<std::uint32_t>(x); }
-__m128 scalar(std::uint32_t x) noexcept { return _mm_castsi128_ps(_mm_cvtsi32_si128(signed_bits(x))); }
+__m128 scalar(std::uint32_t x) noexcept {
+    // Keep the low lane bit-exact and the high lanes clear. The nested MOVD
+    // intrinsic form faults in the optimized MSVC 19.44 Win32 worker fixture.
+    return std::bit_cast<__m128>(std::array<std::uint32_t, 4>{x, 0, 0, 0});
+}
 __m128 pair(std::uint32_t x, std::uint32_t y) noexcept {
     return _mm_castsi128_ps(_mm_set_epi32(0, 0, signed_bits(y), signed_bits(x)));
 }
@@ -113,17 +119,10 @@ std::uint32_t profile_flags(const PointRayPrimitive& primitive, std::uint32_t& s
     const auto index = effects.read_word(nested, 0x2CC);
     if (index >= 16u) throw UnsupportedPointConstructionPath("native profile index failure");
     selector = word(primitive, 0x4C);
-    if (selector > 18u) return 0;
+    if (selector >= detail::point_selector_masks.size()) return 0;
     const auto base = index * 0xA30u;
     const auto choice = effects.read_byte(profile, base + 0x6064u);
     return effects.read_word(profile, base + 0x605Cu + static_cast<std::uint32_t>(choice) * 4u);
-}
-std::uint32_t selector_mask(std::uint32_t selector) noexcept {
-    switch (selector) {
-    case 0: return 1; case 3: return 4; case 4: case 5: case 6: return 2;
-    case 7: case 8: case 9: case 10: return 0x10; case 11: case 12: return 0x20;
-    case 15: case 16: case 17: case 18: return 8; default: return 0;
-    }
 }
 std::uint32_t candidate_cap(const CandidateResultRecord& candidate, PointConstructionEffects& effects) {
     const auto entry = word(candidate, 4);
@@ -894,6 +893,19 @@ BoundaryCandidates reference_boundaries(const PointRayPrimitive& primitive,const
 UnsupportedPointConstructionPath::UnsupportedPointConstructionPath(const char* reason)
     : std::runtime_error(reason) {}
 
+PointParameterInputs& PointConstructionEffects::point_parameter_inputs() {
+    throw UnsupportedPointConstructionPath("missing construction parameter inputs");
+}
+
+std::uint32_t PointConstructionEffects::fallback_412c0bf0_return_bits(
+    std::uint32_t identifier, PointScalarToken parameters) {
+    const auto adjustment = adjustment_object();
+    if (read_byte(adjustment, 0) != 0)
+        return returned_bits(scalar(read_word(adjustment, 0xF0)));
+    if (identifier == 0 || parameters == 0) return 0;
+    return calculate_point_parameter_ordinary(identifier, parameters, 1, point_parameter_inputs());
+}
+
 void PointConstructionEffects::trace_client_capsule(PointConstructionTracePrefix& output,
     const PointScalarBits3& start,const PointScalarBits3& delta,
     const std::array<std::uint32_t,6>& endpoints,std::uint32_t radius_bits) {
@@ -965,7 +977,7 @@ void construct_endpoint_points_ordinary(const PointRayPrimitive& primitive,
     store_center(primitive, vector, midpoint(primitive), effects);
     std::uint32_t selector;
     const auto flags = profile_flags(primitive, selector, effects);
-    if ((flags & selector_mask(selector)) == 0) return;
+    if ((flags & detail::point_selector_mask(selector)) == 0) return;
     auto append_endpoint = [&](std::size_t base) {
         const auto address = append_point_default_ordinary(vector, effects);
         auto& point = effects.point_slot(address);
@@ -1002,7 +1014,7 @@ void construct_box_points_ordinary(const PointRayPrimitive& primitive,
     }
     std::uint32_t selector;
     const auto flags = profile_flags(primitive, selector, effects);
-    if ((flags & selector_mask(selector)) == 0) return;
+    if ((flags & detail::point_selector_mask(selector)) == 0) return;
     for (const std::size_t endpoint : {0x3Cu, 0x30u}) {
         auto adjusted = _mm_sub_ss(scalar(word(primitive, endpoint)), x);
         adjusted = _mm_mul_ss(adjusted, scalar(scale)); adjusted = _mm_add_ss(adjusted, x);
@@ -1034,7 +1046,7 @@ void construct_capsule_points_ordinary(const PointRayPrimitive& primitive,
     store_center(primitive,vector,center,effects);
     std::uint32_t selector;
     const auto flags=profile_flags(primitive,selector,effects);
-    if((flags&selector_mask(selector))==0)return;
+    if ((flags & detail::point_selector_mask(selector)) == 0) return;
     const auto cap=candidate_cap(candidate,effects);
     const auto scale=calculate_point_construction_scale_ordinary(primitive,reference,cap,effects);
     const auto boundaries=capsule_boundaries(primitive,center,reference,scale,option);
@@ -1059,7 +1071,7 @@ void construct_reference_points_ordinary(const PointRayPrimitive& primitive,
     const auto center=midpoint(primitive);store_center(primitive,vector,center,effects);
     std::uint32_t selector;
     const auto flags=profile_flags(primitive,selector,effects);
-    if((flags&selector_mask(selector))==0)return;
+    if ((flags & detail::point_selector_mask(selector)) == 0) return;
     const auto cap=candidate_cap(candidate,effects);
     const auto scale=calculate_point_construction_scale_ordinary(primitive,reference,cap,effects);
     const auto boundaries=reference_boundaries(primitive,center,reference,scale,effects);

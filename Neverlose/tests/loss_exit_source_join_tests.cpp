@@ -68,7 +68,66 @@ void Effects::trace_virtual00_from_target(const Entry& e,const View& v,U table,U
 void Effects::entity_list_virtual0c_from_target(const Entry& e,const View& v,U table,U target){check(table==0x391000&&target==0x39110C&&c.arg(e,0)==0,"Exit fallback owns actual captured entity-list index0");finish(e,v,4,0);}
 void Effects::class_virtual08_from_target(const Entry& e,const View& v,U table,U target){++c.class_count;check(e.reg(R::Ecx).read()==Case::actor+8&&table==0x400000&&target==0x400108,"Exit fallback class query retains actual current receiver and target");finish(e,v,0,0x410000);}
 void Effects::client_check_from_target(const Entry&,const View&,U){throw Failure("unreached joined client algorithm");}
+void accepted_without_trace(){
+ // S is the scalar caller's ESP before PUSH EAX at 4136E36E. Case::q
+ // already points at that argument, four bytes below S, before the CALL.
+ constexpr U caller_esp=0x6000;
+ constexpr U index_address=caller_esp-0x30;
+ for(const auto& [marker,signed_index]:std::array<std::pair<U,U>,2>{{
+     {0xDA7A1234u,0x00001234u},{0x25B6FEDCu,0xFFFFFEDCu}}}){
+  Case c(caller_esp-4);
+  c.contents_value=1;
+  c.loss_contents_value=1;
+  c.m.put(Case::context+0x20,bits(10000));
+  for(U i=0;i<3;++i)c.m.put(Case::context+0x2C+4*i,bits(float(i+1)));
+  c.m.put(index_address,marker);
+  c.expected_index=signed_index;
+  c.run();
+  c.normal(1);
+  check(c.contents_count==23&&c.engine_count==0&&c.loss_contents_count==1&&c.surface_count==1,
+        "exhausting the capped search without a trace can still reach one signed surface lookup");
+  check(c.points.front()[0]==bits(4)&&c.points.back()[0]==bits(92),
+        "the accepted contents fallback follows the inclusive four-unit scan");
+  check(c.m.peek(index_address)==marker,
+        "the caller's signed index and adjacent marker bytes survive the untraced lookup");
+  check(c.m.peek(Case::context+0x20)==bits(8396.25f)&&c.m.peek(Case::context+0x10)==3,
+        "the zero-thickness fallback deducts 1600 plus 3.75 and consumes one pass");
+  for(U i=0;i<3;++i)check(c.m.peek(Case::context+0x2C+4*i)==0,
+        "the initialized zero endpoint replaces each nonzero origin coordinate");
+ }
+}
+void exhausted_after_one_trace(){
+ // The first query admits a trace. Its fraction of one and null entry
+ // entity make Exit continue. The next 22 queries all skip tracing.
+ for(const bool accepted:{false,true}){
+  Case c(0x6000-4);
+  c.m.put(Case::context+0x20,bits(10000));
+  c.fraction=bits(1);
+  c.on_engine=[&](const Entry&,Phase&,FpPhase&){c.contents_value=1;};
+  c.loss_contents_value=accepted?1u:0x40000000u;
+  c.run();
+  c.normal(accepted?1u:0u);
+  check(c.contents_count==23&&c.engine_count==1&&c.loss_contents_count==1,
+        "exhausted search has one completed trace and a fresh contents check");
+  check(c.m.peek(c.frame+0x60)==0x0000FFF9u,
+        "the first trace's signed index and cleared adjacent flags survive exhaustion");
+  check(c.surface_count==(accepted?1u:0u),
+        "only accepted fallback consumes the retained index");
+  check(c.m.peek(Case::context+0x10)==(accepted?3u:4u)&&
+        c.m.peek(Case::context+0x20)==(accepted?0x46032EABu:bits(10000)),
+        "only accepted fallback applies the retained endpoint's thickness and spends a pass");
+  for(U i=0;i<3;++i){
+   const auto coordinate=bits(float(i+1));
+   check(c.m.peek(c.frame+0x2C+4*i)==coordinate,
+         "exhaustion leaves the earlier endpoint in the loss output");
+   check(c.m.peek(Case::context+0x2C+4*i)==(accepted?coordinate:0u),
+         "the retained endpoint reaches the origin only on successful loss");
+  }
+ }
+}
 void joined(){
+ exhausted_after_one_trace();
+ accepted_without_trace();
  {Case c;c.run();c.normal(1);check(c.contents_count==1&&c.engine_count==1&&c.surface_count==1&&c.m.peek(Case::context+0x20)==0x429F5555&&c.m.peek(Case::context+0x10)==3,"real Loss→Exit→Filter→Primary/cookies produces native numeric79.666664 and decremented pass count");for(U n=0;n<3;++n)check(c.m.peek(Case::context+0x2C+n*4)==bits(float(n+1)),"Loss publishes exact actual engine endpoint through required Exit source");}
  {Case c;c.write_index=false;c.expected_index=0xFFFFA5A5;c.run();c.normal(1);check((c.m.peek(c.frame+0x60)&0xFFFF)==0xA5A5,"normal Exit path does not invent the raw uninitialized signed surface-index WORD");}
  {Case c;c.fraction=bits(1);c.write_endpoint=false;c.write_index=false;c.m.put(Case::context+0x90,Case::actor);c.run();c.normal(1);check(c.class_count==1&&(c.m.peek(c.frame+0x60)&0xFFFF)==0xFFF9&&c.m.peek(Case::context+0x2C)==bits(1)&&c.m.peek(Case::context+0x30)==0&&c.m.peek(Case::context+0x34)==0,"recognized fallback source publishes live start+direction and only its actual index WORD before Loss surface lookup");}

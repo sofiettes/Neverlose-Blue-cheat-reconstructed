@@ -57,4 +57,14 @@ void prepare_candidate_worker_final_with_abi_ordinary(
     const CandidateNativeCallBoundary& entered_call,CandidateNativeAbiState&,
     CandidateEntryCollectionEffects&,CandidateWorkerFinalNativeComponents&,
     WrapperInstructionOperands&);
+
+// 414A5D1A..414A5D22 on the worker's ordinary continuation. The caller
+// supplies the actual EBP and virtual FS state, current stack and component
+// bindings. Source supplies the held EDI, raw timing in EBX and aligned ESI.
+// The returned EDI is the next receiver. A redirected worker stack or data
+// frame is outside this projection and fails after the child's RET4.
+std::uint32_t prepare_candidate_worker_final_from_worker_ordinary(
+    std::uint32_t parent_stack, std::uint32_t candidate, std::uint32_t timing,
+    CandidateNativeAbiState& abi, CandidateEntryCollectionEffects& common,
+    CandidateWorkerFinalNativeComponents& components, WrapperInstructionOperands& operands);
 } // namespace fc

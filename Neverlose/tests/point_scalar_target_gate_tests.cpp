@@ -1,4 +1,5 @@
 #include "fc/point_scalar_target_gate.hpp"
+#include "target_gate_axis_fixture.hpp"
 
 #include <bit>
 #include <cfenv>
@@ -144,11 +145,16 @@ void ratio_rejection_and_degenerate_masks() {
             "zero/subnormal/NaN end length failed to produce infinite ratio rejection");
     }
     for (const auto coordinate : {0x1FFFFFFFu, 0x20000000u}) {
-        Fixture test; test.inputs.target_point = {coordinate, 0, 0}; test.inputs.retained_bits = 0x5F000000u;
-        check(test.run() && test.effects.trace.size() == 2, "minimum-normal distance mask path did not reach pow");
-        if (coordinate == 0x1FFFFFFFu) check(test.effects.seen_exponent == 0.0, "squared length below FLT_MIN was not suppressed");
-        else check(std::isfinite(test.effects.seen_exponent) && test.effects.seen_exponent > 0.0019 && test.effects.seen_exponent < 0.0021,
-            "squared length equal to FLT_MIN was suppressed by a strict mask comparison");
+        // The target's squared Z is exactly FLT_MIN. Put the varying
+        // coordinate in the endpoint Y lane to test the denominator.
+        Fixture test; test.inputs.target_point = {0, 0, 0x20000000u}; test.end = {0, coordinate, 0};
+        check(test.run(), "the endpoint boundary must terminate the gate");
+        if (coordinate == 0x1FFFFFFFu)
+            check(test.effects.trace.empty() && word(test.context, 0x20) == 0xBF800000u,
+                  "a denominator just below FLT_MIN must mask to zero and reject before power");
+        else
+            check(test.effects.trace.size() == 2 && test.effects.seen_exponent == widened(0x3B03126Fu) &&
+                  word(test.context, 0x20) == 0x40A00000u, "equal minimum-normal lanes must give ratio one");
     }
     for (const auto coordinate : {0u, 0x1F800000u, 0x7FC12345u}) {
         Fixture test; test.end = {coordinate, 0, 0}; test.inputs.target_point = test.end;
@@ -158,6 +164,44 @@ void ratio_rejection_and_degenerate_masks() {
     Fixture infinite; infinite.inputs.target_point = {0x7F800000u, 0, 0};
     check(infinite.run() && infinite.effects.trace.size() == 2 && std::isnan(infinite.effects.seen_exponent),
         "infinite squared length refinement was replaced with mathematical sqrt");
+}
+
+// Measure the host's packed estimate on the positive X axis. Each adjacent
+// pair has distinct mathematical lengths. Exact counts depend on the CPU.
+void adjacent_axis_lengths() {
+    using U = std::uint32_t;
+    using target_gate_fixture::axis_length;
+    U falling{}, tied{}, rising{}, first_fall{}, first_tie{};
+    float current = axis_length(0x3F800000u);
+    for (U x = 0x3F800000u; x < 0x40000000u; ++x) {
+        const float next = axis_length(x + 1);
+        if (current > next) {
+            if (!falling) first_fall = x;
+            ++falling;
+        } else if (current == next) {
+            if (!tied) first_tie = x;
+            ++tied;
+        } else if (current < next) ++rising;
+        current = next;
+    }
+    check(falling + tied + rising == 0x800000u, "unordered or missing axis length");
+    std::cout << "Adjacent axis lengths, descending " << falling << ", equal " << tied << ", ascending " << rising
+              << ", first descent and tie " << std::hex << first_fall << ' ' << first_tie << std::dec << '\n';
+    // Cross-check the complete gate on both sides of two recorded pairs,
+    // including hosts that supply different reciprocal estimates.
+    for (U x : {0x3F801926u, 0x3F8003FFu}) {
+        for (U reverse : {0u, 1u}) {
+            const U numerator = x + reverse, denominator = x + 1 - reverse;
+            const float ratio = axis_length(numerator) / axis_length(denominator);
+            Fixture test;
+            test.inputs.target_point = {numerator, 0, 0};
+            test.end = {denominator, 0, 0};
+            check(test.run(), "finite axis ratio must terminate");
+            check(test.effects.trace.size() == (ratio > 1 ? 0u : 2u), "unexpected axis power call");
+            check(word(test.context, 0x20) == (ratio > 1 ? 0xBF800000u : 0x40A00000u),
+                  "incorrect score on adjacent axis pair");
+        }
+    }
 }
 
 void attenuation_rounding_and_callback_mutations() {
@@ -216,7 +260,7 @@ int main() {
         check(std::fegetround() == FE_TONEAREST, "round-to-nearest is required");
         check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "masked exceptions/gradual underflow are required");
         ordinary_threshold_and_fallback(); option_and_entity_paths(); ratio_rejection_and_degenerate_masks();
-        attenuation_rounding_and_callback_mutations(); exceptions_and_lazy_null_pointers();
+        adjacent_axis_lengths(); attenuation_rounding_and_callback_mutations(); exceptions_and_lazy_null_pointers();
         std::cout << "point scalar target gate checks: " << checks << '\n';
         return 0;
     } catch (const std::exception& error) { std::cerr << "target gate test failed: " << error.what() << '\n'; }

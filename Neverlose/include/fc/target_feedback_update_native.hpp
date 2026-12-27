@@ -13,6 +13,7 @@ struct CandidateFeedbackBoundsNativeComponents;
 struct CandidateHistorySourceNativeComponents;
 struct CandidateHistoryConnectedNativeComponents;
 struct NativeFmodSharedNativeComponents;
+struct NativePowerSharedNativeComponents;
 // Exact named native algorithms pending their separate shared-state closure.
 // Every output belongs to the issued CALL's actual GP/FP/stack phase; these
 // methods supply neither an update decision nor a typed scalar/bounds result.
@@ -85,4 +86,11 @@ void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(
     CandidateNativeFpState&,CandidateNativeConditionState&,
     TargetFeedbackUpdateConnectedNativeComponents&,NativeFmodSharedNativeComponents&,
     TargetFeedbackUpdateNativeOrigins origins = {});
+// Required power source propagates through both physical Scalar CALLs while
+// the same recovered remainder dependency follows its existing reached routes.
+void update_target_feedback_413fd8f0_with_abi_baseline_ordinary(
+    const CandidateNativeCallBoundary&,CandidateNativeAbiState&,
+    CandidateNativeFpState&,CandidateNativeConditionState&,
+    TargetFeedbackUpdateConnectedNativeComponents&,NativeFmodSharedNativeComponents&,
+    NativePowerSharedNativeComponents&,TargetFeedbackUpdateNativeOrigins origins = {});
 }

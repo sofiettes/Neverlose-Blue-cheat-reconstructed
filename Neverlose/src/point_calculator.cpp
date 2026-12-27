@@ -1,4 +1,5 @@
 #include "fc/point_calculator.hpp"
+#include "point_selector_detail.hpp"
 
 #include <bit>
 #include <cstddef>
@@ -93,9 +94,9 @@ bool ray_test(Point& point, CandidateResultRecord& candidate,
     PointRayThresholds thresholds;
     for (std::size_t i = 0; i < thresholds.size(); ++i)
         thresholds[i] = word(candidate, 0x20 + i * 4);
-    const auto entries = effects.ray_entries(saved_index);
+    const auto entries = effects.ray_entry_source(saved_index);
     const auto primitives = effects.pose_primitives(candidate, pose);
-    return test_point_ray_ordinary({ray.start, ray.delta}, entries, primitives,
+    return test_point_ray_from_source_ordinary({ray.start, ray.delta}, entries, primitives,
         result, origin, scale, thresholds, mode);
 }
 template<class Point>
@@ -103,23 +104,16 @@ std::uint32_t condition(Point& point, CandidateResultRecord& candidate,
     PointCalculatorEffects& effects) {
     if (candidate[0x1A] != 0 && (word(point, 0x1C) & 0xFFFFFFFEu) != 2u) return 1;
     if (candidate[0xCB] != 0) return 1;
-    auto config = word(candidate, 0xCC);
+    const auto config = word(candidate, 0xCC);
     const auto selector = word(point, 0x18);
     const auto object = effects.condition_object();
     if (object != 0) {
         const auto value = effects.condition_value(object);
         if (selector != 0 && value != 0) return 0;
     }
-    if (selector > 18u) return 0;
-    switch (selector) {
-    case 0: return (config & 0xFFFFFF00u) | (config & 1u); //AND BL,1, not AND EBX,1.
-    case 3: return (config & 4u) >> 2;
-    case 4: case 5: case 6: return (config & 2u) >> 1;
-    case 7: case 8: case 9: case 10: return (config & 16u) >> 4;
-    case 11: case 12: return (config & 32u) >> 5;
-    case 15: case 16: case 17: case 18: return (config & 8u) >> 3;
-    default: return 0;
-    }
+    const auto bit = static_cast<std::uint32_t>((config & detail::point_selector_mask(selector)) != 0);
+    // Selector zero uses AND BL,1 and preserves the high three bytes.
+    return selector == 0 ? (config & 0xFFFFFF00u) | bit : bit;
 }
 struct Basis { __m128 at210, at220, at230, at240; };
 Basis basis(__m128 xy, __m128 z) noexcept {

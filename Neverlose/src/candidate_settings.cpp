@@ -116,8 +116,10 @@ void prepare_candidate_settings_ordinary(U candidate, CandidateCollectionCallFra
                 eax = m.word(0x425051E0u);
                 m.put(bp - 0x38u, eax);
                 const U second_tls = m.word(0x42518540u);
-                const U second_thread_epoch = common.thread_epoch(second_tls);
+                // 4149E136 loads the global guard before the epoch operand
+                // of CMP at 4149E13C. The provider returns that final DWORD.
                 const U second_epoch = m.word(0x424B03B4u);
+                const U second_thread_epoch = common.thread_epoch(second_tls);
                 m.put(bp - 0x3Cu, edx); //4149E142, before its branch.
                 if (signed_word(second_epoch) > signed_word(second_thread_epoch))
                     throw UnsupportedCandidatePreparationPath("candidate settings second epoch requires native initialization");
