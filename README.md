@@ -10,19 +10,17 @@ components have their own supported build and test paths.
 
 ## Download
 
-I'm preparing **2.0.1** with SuperToss, Auto Throw and scoreboard updates.
-The release is still a draft with no downloadable bundle attached. See the
-[2.0.1 changelog](CHANGELOG.md) for the changes and current testing status.
-
-Download `Neverlose-1.1.6-Windows.zip` from
-[release 1.1.6](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/releases/tag/v1.1.6-neverlose),
-extract the complete `Neverlose` folder and run `NeverloseLauncher.exe`.
-The portable bundle includes the launcher, local server, DLL and injector;
-a supported legacy CS:GO installation is still required.
+Download `Neverlose-2.0.1-Windows.zip` from
+[release 2.0.1](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/releases/tag/v2.0.1-neverlose).
+Extract the complete `Neverlose` folder, start `neverlose-server.exe`, and
+run `injector.exe` with a supported legacy CS:GO installation. Keep the
+server, DLL and injector together. See the [2.0.1 changelog](CHANGELOG.md)
+for SuperToss, Auto Throw and scoreboard changes.
 
 Before updating, close the game, launcher and server, back up `nl_cloud`, and
 replace only runtime files. Keep profiles and data links. The release ZIP
-contains no personal profiles. The 1.1.4/1.1.5 release pages retain their
+contains only the software and its documentation: no saved configs, extra
+Lua scripts, certificates, logs or backups. The 1.1.4/1.1.5 release pages retain their
 corresponding `-neverlose` source tags and historical snapshots.
 
 ## Components and build status

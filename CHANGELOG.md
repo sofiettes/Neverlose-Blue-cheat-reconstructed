@@ -1,10 +1,12 @@
 # Changelog
 
-## 2.0.1 (draft)
+## 2.0.1
 
-I'm preparing this release. No Windows download is attached to the draft yet;
-1.1.6 remains the latest published portable bundle. The launcher retains its
-1.1.6 component version.
+I packaged the supplied Windows software as `Neverlose-2.0.1-Windows.zip`:
+the DLL, injector and local server, with licenses and source information.
+I left out saved configs, extra Lua scripts, certificates, logs and backups.
+Extract the folder, start `neverlose-server.exe`, then run `injector.exe`.
+Keep existing profiles when updating an installation.
 
 ### Grenades
 

@@ -44,7 +44,7 @@ Keep `NeverloseLauncher.exe`, `neverlose-server.exe`, `neverlose.dll`, and
 
 ## Native 2.0.1 components
 
-The draft's grenade and scoreboard features have independent source-only
+The 2.0.1 grenade and scoreboard features have independent source-only
 builds. From the repository root, use CMake 3.24 or newer, Visual Studio 2022
 C++ tools, a Windows SDK and Node.js:
 
