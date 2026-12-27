@@ -26,12 +26,12 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (31120, 84797, 125, 249))
-        self.assertEqual(len(self.history), 79)
-        self.assertEqual(len(self.groups), 107)
-        self.assertEqual(len({row[1] for row in self.groups}), 103)
+        self.assertEqual(total, (31767, 86502, 128, 263))
+        self.assertEqual(len(self.history), 81)
+        self.assertEqual(len(self.groups), 109)
+        self.assertEqual(len({row[1] for row in self.groups}), 105)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.origins[-1], ["New reconstruction", "28273", "76824", "113", "211"])
+        self.assertEqual(self.origins[-1], ["New reconstruction", "28920", "78529", "116", "225"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -117,6 +117,18 @@ class CrtProgressTests(unittest.TestCase):
                 self.assertEqual(rows, [[name, name, "New reconstruction", *added]])
         self.assertEqual(self.additions(76, 77), [235, 650, 0, 0])
 
+    def test_shutdown_and_buffer_counts_preserve_the_flagged_subset(self):
+        expected = (
+            (78, "Descriptor and stream shutdown", [452, 1198, 3, 14], [31572, 85995, 128, 263]),
+            (79, "Stream buffer configuration", [195, 507, 0, 0], [31767, 86502, 128, 263]),
+        )
+        for number, name, added, total in expected:
+            with self.subTest(checkpoint=number):
+                self.assertEqual(self.checkpoint(number), [name, *map(str, added + total)])
+                rows = [row for row in self.groups if row[0] == name]
+                self.assertEqual(rows, [[name, name, "New reconstruction", *map(str, added)]])
+        self.assertEqual(self.additions(68, 79), [1955, 5337, 3, 14])
+
     def test_masked_creation_paths_are_excluded(self):
         # Six instructions spanning 21 bytes are unreachable after masking.
         self.assertEqual(self.additions(69, 69), [171 - 6, 477 - 21, 0, 0])
@@ -160,8 +172,12 @@ class CrtProgressTests(unittest.TestCase):
         self.inflate_checkpoint(75, 38, 95)
         self.reject("final research total")
 
-    def test_startup_cannot_claim_the_separate_close_and_sweep_trials(self):
+    def test_startup_cannot_double_count_shutdown(self):
         self.inflate_checkpoint(77, 452, 1198)
+        self.reject("final research total")
+
+    def test_buffer_configuration_excludes_the_descriptor_adapter_trial(self):
+        self.inflate_checkpoint(79, 87, 263)
         self.reject("final research total")
 
     def test_baseline_cannot_reappear_under_a_new_name(self):

@@ -1,6 +1,6 @@
 # C runtime research progress
 
-The 27 December 2026 snapshot covers **31,120 distinct instruction starts and 84,797 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+The 27 December 2026 snapshot covers **31,767 distinct instruction starts and 86,502 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
 
 These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
 
@@ -17,7 +17,37 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoint 67 | 567 | 1,449 | 0 | 0 |
 | Checkpoints 68 to 75 | 1,073 | 2,982 | 0 | 0 |
 | Checkpoints 76 and 77 | 235 | 650 | 0 | 0 |
-| **Total** | **31,120** | **84,797** | **125** | **249** |
+| Checkpoint 78 | 452 | 1,198 | 3 | 14 |
+| Checkpoint 79 | 195 | 507 | 0 | 0 |
+| **Total** | **31,767** | **86,502** | **128** | **263** |
+
+## Closing streams and replacing buffers
+
+I traced 23 routines across two checkpoints. The [validation notes](../../VALIDATION.md#stream-shutdown-and-buffer-checks-at-checkpoints-78-and-79)
+describe how I checked the results and which cases share inputs.
+
+| Checkpoint | Responsibility | Routines | Cases | Starts | Bytes |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 78 | Close descriptors and streams and sweep stream tables | 17 | 961 | 452 | 1,198 |
+| 79 | Validate and install stream buffers | 6 | 1,806 | 195 | 507 |
+
+**The close routine checks the descriptor twice.** I simulated the open
+bit clearing between the first check and the check under the lock.
+The routine set error 9, skipped the underlying close, released the
+lock and returned −1. Only these cases reached the three flagged instructions in
+checkpoint 78.
+
+**A failed flush can leave a new buffer installed.** The worker attempts
+the flush, releases the old buffer if it owns it and then tries to install
+the replacement. Of the 114 simulated flush failures in the inner tests,
+94 still installed a new buffer. Allocation failed in the other 20.
+The outer function preserves the worker's return value while publishing
+pending errors, so I check the return value, error fields and installed
+buffer pointer separately.
+
+I also tested three routines for attaching a descriptor to a stream.
+Their 87 instruction starts in 263 bytes remain outside the inventory
+until I integrate them into the shared tests.
 
 ## How checkpoints 76 and 77 manage the descriptor table
 
@@ -45,11 +75,6 @@ even in six cases where a later allocation failed and two where the index
 was invalid. The importer used the capacity available after each request.
 At shutdown the runtime cleared each occupied page pointer and left the
 published capacity unchanged.
-
-I kept 17 experimental routines for closing files and sweeping stream tables
-outside these totals. Their 452 instruction starts and 1,198 bytes remain
-separate. Replaying those tests and the startup cases together adds no
-instruction locations.
 
 ## How checkpoints 68 through 75 open files
 
@@ -185,8 +210,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 77 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 103 groups. Four groups each draw from two origins, so the file contains 107 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 79 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 105 groups. Four groups each draw from two origins, so the file contains 109 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

@@ -106,3 +106,5 @@ Lock initialization and application type,Lock initialization and application typ
 Bounded byte comparison,Bounded byte comparison,New reconstruction,44,115,0,0
 Descriptor table capacity,Descriptor table capacity,New reconstruction,51,155,0,0
 Descriptor table startup and shutdown,Descriptor table startup and shutdown,New reconstruction,184,495,0,0
+Descriptor and stream shutdown,Descriptor and stream shutdown,New reconstruction,452,1198,3,14
+Stream buffer configuration,Stream buffer configuration,New reconstruction,195,507,0,0

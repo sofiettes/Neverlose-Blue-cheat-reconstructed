@@ -12,12 +12,12 @@ ROOT = Path(__file__).resolve().parents[1] / "research-tools" / "crt-progress"
 BASELINE = "Public baseline"
 ORIGINS = (BASELINE, "Earlier extension", "Integrated draft", "Imported work", "New reconstruction")
 OPENING_ROWS = (BASELINE, "Earlier work")
-CHECKPOINT_COUNT = 77
-GROUP_COUNT = 103
+CHECKPOINT_COUNT = 79
+GROUP_COUNT = 105
 
 # Pin only the normalized public group table. This catches transfers between
 # groups that leave both the checkpoint and origin subtotals unchanged.
-GROUP_SHA256 = "82694de723595fd2b33e6baba86eb967813c07bb8174e28cf07c411b5f184177"
+GROUP_SHA256 = "4bcff5e2dfd46dab99ab73179cc542606d285b373b36fe219765a6055b006984"
 
 
 class Counts(NamedTuple):
@@ -32,7 +32,7 @@ class Counts(NamedTuple):
 
 ZERO = Counts(0, 0, 0, 0)
 PUBLIC = Counts(2428, 6823, 9, 26)
-TOTAL = Counts(31120, 84797, 125, 249)
+TOTAL = Counts(31767, 86502, 128, 263)
 COLUMNS = list(Counts._fields)
 HEADERS = {
     "groups.csv": ["checkpoint", "group", "origin"] + COLUMNS,

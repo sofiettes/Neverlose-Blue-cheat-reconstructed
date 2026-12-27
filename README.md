@@ -78,11 +78,11 @@ source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
 The [December 27 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **31,120 distinct instruction locations** across 84,797 bytes.
-In checkpoints 68 through 77 I traced 27 routines involved in opening files
-and managing the descriptor table. Together they add 1,308 locations in
-3,632 bytes. The latest two checkpoints cover table growth, inherited
-handles, standard streams and shutdown.
+covers **31,767 distinct instruction locations** across 86,502 bytes.
+In checkpoints 68 through 79 I traced 50 routines for opening files,
+managing descriptors, closing streams and replacing buffers. Together
+they add 1,955 locations in 5,337 bytes. The latest tests show why a
+[failed flush can still leave a new buffer installed](Neverlose/research-tools/crt-progress/README.md#closing-streams-and-replacing-buffers).
 The [math and context baseline](Neverlose/research-tools/RECONSTRUCTION_PROGRESS.md)
 is included once. These figures cover selected C runtime routines. Whole-program
 coverage and the completion date remain unknown.

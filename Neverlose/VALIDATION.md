@@ -2,6 +2,31 @@
 
 ## Offline CRT publication
 
+### Stream shutdown and buffer checks at checkpoints 78 and 79
+
+I checked 961 shutdown cases across 17 routines. The 256 descriptor cases,
+389 stream cases and 316 table sweeps covered 458 local transitions.
+In 16 descriptor cases and 24 stream cases I simulated a change to the
+open bit before the locked recheck. The [inventory](research-tools/crt-progress/README.md)
+flags the three instructions reached only with that change.
+
+The six buffer routines added 608 inner cases and 1,198 outer cases.
+The inner tests included nine direct installations and 599 checked
+requests. I repeated each checked request in two different context
+states through the outer function. All 195 instruction starts and 197
+of 198 local transitions appeared in the traces. The remaining branch
+requires zero at a point where the only possible values are 4 and 64.
+
+I ran 22 shared suites on two Win32 Debug builds and one Win32 Release
+build. Release also ran the aggregate suite and two exhaustive sweeps.
+All 69 tests passed. The 20 earlier suites kept identical output across
+all three builds. The first 95,533 lines of the aggregate results also
+matched the previous checkpoint byte for byte.
+
+These results come from a separate instruction-level model using scripted
+services. This checkout includes the cumulative tables and their Python
+consistency checks. The C++20 examples below have their own tests.
+
 ### Standalone C++20 stream examples
 
 All 14 [stream tests](research-tools/crt-streams/README.md) passed on Win32
