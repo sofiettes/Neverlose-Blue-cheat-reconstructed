@@ -203,32 +203,64 @@ native predictor reads the camera angle. This precedes the host's
 `grenade_override_view` event, release trace and velocity calculation.
 No frame or camera override is needed.
 
-During a scheduled throw, identical inputs return the exact release angles.
-While holding, the preview eases small changes in speed along the current
-trajectory over a 7 ms time constant. It projects the adjusted result back to
-the grenade's actual launch speed. The adjustment is capped at 2.5 units/s
-and 4% of resultant speed, with a tighter cap for direction accuracy.
-New grenades, changes in strength, abrupt turns or movement changes, and long
-frame gaps clear the smoothing. The release command never reads this display
-state. The native view retains its original roll. The host checks for a
-command within 200 ms and a matching player and weapon. Stale input, a different player,
-an unavailable snapshot, a disabled switch and stationary lineups all pass
-through unchanged.
+Both passes of a held preview use the same movement sample and the live
+view. I supply the angle before the predictor traces the launch point,
+then match the inherited velocity to the same sample. Neither the power
+nor the magnitude of the grenade's own impulse changes. Only the local
+pass can supply a result to Auto Throw.
 
-While airborne, alternating horizontal velocity can make the held line
-switch between two arcs. Once two opposite steps nearly cancel, I isolate
-the alternating part and follow changes in its size by 20% per movement
-update. This keeps the preview centered as I accelerate. Repeated renders
-of the same sample keep the same correction. The current view, vertical
-velocity and throw power remain live. Landing, reversing direction, switching
-grenades or scheduling a throw clears the filter.
+A scheduled local preview with the same positive throw
+timer and a matching player and weapon uses that command's launch for
+32 ms, even if the next frame has new movement. The host leaves script
+edits alone when the native result differs from the expected velocity by
+at least 0.125 units/s. The general freshness limit is 200 ms.
 
-The preview uses this velocity for both the correction and the 1.25
-movement contribution. The host checks the original launch against the
-expected result before adjusting the local preview vector. A mismatch of
-0.125 units/s or more, or a proposed change over 40 units/s, leaves the
-native output alone. The native release trace and bounces still run as usual.
-Auto Throw compares the displayed launch to the fresh command forecast.
+### Distance during forward and backward strafes
+
+Horizontal movement can alternate on consecutive commands even when a
+render misses one phase. I track those samples once per command through
+release. Two throws can land at the same distance but follow different
+arcs. I keep the displayed arc on one side of the repeating pair while
+its center moves. Repeated frames, including intermediate movement values
+between the two sides, cannot switch it to the opposite arc. For up to
+24 ms I also use the current command to align nearby render samples before
+an alternating pair has been established. I keep mouse turns live.
+
+The actual command always uses its own velocity. A phase within 1.5 units/s
+of either sample can use the same range target. If one phase persists
+I hold the target for 22 ms,
+then ease back to the ordinary range by 75 ms. A change of grenade, power,
+ground state or throw timer clears incompatible history. Coming to rest
+restores the stationary lineup immediately.
+
+I estimate the first impact on a level floor to find a distance reachable
+from both sides of the strafe. The reference model uses gravity of 320
+units/s², an initial height of 52 to 64 units depending on power and a
+16-unit offset along the throw. Underhand throws use the mean distance
+of both phases to avoid a stall at the midpoint. At half power and above
+I use the distance for the middle velocity. Smaller changes in horizontal
+motion get a brief adjustment during acceleration and braking.
+
+The solver rotates the impulse in the vertical plane of the current
+flight. At 100% correction the maximum 3D turn decreases from 5° underhand
+to 4° at half power and 3° at full power. Lower correction settings scale
+these limits proportionally. Throw power, inherited velocity and camera stay
+intact. The command adjusts movement for any change of the local yaw frame.
+I keep the horizontal launch heading fixed when the throw can cancel both
+phases of the strafe. Below half power, if the inherited sideways speed
+exceeds the entire throw speed and the two ranges still cannot meet, I use
+the remaining turn allowance to adjust pitch. The resulting change of
+horizontal heading is limited to 0.75° at 100% correction.
+An ordinary sideways throw keeps its direct solution. Alternating lateral
+movement can also get range stabilization at higher powers.
+
+The level-floor estimate only selects the angle. The native predictor
+still handles the actual origin, collision surfaces, bounces and timing.
+Steep arcs or fast underhand strafes can have no common reachable distance
+within the turn limit. In those cases the endpoint can still move between
+phases. If release falls on the other side of a strafe, airtime and bounces
+can differ even at equal first-impact range. A change in aim, position,
+power or movement before release can also change where the grenade lands.
 
 I adapted the [velocity smoothing](https://github.com/makavtoJJ1/Skeet-hook-source/blob/972cbaf4312a6cd0fb3f359adb8db446a76c6748/src/esp/grenade_live_hud.cpp#L66-L70),
 [release timing and power](https://github.com/makavtoJJ1/Skeet-hook-source/blob/972cbaf4312a6cd0fb3f359adb8db446a76c6748/src/misc/grenade_command.cpp#L164-L244)
@@ -253,8 +285,15 @@ data changes are needed.
 
 The solver aims along the stationary lineup whenever that direction is
 reachable with enough speed. At low strength it rounds the transition near
-cancellation and tapers the extra margin away by half strength. This uses
-only the current snapshot, so release never waits for a filtered preview.
+cancellation and tapers the extra margin away by half strength. The base
+solution uses the live snapshot. The range adjustment uses command history
+and never waits for a rendered preview.
+
+Forward movement widens the transition around the lateral speed limit to
+reduce range jumps. Backward movement near a stall gets a small additional
+speed margin. When backward momentum overwhelms an underhand throw, I fade
+the turn near the rear axis to keep tiny left/right changes from flipping
+the launch between opposite sides. The grenade can still travel backwards.
 
 At 100% correction with weapon throw velocity 750 and zero throw power, the launch speed is
 202.5 units/s. A purely sideways strafe at 162 units/s would use the entire
@@ -319,5 +358,8 @@ do not establish the final landing position or visual smoothness.
 `no_change` counts scheduled commands that already had the right angles.
 `underhand` counts scheduled ticks with strength at or below 0.05, and
 `underhand_strafe` counts those with more than 1 unit/s of lateral speed.
-`smoothed` counts adjusted held previews. `repeats` and `solved_previews`
+`paired` counts previews that selected a shared movement sample. `aligned`
+counts accepted results for those samples. `edited` counts returned launches
+left alone because they differed from the expected velocity, including
+script edits. `smoothed` counts range-adjusted held previews. `repeats` and `solved_previews`
 count avoided duplicate corrections. A single grenade can span multiple ticks.

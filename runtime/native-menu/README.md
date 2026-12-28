@@ -27,12 +27,13 @@ See [PLAYABLE_BUILD.md](PLAYABLE_BUILD.md) for the build and runtime details.
 `supertoss_callbacks.hpp` supplies the optional command and presentation state
 handling described in [CALLBACKS.md](CALLBACKS.md). Its isolated tests cover
 immediate release, camera restoration, current mouse input and context changes.
-The playable predictor uses the instantaneous release solver directly. The
-optional model filter has no effect on the trajectory. The playable host
-separately eases small speed changes along the held preview's launch direction.
-During alternating air strafes it centers the held line using the same
-horizontal velocity for correction and inherited motion. A scheduled
-release clears that display state and uses the current command.
+The native predictor and release command share the same range calculation.
+It uses horizontal movement samples from commands, so extra render frames
+cannot change the result. During alternating strafes the solver makes a
+small physical elevation adjustment with fixed throw power. Both held
+preview passes follow the same side of an alternating strafe so the arc
+and first bounce stay together. The release uses its own movement sample.
+See the playable build notes for the limits on underhand correction.
 
 `game_bindings.hpp` adds a snapshot reader for named receive properties and
 the supplied weapon-info layout. [GAME_BINDINGS.md](GAME_BINDINGS.md) describes

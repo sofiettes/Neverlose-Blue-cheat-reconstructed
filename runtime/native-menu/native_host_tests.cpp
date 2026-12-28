@@ -128,22 +128,50 @@ void __fastcall FakePrediction(void* self, void*, void* velocity, const Angles* 
     if (state) *static_cast<int*>(state) = 77;
 }
 
-Angles Submit(Angles aim = baseline) {
+// Independently project the command onto the map axes. A yaw change rotates
+// the control frame, so comparing the local forward/side numbers alone would
+// miss a steering error. Check both low analog input and full-speed diagonals.
+struct Wish { double x, y; };
+Wish PlanarWish(const Command& cmd, double speed_limit) {
+    const double yaw = cmd.angles.yaw * (std::numbers::pi / 180.0);
+    const double c = std::cos(yaw), s = std::sin(yaw);
+    const double x = cmd.forward * c + cmd.side * s;
+    const double y = cmd.forward * s - cmd.side * c;
+    const double length = std::hypot(x, y);
+    const double scale = length > speed_limit ? speed_limit / length : 1.0;
+    return {x * scale, y * scale};
+}
+
+Angles Submit(Angles aim = baseline, fc::ThrowMovement axes = movement) {
     Command cmd{};
     cmd.number = ++fixture.sequence;
     cmd.angles = aim;
-    cmd.forward = movement.forward;
-    cmd.side = movement.side;
+    cmd.forward = axes.forward;
+    cmd.side = axes.side;
     cmd.up = 31;
-    const auto result = fixture.switched_on && fixture.available &&
+    const auto before = cmd;
+    auto input = fixture.input(aim, axes);
+    input.correction_percent = correction::Get();
+    const auto direct = fixture.switched_on && fixture.available &&
                         std::isfinite(fixture.throw_time) && fixture.throw_time > 0
-        ? fc::calculate_straight_throw(fixture.input(aim, movement)) : std::nullopt;
-    const auto expected = result ? result->command : aim;
-    const auto axes = result ? result->movement : movement;
-    check(AfterCommand(&cmd) == (expected != aim), "incorrect command camera copy decision");
-    check(cmd.number == fixture.sequence && cmd.up == 31, "unrelated command fields changed");
-    check(same(cmd.angles, expected), "actual command differs from solver");
-    check(cmd.forward == axes.forward && cmd.side == axes.side, "command movement differs from solver");
+        ? fc::calculate_straight_throw(input) : std::nullopt;
+    const bool suppress = AfterCommand(&cmd);
+    check(suppress == (cmd.angles != aim), "incorrect command camera copy decision");
+    check(cmd.number == fixture.sequence && cmd.up == 31 && cmd.angles.roll == aim.roll,
+          "unrelated command fields changed");
+    if (!direct) {
+        check(!std::memcmp(&before, &cmd, sizeof(cmd)), "inactive or held command changed");
+    } else {
+        check(same(cmd.angles, release.solved) && cmd.forward == release.axes.forward &&
+              cmd.side == release.axes.side, "actual command differs from scheduled snapshot");
+        if (!release.range_adjusted)
+            check(same(cmd.angles, direct->command) && cmd.forward == direct->movement.forward &&
+                  cmd.side == direct->movement.side, "unadjusted command differs from solver");
+        const auto initial = PlanarWish(before, 450);
+        const auto actual = PlanarWish(cmd, 450);
+        check(std::hypot(actual.x-initial.x, actual.y-initial.y) < .0001,
+              "scheduled adjustment changed requested map movement");
+    }
     return cmd.angles;
 }
 
@@ -374,37 +402,112 @@ void HeldStrafing() {
 
 void __fastcall SimulateLaunch(void*, void*, void* velocity, const Angles* camera,
                                const void*, void*) {
+    ++observed.calls;
+    observed.received = *camera;
     *static_cast<Velocity*>(velocity) = fc::launch_velocity(fixture.input(*camera, {}), *camera);
+}
+
+bool SameVelocity(Velocity a, Velocity b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
+
+Velocity LocalPrediction(int& state, Angles camera) {
+    const auto saved = camera;
+    Velocity output{};
+    observed = {};
+    OnPrediction(&state, nullptr, &output, &camera, fixture.player, &state);
+    check(observed.calls == 1 && same(camera, saved), "local prediction changed the camera or ran twice");
+    if (fixture.throw_time == 0 && original_prediction == reinterpret_cast<void*>(&SimulateLaunch)) {
+        auto display = fixture.input(saved, {});
+        display.correction_percent = correction::Get();
+        if (const auto motion = held_line.preview_motion(display,PresentationTime(),fixture.airborne))
+            display.velocity = *motion;
+        const auto expected = fc::launch_velocity(display, observed.received);
+        check(SameVelocity(output, expected), "held preview changed the physical launch speed");
+    }
+    return output;
+}
+
+// Reconstruct the impulse and starting point from the returned world velocity.
+// Compare first contact on a level plane, independently of the range solver.
+double GroundDistance(Velocity launch, Velocity player) {
+    const double x = launch.x - 1.25*player.x;
+    const double y = launch.y - 1.25*player.y;
+    const double z = launch.z - 1.25*player.z;
+    const double impulse = std::hypot(x,y,z);
+    check(std::abs(impulse - fixture.speed*.9*(.3+.7*fixture.strength)) < .001,
+          "preview requires a different grenade power");
+    const double scale = 16.0 / impulse;
+    const double height = 52.0 + 12.0*fixture.strength + z*scale;
+    const double t = (launch.z + std::sqrt(double(launch.z)*launch.z + 640*height))/320;
+    return std::hypot(x*scale + launch.x*t, y*scale + launch.y*t);
+}
+
+void HeldBraking() {
+    constexpr Angles view{9, 0, 0};
+    int state{};
+    original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
+    fixture.throw_time = 0;
+    fixture.velocity = {24, 0, 0};
+    Submit(view);
+    const auto moving = GroundDistance(LocalPrediction(state,view), fixture.velocity);
+    fixture.velocity = {12, 0, 0};
+    Submit(view);
+    const auto shown = LocalPrediction(state,view);
+    const auto raw = fc::launch_velocity(fixture.input(view, {}), view);
+    const auto eased = GroundDistance(shown, fixture.velocity);
+    check(eased > GroundDistance(raw, fixture.velocity) && eased < moving,
+          "braking failed to ease the range through a physical launch");
+    int other{};
+    Velocity auxiliary{};
+    OnPrediction(&state, nullptr, &auxiliary, &view, fixture.player, &other);
+    check(SameVelocity(auxiliary,shown), "braking supplied two different arcs");
+    original_prediction = reinterpret_cast<void*>(&FakePrediction);
+    const auto edited = LocalPrediction(state,view);
+    check(edited.x == 11 && edited.y == 12 && edited.z == 13, "braking replaced a script edit");
+    original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
+    fixture.throw_time = 10.1f;
+    const auto cmd = Submit(view);
+    check(SameVelocity(shown, fc::launch_velocity(fixture.input(view,{}),cmd)) &&
+          SameVelocity(shown, LocalPrediction(state,view)), "braking preview differed from release");
+
+    // An actual stop must restore the exact stationary lineup immediately.
+    fixture.throw_time = 0;
+    fixture.velocity = {12, 0, 0};
+    Submit(view);
+    fixture.velocity = {};
+    Submit(view);
+    check(SameVelocity(LocalPrediction(state,view),fc::launch_velocity(fixture.input(view,{}),view)),
+          "stationary launch inherited braking adjustments");
+    fixture.throw_time = 10.1f;
+    check(Submit(view) == view, "stationary release changed view angles");
+    fixture.velocity = {0, 150, 0};
+    original_prediction = reinterpret_cast<void*>(&FakePrediction);
 }
 
 void AirStrafing() {
     constexpr Angles view{9, 0, 0};
     int state{};
-    const auto predict = [&] {
-        Velocity output{};
-        OnPrediction(&state, nullptr, &output, &view, fixture.player, &state);
-        return output;
-    };
     original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
-    for (float side : {-1.f, 1.f}) {
+    for (float forward : {-1.f,1.f}) for (float side : {-1.f,1.f}) {
         fixture.throw_time = 0;
         fixture.airborne = true;
         for (int tick = 0; tick < 25; ++tick) {
             // Alternating air acceleration about a diagonal, through the jump apex.
             const float swing = tick % 2 ? 15.f : -15.f;
             const float drift = side > 0 ? 4.f * (tick - 12) : 0.f;
-            fixture.velocity = {170 + drift + swing, side * (170 - drift - swing), 150 - 12.5f * tick};
+            fixture.velocity = {forward*(170 + drift + swing), side * (170 - drift - swing), 150 - 12.5f * tick};
             struct { Command cmd; unsigned buttons; } input{};
             input.cmd.number = ++fixture.sequence;
             input.cmd.angles = view;
-            input.cmd.forward = 450;
+            input.cmd.forward = 450 * forward;
             input.cmd.side = -450 * side;
-            input.buttons = 1u | 2u | 8u | (side > 0 ? 512u : 1024u);
+            input.buttons = 1u | 2u | (forward > 0 ? 8u : 16u) | (side > 0 ? 512u : 1024u);
             const auto before = input;
             check(!AfterCommand(&input.cmd) && !std::memcmp(&before, &input, sizeof(input)),
                   "diagonal held input changed");
             auto center = fixture.input(view, {});
-            center.velocity.x = 170 + drift;
+            center.velocity.x = forward*(170 + drift);
             center.velocity.y = side * (170 - drift);
             const auto middle = fc::launch_velocity(center, fc::calculate_straight_throw(center)->command);
             if (tick == 24) {
@@ -417,21 +520,23 @@ void AirStrafing() {
                 };
             }
             for (int frame = 0; frame < 4; ++frame) {
-                const auto shown = predict();
-                if (tick >= 2)
-                    check(std::hypot(shown.x - middle.x, shown.y - middle.y, shown.z - middle.z) < .1f,
+                const auto shown = LocalPrediction(state,view);
+                if (tick >= 2) {
+                    const Velocity anchored{forward*(155+drift),side*(185-drift),fixture.velocity.z};
+                    check(std::abs(GroundDistance(shown,anchored) -
+                                   GroundDistance(middle,center.velocity)) < .02,
                           "held diagonal preview alternated around the center of the throw");
+                }
             }
             if (tick == 11) {
                 Velocity auxiliary{};
                 int other_state{};
                 OnPrediction(&state, nullptr, &auxiliary, &view, fixture.player, &other_state);
-                const auto raw = fc::launch_velocity(fixture.input(view, {}), Solve(view));
-                check(auxiliary.x == raw.x && auxiliary.y == raw.y && auxiliary.z == raw.z,
-                      "an auxiliary prediction used the display filter");
+                check(SameVelocity(auxiliary,LocalPrediction(state,view)),
+                      "an auxiliary prediction split off the local line");
             }
         }
-        const auto displayed = predict();
+        const auto displayed = LocalPrediction(state,view);
         const auto& preview = automatic.preview;
         check(automatic.predictor == &state && preview.flight.launch.x == displayed.x &&
               preview.flight.launch.y == displayed.y && preview.flight.launch.z == displayed.z &&
@@ -439,16 +544,16 @@ void AirStrafing() {
               "Auto Throw lost the displayed launch or used filtered player velocity");
         automatic = {};
         original_prediction = reinterpret_cast<void*>(&FakePrediction);
-        const auto edited = predict();
+        const auto edited = LocalPrediction(state,view);
         check(edited.x == 11 && edited.y == 12 && edited.z == 13 && state == 77,
               "air centering overrode a script-edited launch");
         original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
         fixture.throw_time = 10.1f;
         const auto exact = Submit(view);
         const auto launch = fc::launch_velocity(fixture.input(view, {}), exact);
-        const auto shown = predict();
-        check(shown.x == launch.x && shown.y == launch.y && shown.z == launch.z,
-              "airborne preview carried into release");
+        const auto shown = LocalPrediction(state,view);
+        check(SameVelocity(shown, launch) && SameVelocity(displayed, launch),
+              "airborne preview missed its release");
     }
     fixture.airborne = false;
     fixture.velocity = {0, 150, 0};
@@ -473,20 +578,6 @@ void ReleasePower() {
               std::abs(motion.launch.x - expected) < .001f && sample.input.strength == .97f,
               "release check used displayed power or modified the input");
     }
-}
-
-// Independently project the command onto the map axes. A yaw change rotates
-// the control frame, so comparing the local forward/side numbers alone would
-// miss a steering error. Check both low analog input and full-speed diagonals.
-struct Wish { double x, y; };
-Wish PlanarWish(const Command& cmd, double speed_limit) {
-    const double yaw = cmd.angles.yaw * (std::numbers::pi / 180.0);
-    const double c = std::cos(yaw), s = std::sin(yaw);
-    const double x = cmd.forward * c + cmd.side * s;
-    const double y = cmd.forward * s - cmd.side * c;
-    const double length = std::hypot(x, y);
-    const double scale = length > speed_limit ? speed_limit / length : 1.0;
-    return {x * scale, y * scale};
 }
 
 void ReleaseStrafing() {
@@ -584,6 +675,263 @@ void UnderhandStrafing() {
     fixture.velocity = {0, 150, 0};
     fixture.strength = 1;
 }
+
+void LocalReleasePaths() {
+    constexpr Angles view{9, 0, 0};
+    int state{};
+    original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
+    for (float power : {0.f, .5f, 1.f}) for (bool air : {false,true})
+    for (float forward : {-170.f,0.f,170.f}) for (float amplitude : {4.f,7.f,15.f})
+    for (int phase : {0,1}) {
+        fixture.throw_time = 0;
+        fixture.strength = power;
+        fixture.airborne = air;
+        Velocity last{};
+        double previous_distance = 0;
+        for (int tick=0; tick<8+phase; ++tick) {
+            const float swing = tick%2 ? amplitude : -amplitude;
+            fixture.velocity = {forward == 0 ? 0.f : std::copysign(170-swing,forward),
+                                162+swing,air ? 50.f-12.5f*tick : 0.f};
+            check(Submit(view) == view, "primed diagonal strafe changed command angles");
+            last = LocalPrediction(state,view);
+            auto display = fixture.input(view,{});
+            if (forward != 0 && tick >= 2)
+                display.velocity = {std::copysign(170+amplitude,forward),162-amplitude,fixture.velocity.z};
+            const auto raw = fc::launch_velocity(display,fc::calculate_straight_throw(display)->command);
+            check(SameVelocity(last,fc::launch_velocity(display,observed.received)),
+                  "held line changed its selected strafe phase");
+            const double transverse = double(last.x)*raw.y - double(last.y)*raw.x;
+            const double dot = double(last.x)*raw.x + double(last.y)*raw.y;
+            // Only a diagonal underhand pair with one side beyond the
+            // 162 units/s cancellation limit may spend any extra heading.
+            const double tolerance = power == 0 && forward != 0 && tick >= 2
+                ? dot*std::tan(.75*3.141592653589793/180.) : 0.;
+            check(std::abs(transverse) < .001*std::hypot(raw.x,raw.y)+tolerance && dot >= 0,
+                  "range correction exceeded the horizontal heading limit");
+            if (forward == 0) {
+                if (power == 0 || tick < 2)
+                    check(SameVelocity(last,raw), "ordinary lateral throw picked up a range correction");
+                const double distance = GroundDistance(last,fixture.velocity);
+                if (power == 1 && !air && tick >= 3)
+                    check(std::abs(distance-previous_distance)<.02, "alternating lateral range flickered");
+                previous_distance = distance;
+            }
+        }
+        const auto angle = observed.received;
+        fixture.throw_time = 10.1f;
+        const auto cmd = Submit(view);
+        const auto actual = fc::launch_velocity(fixture.input(view,{}), cmd);
+        if (phase == 1 || forward == 0)
+            check(same(angle,cmd) && SameVelocity(last,actual),
+                  "same-phase underhand or diagonal preview differed from release");
+        check(SameVelocity(LocalPrediction(state,view),actual),
+              "scheduled underhand or diagonal preview differed from release");
+        // A later render can already have the opposite phase and a new view.
+        // This throw has been scheduled and must still use its own snapshot.
+        fixture.velocity.x += 30;
+        fixture.velocity.y -= 30;
+        check(SameVelocity(LocalPrediction(state,{-12,31,2}),actual) &&
+              SameVelocity(LocalPrediction(state,cmd),actual),
+              "scheduled path followed newer camera or movement data");
+        original_prediction = reinterpret_cast<void*>(&FakePrediction);
+        const auto edited = LocalPrediction(state,view);
+        check(edited.x==11 && edited.y==12 && edited.z==13, "scheduled path replaced a script edit");
+        original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
+    }
+    fixture.airborne = false;
+    fixture.strength = 1;
+    fixture.velocity = {0,150,0};
+    original_prediction = reinterpret_cast<void*>(&FakePrediction);
+}
+
+void AlternatingReleaseDistance() {
+    int state{};
+    original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
+    for (float forward : {-1.f,1.f}) for (float side : {-1.f,1.f})
+    for (float pitch : {0.f,9.f}) for (bool air : {false,true}) for (int lag : {0,1}) {
+        const Angles view{pitch,0,0};
+        const fc::ThrowMovement axes{450*forward,-450*side};
+        fixture.airborne = air;
+        fixture.throw_time = 0;
+        const auto sample = [&](int tick) {
+            const float step = tick%2 ? 15.f : -15.f;
+            return Velocity{forward*(170+step), side*(170-step), 0};
+        };
+        // Skip renders so only the command history can observe both phases.
+        for (int tick=0; tick<=6; ++tick) {
+            fixture.velocity = sample(tick);
+            Submit(view,axes);
+        }
+        fixture.velocity = sample(6-lag);
+        const auto held = LocalPrediction(state,view);
+        const auto predicted = GroundDistance(held,sample(6));
+        for (int frame=0; frame<4; ++frame)
+            check(SameVelocity(held,LocalPrediction(state,view)), "extra render changed the range");
+
+        // Schedule the opposite phase and keep the positive timer through
+        // subsequent commands. Each command must retain the common distance.
+        fixture.throw_time = 10.1f;
+        for (int tick=7; tick<=10; ++tick) {
+            fixture.velocity = sample(tick);
+            const auto angle = Submit(view,axes);
+            const auto raw = fc::launch_velocity(fixture.input(view,{}),Solve(view));
+            const auto actual = fc::launch_velocity(fixture.input(view,{}),angle);
+            check(std::abs(GroundDistance(raw,fixture.velocity)-predicted) > 3,
+                  "W/S fixture lacks a meaningful range difference");
+            check(std::abs(GroundDistance(actual,fixture.velocity)-predicted) < .02,
+                  "alternating W/S release jumped from the held range");
+            check(SameVelocity(actual,LocalPrediction(state,view)), "scheduled launch disagreed with command");
+            if (tick%2 == 0)
+                check(SameVelocity(actual,held), "repeated phase did not reproduce the held vector");
+        }
+    }
+    fixture.airborne = false;
+    fixture.velocity = {0,150,0};
+    original_prediction = reinterpret_cast<void*>(&FakePrediction);
+}
+
+// Reconstruct the start from the angle actually seen by prediction. Inferring
+// it from a replaced output velocity would hide a split at the launch point.
+struct DoubleLineFlight {
+    struct Point { double x, y, z; };
+    Point start;
+    Velocity velocity;
+
+    double impact() const {
+        const double z = velocity.z;
+        return (z + std::sqrt(z*z + 640.*start.z))/320.;
+    }
+    Point at(double seconds) const {
+        const double hit = impact();
+        const double t = std::min(hit,seconds);
+        Point p{start.x+velocity.x*t, start.y+velocity.y*t, start.z+velocity.z*t-160.*t*t};
+        // A single flat-floor bounce is enough to expose differences in
+        // contact time or speed even for two paths with equal impact range.
+        if (seconds > hit) {
+            const double dt = seconds-hit;
+            p.x += .45*velocity.x*dt;
+            p.y += .45*velocity.y*dt;
+            p.z = .45*(320.*hit-velocity.z)*dt - 160.*dt*dt;
+        }
+        return p;
+    }
+    double range() const {
+        const auto p = at(impact());
+        return std::hypot(p.x,p.y);
+    }
+};
+
+DoubleLineFlight IndependentFlight(Angles aim, Velocity body) {
+    constexpr double rad = std::numbers::pi / 180.;
+    const double pitch = (aim.pitch*(aim.pitch < 0.f ? 8./9. : 10./9.)-10.)*rad;
+    const double yaw = aim.yaw*rad;
+    const double x = std::cos(pitch)*std::cos(yaw);
+    const double y = std::cos(pitch)*std::sin(yaw);
+    const double z = -std::sin(pitch);
+    const double power = std::clamp(.9*fixture.speed,15.,750.)*(.3+.7*fixture.strength);
+    return {{16.*x,16.*y,52.+12.*fixture.strength+16.*z},
+            {float(power*x+1.25*body.x),float(power*y+1.25*body.y),float(power*z+1.25*body.z)}};
+}
+
+void __fastcall DoubleLinePredictor(void*, void*, void* velocity, const Angles* camera,
+                                   const void*, void*) {
+    ++observed.calls;
+    observed.received = *camera;
+    *static_cast<Velocity*>(velocity) = IndependentFlight(*camera,fixture.velocity).velocity;
+}
+
+void DoubleLinePaths() {
+    const auto saved_predictor = original_prediction;
+    const auto saved_velocity = fixture.velocity;
+    const auto saved_power = fixture.strength;
+    const auto saved_timer = fixture.throw_time;
+    const auto saved_air = fixture.airborne;
+    const auto camera_calls = fixture.camera_calls;
+    original_prediction = reinterpret_cast<void*>(&DoubleLinePredictor);
+    constexpr Angles view{0,0,0};
+    int state{}, auxiliary{};
+    const auto draw = [&](bool local) {
+        auto aim = view;
+        observed = {};
+        Velocity out{};
+        OnPrediction(&state,nullptr,&out,&aim,fixture.player,local ? &state : &auxiliary);
+        check(observed.calls == 1 && same(aim,view),"trajectory changed camera or ran twice");
+        auto path = IndependentFlight(observed.received,fixture.velocity);
+        path.velocity = out;
+        return path;
+    };
+    const auto compare = [](const DoubleLineFlight& ref, const DoubleLineFlight& line) {
+        const double hit = ref.impact();
+        for (double t : {0.,.125,.75*hit,hit,hit+.125}) {
+            const auto a = ref.at(t), b = line.at(t);
+            check(std::hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.02,"timed grenade paths split");
+        }
+    };
+    for (float power : {0.f,.5f,1.f}) for (bool air : {false,true})
+    for (float sign : {-1.f,1.f}) for (int parity : {0,1}) {
+        ResetLocked();
+        fixture.throw_time = 0;
+        fixture.strength = power;
+        fixture.airborne = air;
+        const fc::ThrowMovement axes{450*sign,-450};
+        const auto phase = [&](float step) { return Velocity{sign*(170+step),170-step,0}; };
+        // A renderer can see several different movement samples before
+        // the next command, even without an alternating command history.
+        fixture.velocity = phase(-15);
+        Submit(view,axes);
+        const auto first = draw(true);
+        for (float step : {0.f,15.f,4.f,-15.f}) {
+            fixture.velocity = phase(step);
+            if (air) fixture.velocity.z = -12.5f;
+            compare(first,draw(false));
+            compare(first,draw(true));
+        }
+        fixture.velocity = {};
+        compare(IndependentFlight(view,{}),draw(true));
+        ResetLocked();
+        DoubleLineFlight reference{};
+        for (int tick=0;tick<7+parity;++tick) {
+            fixture.velocity = phase(tick%2 ? 15.f : -15.f);
+            Submit(view,axes);
+            if (tick==2) reference = draw(true);
+            if (tick>2) compare(reference,draw(true));
+        }
+        const float step = parity ? 15.f : -15.f;
+        const auto held = draw(true);
+        // Renders between commands see the other phase or an interpolated
+        // velocity. Check both invocation orders at the same camera angle.
+        for (float offset : {step,-step,0.f,.5f*step,-step,step}) {
+            fixture.velocity = phase(offset);
+            compare(held,draw(false));
+            compare(held,draw(true));
+            compare(held,draw(false));
+        }
+        fixture.velocity = phase(-step);
+        fixture.throw_time = 10.1f;
+        compare(held,draw(true));
+        const auto command = Submit(view,axes);
+        const auto thrown = IndependentFlight(command,fixture.velocity);
+        if (power >= .5f)
+            check(std::abs(held.range()-thrown.range())<.02,"held range changed on release");
+        for (float offset : {-step,0.f,step}) {
+            fixture.velocity = phase(offset);
+            const auto local = draw(true);
+            const auto a = local.velocity, b = thrown.velocity;
+            check(std::hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.001,
+                  "scheduled trajectory retained held movement");
+            compare(thrown,local);
+        }
+    }
+    check(fixture.camera_calls == camera_calls,"trajectory queried the global camera");
+    original_prediction = saved_predictor;
+    fixture.velocity = saved_velocity;
+    fixture.strength = saved_power;
+    fixture.throw_time = saved_timer;
+    fixture.airborne = saved_air;
+    observed = {};
+    ResetLocked();
+}
+
 
 void LiveInputs() {
     const auto first = Submit();
@@ -1028,10 +1376,14 @@ void RunFixture() {
     ScheduledReplays();
     CorrectionStrength();
     HeldStrafing();
+    HeldBraking();
     AirStrafing();
     ReleasePower();
     ReleaseStrafing();
     UnderhandStrafing();
+    LocalReleasePaths();
+    AlternatingReleaseDistance();
+    DoubleLinePaths();
     LiveInputs();
     LaunchSweep();
     InvalidAndChangedContexts();

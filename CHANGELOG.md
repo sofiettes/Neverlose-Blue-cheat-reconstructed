@@ -2,12 +2,12 @@
 
 ## 2.0.2
 
-**Auto Throw and SuperToss should both work perfectly now.** I’m taking both features
-out of WIP.
+**I updated the 2.0.2 DLL.** If you downloaded the earlier build, download the
+ZIP again and replace only `neverlose.dll`. SuperToss and Auto Throw are out of WIP.
 
-- **SuperToss** — I fixed the preview flickering between two paths when you hold W+A
-  or W+D midair. The line stays centered as you accelerate, and the actual throw still
-  uses your movement at release.
+- **SuperToss** — I fixed the split preview when strafing with W or S on the
+  ground or in the air. Both preview passes now follow one arc. I also adjusted
+  underhand throw distance. The throw still uses your movement at release.
 - **Auto Throw** — I updated release timing and throw power prediction for HE and fire
   grenades. Molotovs and incendiaries now also check landing height against the
   target. Your damage and radius settings stay the same.

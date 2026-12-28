@@ -5,14 +5,14 @@
 #include <limits>
 #include <numbers>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 // Independent reference for the velocity added by native grenade prediction.
 constexpr double inherited_speed = 1.25;
 
 void check(bool passed, const char* message) {
-    if (!passed)
-        throw std::runtime_error(message);
+    if (!passed) throw std::runtime_error(message);
 }
 
 fc::StraightThrowInput sample() {
@@ -81,35 +81,32 @@ void reference_angles() {
 }
 
 constexpr double rad = std::numbers::pi / 180.0;
-
-struct Vector {
-    double x, y, z;
-};
+struct Vector { double x, y, z; };
 
 // Reapply the native launch model in world coordinates to the output command.
 // This checks the actual direction rather than just intermediate angles.
 Vector launch(fc::ThrowAngles command) {
     const double pitch = (command.pitch - (90.0 - std::abs(command.pitch)) * 10 / 90) * rad;
     const double yaw = command.yaw * rad;
-    return {std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), -std::sin(pitch)};
+    return {std::cos(pitch)*std::cos(yaw), std::cos(pitch)*std::sin(yaw), -std::sin(pitch)};
 }
 
 double direction_error(const fc::StraightThrowInput& input, const fc::StraightThrowResult& result) {
     const auto target = launch(input.command);
     auto actual = launch(result.command);
-    const double speed = 675.0 * (0.3 + 0.7 * input.strength);
-    actual.x = actual.x * speed + inherited_speed * input.velocity.x;
-    actual.y = actual.y * speed + inherited_speed * input.velocity.y;
-    actual.z = actual.z * speed + inherited_speed * input.velocity.z;
-    const double along = actual.x * target.x + actual.y * target.y + actual.z * target.z;
-    const double across = std::hypot(actual.x - along * target.x, actual.y - along * target.y,
-                                     actual.z - along * target.z);
+    const double speed = 675.0 * (0.3 + 0.7*input.strength);
+    actual.x = actual.x*speed + inherited_speed*input.velocity.x;
+    actual.y = actual.y*speed + inherited_speed*input.velocity.y;
+    actual.z = actual.z*speed + inherited_speed*input.velocity.z;
+    const double along = actual.x*target.x + actual.y*target.y + actual.z*target.z;
+    const double across = std::hypot(actual.x - along*target.x, actual.y - along*target.y,
+                                     actual.z - along*target.z);
     return std::atan2(across, along) / rad;
 }
 
 Vector movement(float yaw, fc::ThrowMovement axes) {
     const double c = std::cos(yaw * rad), s = std::sin(yaw * rad);
-    return {axes.forward * c + axes.side * s, axes.forward * s - axes.side * c, 0};
+    return {axes.forward*c + axes.side*s, axes.forward*s - axes.side*c, 0};
 }
 
 void trajectories() {
@@ -219,12 +216,12 @@ void underhand_strafing() {
                         check(heading < 3, "too much bias near cancellation");
                     check(std::hypot(x, y) >= 20, "underhand strafe stalled the throw");
                     check(std::abs(heading - last_heading) < 0.37 &&
-                              std::abs(result.command.yaw - last_yaw) < 0.26,
+                          std::abs(result.command.yaw - last_yaw) < 0.26,
                           "underhand strafe snapped near cancellation");
                 } else {
                     const double step = forward > 0 ? 0.42 : 1.2;
                     check(std::abs(heading - last_heading) < step &&
-                              std::abs(result.command.yaw - last_yaw) < step,
+                          std::abs(result.command.yaw - last_yaw) < step,
                           "diagonal underhand strafe snapped near cancellation");
                 }
                 last_heading = heading;
@@ -284,8 +281,7 @@ void correction_strength() {
             const auto result = solve(percent);
             const double fraction = std::clamp(percent, 0, 100) / 100.0;
             check(std::abs(result.command.yaw - fraction * full.command.yaw) < 0.0001 &&
-                      std::abs(result.command.pitch - 9) < 0.0001,
-                  "wrong partial underhand turn");
+                  std::abs(result.command.pitch - 9) < 0.0001, "wrong partial underhand turn");
             const double error = direction_error(input, result);
             check(error <= previous_error + 0.0001, "more correction increased lateral drift");
             previous_error = error;
@@ -312,13 +308,13 @@ void correction_strength() {
                 const double a = std::sin((1 - fraction) * arc) / std::sin(arc);
                 const double b = std::sin(fraction * arc) / std::sin(arc);
                 const auto actual = launch(solve(percent).command);
-                check(std::hypot(actual.x - a * start.x - b * end.x, actual.y - a * start.y - b * end.y,
+                check(std::hypot(actual.x - a * start.x - b * end.x,
+                                 actual.y - a * start.y - b * end.y,
                                  actual.z - a * start.z - b * end.z) < 1e-6,
                       "partial correction left the launch plane or took the long turn");
             }
             input.command.pitch = sign * 89;
-            for (int percent : settings)
-                solve(percent);
+            for (int percent : settings) solve(percent);
             input.velocity = {};
             for (int percent : settings) {
                 const auto still = solve(percent);
@@ -329,142 +325,344 @@ void correction_strength() {
     }
 }
 
+// Independent flat-ground first-impact check. The predictor uses the actual
+// launch vector, including the movement component, at the corrected angle.
+double first_impact(const fc::StraightThrowInput& input, fc::ThrowAngles command) {
+    const auto d = launch(command);
+    const auto speed = 675.0 * (.3 + .7*input.strength);
+    const Vector v{speed*d.x + 1.25*input.velocity.x, speed*d.y + 1.25*input.velocity.y,
+                   speed*d.z + 1.25*input.velocity.z};
+    const auto height = 52. + 12.*input.strength + 16.*d.z;
+    const auto time = (v.z + std::sqrt(v.z*v.z + 640.*height))/320.;
+    return std::hypot(16.*d.x + time*v.x,16.*d.y + time*v.y);
+}
+
+fc::ThrowAngles check_path(const fc::HeldTrajectory& history, const fc::StraightThrowInput& input,
+                           double now, bool air, bool unreachable_pair = false) {
+    const auto solved = history.solve(input,now,air).value();
+    const auto base = fc::calculate_straight_throw(input).value().command;
+    const auto& cmd = solved.command;
+    const auto v = fc::launch_velocity(input,cmd);
+    const auto raw = fc::launch_velocity(input,base);
+    const auto impulse = std::hypot(v.x-1.25*input.velocity.x, v.y-1.25*input.velocity.y,
+                                    v.z-1.25*input.velocity.z);
+    const auto a = launch(base), b = launch(cmd);
+    check(std::abs(impulse - 675.*(.3+.7*input.strength)) < .001, "impossible throw power");
+    check(cmd.roll == input.command.roll && solved.override_view == input.camera &&
+          std::abs(cmd.pitch)<=89 && a.x*b.x+a.y*b.y+a.z*b.z >= std::cos((5.001-2*input.strength)*rad),
+          "range adjustment moved camera or exceeded its turn limit");
+    if (std::hypot(raw.x,raw.y) > 1.) {
+        const double dot = double(raw.x)*v.x+double(raw.y)*v.y;
+        const double allowed = unreachable_pair && input.strength<.5f ? dot*std::tan(.75*rad) : 0.;
+        check(std::abs(raw.x*double(v.y)-raw.y*double(v.x)) < .001*std::hypot(raw.x,raw.y)+allowed &&
+              dot > 0, "range adjustment steered the launch sideways");
+    }
+    const auto before = movement(input.command.yaw,input.movement);
+    const auto after = movement(cmd.yaw,solved.movement);
+    check(std::hypot(before.x-after.x,before.y-after.y)<.001, "range adjustment changed movement");
+    return cmd;
+}
+
 void held_trajectory() {
     auto input = sample();
-    input.command = {9, 0, 3};
+    input.command = {9,0,3};
     input.strength = 0;
     fc::HeldTrajectory line;
-    auto path = [&](fc::ThrowAngles pose) {
-        const auto d = launch(pose);
-        const double impulse = 675 * (0.3 + 0.7 * input.strength);
-        return Vector{impulse * d.x + inherited_speed * input.velocity.x,
-                      impulse * d.y + inherited_speed * input.velocity.y,
-                      impulse * d.z + inherited_speed * input.velocity.z};
-    };
-    auto distance = [](Vector a, Vector b) { return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z); };
-    auto solve = [&] { return fc::calculate_straight_throw(input).value().command; };
-    // Sample the projected launch velocity at multiple render rates while
-    // strafe speed updates at 64 Hz. Sweep both sides of cancellation.
-    for (int frames : {2, 4, 6, 9}) {
-        for (float sign : {-1.0f, 1.0f}) {
-            double raw_energy = 0, shown_energy = 0, now = 0;
-            Vector previous{}, previous_raw{};
-            line.reset();
-            for (int tick = 0; tick <= 60; ++tick) {
-                input.velocity = {0, sign * (150 + tick * 0.4f), 0};
-                const auto exact = solve();
-                for (int frame = 0; frame < frames; ++frame) {
-                    const auto shown = line.update(input, exact, now);
-                    check(shown.roll == exact.roll && solve() == exact,
-                          "preview modified the instantaneous release");
-                    const auto raw = path(exact), displayed = path(shown);
-                    if (tick || frame) {
-                        const double r = distance(previous_raw, raw);
-                        const double s = distance(previous, displayed);
-                        raw_energy += r * r;
-                        shown_energy += s * s;
-                    } else
-                        check(shown == exact, "stale preview carried over to a new throw");
-                    check(distance(raw, displayed) < 2.51 &&
-                              std::abs(std::atan2(raw.y, raw.x) -
-                                       std::atan2(displayed.y, displayed.x)) < 0.27 * rad,
-                          "held prediction diverged from launch");
-                    previous_raw = raw;
-                    previous = displayed;
-                    now += 1.0 / (64 * frames);
-                }
-            }
-            check(shown_energy < 0.75 * raw_energy, "held trajectory failed to soften tick steps");
-            for (int frame = 1; frame <= 32; ++frame)
-                line.update(input, solve(), now + frame / 256.0);
-            check(line.update(input, solve(), now + 0.13) == solve(), "steady line never settled");
+    // The W/S range solution must leave pure sideways cancellation alone.
+    for (float sign : {-1.f,1.f}) for (int frames : {2,4,6,9}) {
+        line.reset();
+        for (int tick=0; tick<=60; ++tick) {
+            input.velocity = {0, sign*(150+tick*.4f),0};
+            const auto base = fc::calculate_straight_throw(input)->command;
+            line.observe_command(input,tick/64.,false);
+            for (int frame=0;frame<frames;++frame)
+                check(check_path(line,input,(tick+double(frame)/frames)/64.,false)==base,
+                      "pure lateral throw acquired a pitch offset");
         }
     }
+    input.velocity = {130,60,0};
+    line.observe_command(input,2,false);
+    input.velocity.x -= 10;
+    line.observe_command(input,2.01,false);
+    check(line.solve(input,2.01,false)->range_adjusted, "braking had no response");
+    input.strength = .5f;
+    check(!line.solve(input,2.012,false)->range_adjusted,"power change retained an offset");
+    input.strength = 0;
+    check(!line.solve(input,2.012,true)->range_adjusted,"ground offset survived a jump");
+    check(!line.solve(input,2.06,false)->range_adjusted,"stale launch offset");
+    check(!line.solve(input,1.9,false)->range_adjusted,"backward clock retained history");
+    input.correction_percent = 0;
+    check(check_path(line,input,2.012,false)==input.command,"zero correction adjusted range");
+    input.alive = false;
+    check(!line.solve(input,2.012,false),"inactive player got a launch");
+}
 
-    input.velocity = {0, 160, 0};
-    line.reset();
-    line.update(input, solve(), 5);
-    input.velocity.y += 0.4f;
-    check(line.update(input, solve(), 5.003) != solve(), "strafe interpolation inactive");
-    input.velocity.y = -160;
-    check(line.update(input, solve(), 5.006) == solve(), "strafe reversal lagged");
-    input.strength = 0.5f;
-    check(line.update(input, solve(), 5.009) == solve(), "strength change lagged");
-    input.command.yaw = 23;
-    check(line.update(input, solve(), 5.012) == solve(), "mouse turn lagged");
-    input.velocity.y -= 1;
-    check(line.update(input, solve(), 6) == solve(), "filter survived long frame gap");
-    input.velocity = {};
-    check(line.update(input, solve(), 6.001) == input.command, "stationary lineup moved");
+void braking_trajectory() {
+    auto input = sample();
+    input.command = {9,0,1};
+    for (int rate : {64,128}) for (int frames : {2,4,8})
+    for (float direction : {-1.f,1.f}) for (float side : {0.f,.75f}) {
+        fc::HeldTrajectory line;
+        double previous = 0;
+        bool eased = false;
+        for (int tick=0;tick<18;++tick) {
+            const float speed = float(std::max(0,60-6*tick));
+            input.velocity = {direction*speed,side*speed,0};
+            line.observe_command(input,double(tick)/rate,false);
+            const auto cmd = check_path(line,input,double(tick)/rate,false);
+            const auto distance = first_impact(input,cmd);
+            if (tick) check(direction*(distance-previous) <= .002,"stop bounced backwards");
+            if (speed == 0) check(cmd==input.command, "stopped lineup retained a pitch offset");
+            if (speed>20 && tick>0)
+                eased |= direction*(distance-first_impact(input,fc::calculate_straight_throw(input)->command))>.01;
+            for (int f=0; f<frames; ++f)
+                check(line.solve(input,(tick+double(f)/frames)/rate,false)->command == cmd,
+                      "extra render changed braking distance");
+            previous = distance;
+        }
+        check(eased, "braking did not ease range");
+    }
+    for (float power : {0.f,.5f,1.f}) for (int percent : {50,100}) {
+        fc::HeldTrajectory line;
+        input.strength = power;
+        input.correction_percent = percent;
+        input.command = {-12,179.75f,2};
+        input.velocity = {60,10,0};
+        line.observe_command(input,0,false);
+        input.command = {-11.7f,-179.75f,2};
+        input.velocity = {32,6,0};
+        line.observe_command(input,.004,false);
+        check_path(line,input,.004,false);
+        input.velocity = {-5,-2,0};
+        line.observe_command(input,.008,false);
+        check(!line.solve(input,.008,false)->range_adjusted,"reversal retained braking");
+    }
+}
+
+void alternating_trajectory() {
+    auto input = sample();
+    input.movement = {210,-160};
+    // Short, moving throws have less vertical speed available to steady
+    // their landing distance. Check both a walk and a fast W/S alternation.
+    for (bool air : {false,true}) for (int rate : {64,128})
+    for (int pattern=0;pattern<4;++pattern) {
+        fc::HeldTrajectory line;
+        input.command = {0,0,2};
+        input.strength = pattern<2 ? .5f : 0.f;
+        double previous = 0;
+        for (int tick=0;tick<16;++tick) {
+            const float s = tick%2 ? 1.f : -1.f;
+            if (pattern<2) input.velocity = {(pattern ? -1.f : 1.f)*(170+15*s),170-15*s,0};
+            else if (pattern==2) input.velocity = {120+9*s,75-8*s,0};
+            else input.velocity = {168+12*s,0,0};
+            const double now = double(tick)/rate;
+            line.observe_command(input,now,air);
+            const auto shot = check_path(line,input,now,air);
+            const double range = first_impact(input,shot);
+            if (tick>=3) check(std::abs(range-previous)<.005,"short throw range flickered");
+            check(line.solve(input,now+.8/rate,air)->command==shot,"short throw preview drifted");
+            previous = range;
+        }
+    }
+    // At 185 units/s sideways the inherited motion exceeds the entire
+    // underhand impulse. Check both strafe directions and the return to
+    // a reachable pair, which must keep its exact horizontal heading.
+    for (float side : {-1.f,1.f}) for (bool air : {false,true})
+    for (float lateral : {146.f,170.f}) {
+        fc::HeldTrajectory line;
+        input.strength = 0;
+        input.command = {0,0,2};
+        double previous = 0;
+        for (int tick=0;tick<20;++tick) {
+            const float swing = tick%2 ? 15.f : -15.f;
+            input.velocity = {170+swing,side*(lateral-swing),0};
+            line.observe_command(input,tick/128.,air);
+            const auto shot = check_path(line,input,tick/128.,air,lateral==170.f && tick>=2);
+            const double range = first_impact(input,shot);
+            if (tick>=3 && lateral==170.f)
+                check(std::abs(range-previous)<20., "fast W underhand range flickered");
+            check(line.solve(input,(tick+.7)/128.,air)->command==shot,"fast underhand preview drifted");
+            previous = range;
+        }
+    }
+    input.strength = 1.f;
+    for (int rate : {64,128}) for (bool air : {false,true})
+    for (float sign : {-1.f,1.f}) for (float pitch : {9.f,0.f,-12.f})
+    for (auto [base,amplitude] : {std::pair{0.f,1.f},{4.f,4.f},{168.f,12.f},{170.f,15.f}}) {
+        fc::HeldTrajectory line;
+        input.command = {pitch,0,2};
+        double previous = 0;
+        for (int tick=0;tick<24;++tick) {
+            const float phase = tick%2 ? amplitude : -amplitude;
+            input.velocity = {sign*(base+phase),base>169 ? 170-phase : 0.f,0};
+            const double now = double(tick)/rate;
+            line.observe_command(input,now,air);
+            const auto release = check_path(line,input,now,air);
+            const double range = first_impact(input,release);
+            if (tick>=3) check(std::abs(range-previous)<.005,"alternating W/S range flickered");
+            previous = range;
+            for (int frame=0; frame<7; ++frame) {
+                const auto preview = line.solve(input,now+frame/(7.*rate),air)->command;
+                check(preview == release && first_impact(input,preview)==range,
+                      "preview and release produced different paths");
+            }
+        }
+        // Persisting on the same phase must ease to the raw range. Even
+        // inside the fade window, the range is constant within one command.
+        const auto final = first_impact(input,fc::calculate_straight_throw(input)->command);
+        for (int tick=24;tick<34;++tick) {
+            const double t = double(tick)/rate;
+            line.observe_command(input,t,air);
+            const auto cmd = line.solve(input,t,air)->command;
+            const auto distance = first_impact(input,cmd);
+            check(std::abs(distance-final) <= std::abs(previous-final)+.003,
+                  "last phase overshot the real range");
+            check(line.solve(input,t+.95/rate,air)->command == cmd,"mid-frame fade changed range");
+            previous = distance;
+        }
+        check(previous==final,"stale midpoint survived a stop");
+        input.velocity = {};
+        line.observe_command(input,34./rate,air);
+        check(check_path(line,input,34./rate,air)==input.command,"resting lineup moved");
+    }
 }
 
 void airborne_trajectory() {
     auto input = sample();
-    fc::HeldTrajectory line;
-    double time = 0;
-    auto update = [&](bool airborne = true) {
-        const auto exact = fc::calculate_straight_throw(input)->command;
-        const auto shown = line.update(input, exact, time, airborne);
-        const auto centered = line.centered_launch();
-        if (centered)
-            check(shown == exact, "applied an angle filter to the centered launch");
-        return centered;
-    };
-    for (int rate : {64, 128})
-        for (int frames : {1, 3, 5})
-            for (float side : {-1.f, 1.f}) {
-                line.reset();
-                input.correction_percent = 100;
-                for (int tick = 0; tick < rate / 2; ++tick) {
-                    const float swing = tick % 2 ? 10.f : -10.f;
-                    input.velocity = {175.f + swing, side * (165.f - swing),
-                                      200.f - 800.f * tick / rate};
-                    for (int frame = 0; frame < frames; ++frame) {
-                        time += 1.0 / (rate * frames);
-                        input.command = {-13.f, std::remainder(179.f + float(40 * time), 360.f), 2.f};
-                        const auto shown = update();
-                        if (tick < 2) {
-                            check(!shown, "a single strafe step triggered centering");
-                            continue;
-                        }
-                        auto middle = input;
-                        middle.velocity.x = 175;
-                        middle.velocity.y = side * 165;
-                        const auto expected =
-                            fc::launch_velocity(middle, fc::calculate_straight_throw(middle)->command);
-                        check(shown && std::hypot(shown->x - expected.x, shown->y - expected.y,
-                                                  shown->z - expected.z) < .001f,
-                              "air preview lagged mouse motion or vertical acceleration");
-                    }
-                }
-                check(!update(false), "landing retained air smoothing");
+    // A turn through the yaw seam and a jump must use the live aim and
+    // gravity. Rendering fewer frames must not change any subsequent shot.
+    for (int rate : {64,128}) for (float sign : {-1.f,1.f})
+    for (float power : {0.f,.5f,1.f}) for (float pitch : {-75.f,-30.f,-13.f,0.f,9.f,50.f}) {
+        fc::HeldTrajectory line, no_frames;
+        input.strength = power;
+        input.movement = {-130,250};
+        for (int tick=0;tick<rate/2;++tick) {
+            const double now = double(tick)/rate;
+            const float swing = tick%2 ? 10.f : -10.f;
+            input.velocity = {sign*(175+swing),165-swing,200.f-800.f*tick/rate};
+            input.command = {pitch,std::remainder(179.f+float(40*now),360.f),2.f};
+            line.observe_command(input,now,true);
+            no_frames.observe_command(input,now,true);
+            const auto shot = check_path(line,input,now,true,true);
+            check(no_frames.solve(input,now,true)->command==shot, "release depended on rendering");
+            for (int frame=0;frame<5;++frame) {
+                auto pan = input;
+                pan.command.yaw = std::remainder(input.command.yaw + .2f*frame,360.f);
+                check_path(line,pan,now+frame/(5.*rate),true,true);
             }
-
-    auto prime = [&] {
-        line.reset();
-        input = sample();
-        for (float x : {155.f, 185.f, 155.f}) {
-            input.velocity = {x, 340.f - x, 80.f};
-            time += .015;
-            update();
         }
-        check(line.centered_launch().has_value(), "alternating strafe was missed");
+        input.velocity = {};
+        line.observe_command(input,.5,false);
+        check(!line.solve(input,.5,false)->range_adjusted, "landing retained air smoothing");
+    }
+}
+
+void forward_and_backward_strafing() {
+    using Velocity = fc::StraightThrowInput::Velocity;
+    const auto length = [](Velocity v) { return std::hypot(double(v.x), double(v.y), double(v.z)); };
+    const auto distance = [&](Velocity a, Velocity b) { return length({a.x-b.x,a.y-b.y,a.z-b.z}); };
+    const auto launch_for = [](const auto& input) {
+        return fc::launch_velocity(input, fc::calculate_straight_throw(input)->command);
     };
-    prime();
-    input.velocity = {120, 210, 67.5f};
-    check(!update(), "continued acceleration retained a stale midpoint");
-    prime();
-    input.velocity.y *= -1;
-    check(!update(), "a real reversal retained air smoothing");
-    prime();
-    input.strength = .5f;
-    check(!update(), "power change retained air smoothing");
-    prime();
-    input.correction_percent = 0;
-    check(!update(), "disabled correction retained air smoothing");
-    prime();
-    time += .1;
-    check(!update(), "stale air smoothing survived a frame gap");
+    auto input = sample();
+    input.command = {9, 0, 0};
+    input.strength = 0;
+    input.velocity = {-200, -3, 0};
+    const auto left = launch_for(input);
+    input.velocity.y = 3;
+    const auto right = launch_for(input);
+    check(left.x < 0 && right.x < 0 && distance(left,right) < 1,
+          "tiny backward strafe picked opposite underhand tangents");
+    for (Velocity v : {Velocity{-115,105,0}, Velocity{-135,85,0}}) {
+        input.velocity = v;
+        check(direction_error(input, *fc::calculate_straight_throw(input)) < .001,
+              "backward damping spoiled a reachable walking throw");
+    }
+    for (float side : {-1.f,1.f}) {
+        Velocity previous{};
+        for (int y=145; y<=185; ++y) {
+            input.velocity = {170,side*y,0};
+            const auto v = launch_for(input);
+            if (y>145) check(distance(v,previous) < 5, "running underhand range snapped");
+            if (y<=162) check(direction_error(input,*fc::calculate_straight_throw(input)) < .5,
+                              "running underhand throw drifted");
+            previous = v;
+        }
+    }
+
+    // At 60 FPS the render samples can skip every second 128 Hz command.
+    for (int rate : {64,128}) for (int fps : {60,144,240})
+    for (float sign : {-1.f,1.f}) for (float power : {0.f,.5f,1.f}) for (int lag : {0,1}) {
+        fc::HeldTrajectory line;
+        input.command = {0,0,0};
+        input.strength = power;
+        const auto velocity = [&](int tick) {
+            const float swing = tick%2 ? 15.f : -15.f;
+            return Velocity{sign*(170+swing),170-swing,0};
+        };
+        int tick = -1;
+        double now = 0, previous = 0;
+        for (int frame=0; now<.5; ++frame) {
+            while (tick < int(now*rate)) {
+                input.velocity = velocity(++tick);
+                line.observe_command(input, double(tick)/rate, true);
+            }
+            input.velocity = velocity(tick-lag);
+            input.velocity.x += float(.35*std::sin(frame*3.1));
+            input.velocity.y += float(.35*std::cos(frame*2.7));
+            const auto cmd = check_path(line,input,now,true,true);
+            const double shown = first_impact(input,cmd);
+            if (now>.125 && power==1)
+                check(std::abs(previous-shown)<.005,"air range flickered with skipped phases");
+            previous = shown;
+            now += (1 + .18*std::sin(1.47*frame) + .09*std::cos(.68*frame))/fps;
+        }
+    }
+}
+
+void held_line_timing() {
+    for (int rate : {64,128}) for (int fps : {60,144,240})
+    for (bool air : {false,true}) for (float sign : {-1.f,1.f})
+    for (float power : {0.f,.5f,1.f}) {
+        auto input = sample();
+        input.strength = power;
+        input.command = {0,0,0};
+        fc::HeldTrajectory line;
+        int tick = -1;
+        for (int frame=0; frame<fps/2; ++frame) {
+            const double now = double(frame)/fps;
+            while (tick < int(now*rate)) {
+                ++tick;
+                const float s = tick%2 ? 15.f : -15.f;
+                input.velocity = {sign*(170+s),170-s,air ? 150.f-800.f*tick/rate : 0.f};
+                line.observe_command(input,double(tick)/rate,air);
+            }
+            if (tick<2) continue;
+            for (float step : {15.f,-15.f,0.f,7.5f}) {
+                auto render = input;
+                render.velocity = {sign*(170+step),170-step,input.velocity.z+(air ? 6.f : 0.f)};
+                const auto motion = line.preview_motion(render,now,air);
+                check(motion && motion->x==sign*155 && motion->y==185 && motion->z==input.velocity.z,
+                      "render rate changed the strafe phase or froze vertical motion");
+                render.velocity = *motion;
+                render.command.yaw = 5.f;
+                const auto turn = line.solve(render,now,air)->command;
+                render.command.yaw = 0.f;
+                check(turn!=line.solve(render,now,air)->command, "held arc froze a mouse turn");
+            }
+        }
+        const double end = double(tick)/rate;
+        auto next = input;
+        next.velocity = {};
+        check(!line.preview_motion(next,end,air),"a stop kept the moving arc");
+        check(!line.preview_motion(input,end,!air),"a landing retained the airborne arc");
+        check(!line.preview_motion(input,end+.05,air),"a stale command anchored the preview");
+        next = input;
+        next.strength = power==0 ? 1.f : 0.f;
+        check(!line.preview_motion(next,end,air),"a power change reused a strafe phase");
+        for (int i=1;i<=12;++i) line.observe_command(input,end+double(i)/rate,air);
+        check(!line.preview_motion(input,end+12./rate,air),"a finished strafe kept the old arc");
+    }
 }
 
 void presentation() {
@@ -486,7 +684,7 @@ void presentation() {
             const double t = time / 0.020;
             const double weight = 1 - (1 + t) * std::exp(-t);
             check(std::abs(view.pre_render.yaw - raw.command.yaw * weight) < 0.0001 &&
-                      std::abs(view.pre_render.pitch - raw.command.pitch * weight) < 0.0001,
+                  std::abs(view.pre_render.pitch - raw.command.pitch * weight) < 0.0001,
                   "preview response depends on frame rate");
             check(view.command == raw.command && view.movement == raw.movement,
                   "smoothing delayed the release or movement");
@@ -526,8 +724,7 @@ void presentation() {
     neutral(); // time moved backwards
     input.third_person = true;
     const auto third = core.straight_throw(input).value();
-    check(third.pre_render == input.camera && third.override_view == input.camera,
-          "third person changed");
+    check(third.pre_render == input.camera && third.override_view == input.camera, "third person changed");
     input.third_person = false;
     neutral();
     input.holding_grenade = false;
@@ -574,8 +771,7 @@ void presentation() {
                   "preview exceeded turn rate");
             last = view.pre_render.yaw;
         }
-        if (fps == 30)
-            reference = last;
+        if (fps == 30) reference = last;
         check(std::abs(last - reference) < 0.0001, "rate-limited preview varied with frame rate");
     }
 
@@ -601,8 +797,7 @@ void moving_preview() {
         auto result = raw;
         preview.update(input, result, seconds);
         check(result.command == raw.command && result.movement == raw.movement &&
-                  result.override_view == input.camera,
-              "preview changed release or camera");
+              result.override_view == input.camera, "preview changed release or camera");
         return result.pre_render;
     };
 
@@ -610,36 +805,32 @@ void moving_preview() {
     // ramp. The response has a closed form until the driver hits its rate limit.
     input.command.pitch = 9;
     auto ramp = [&](double t) {
-        input.velocity = {0, static_cast<float>(675.0 / inherited_speed * std::sin(180.0 * t * rad)),
-                          0};
+        input.velocity = {0, static_cast<float>(675.0 / inherited_speed * std::sin(180.0 * t * rad)), 0};
         const auto pose = frame(t);
         const double expected = -180.0 * (t - 0.04 + (t + 0.04) * std::exp(-t / 0.020));
         check(std::abs(pose.yaw - expected) < 0.0001, "moving preview changed with frame spacing");
     };
     for (int fps : {30, 60, 120, 240}) {
         preview.reset();
-        for (int i = 0; i <= fps / 5; ++i)
-            ramp(static_cast<double>(i) / fps);
+        for (int i = 0; i <= fps / 5; ++i) ramp(static_cast<double>(i) / fps);
     }
     preview.reset();
-    for (double t : {0.0, .003, .032, .046, .078, .094, .116, .140, .149, .181, .200})
-        ramp(t);
+    for (double t : {0.0, .003, .032, .046, .078, .094, .116, .140, .149, .181, .200}) ramp(t);
 
     // At half of the vertical fade, the two commands straddle the yaw seam.
     // The tiny side-speed noise must not become a 180 degree target swing.
     input.command.pitch = -75;
     const auto axis = launch(input.command);
     const auto halfway = launch({-86, 180, 0});
-    const auto seam_speed =
-        static_cast<float>((axis.x * halfway.z / axis.z - halfway.x) * 675.0 / inherited_speed);
+    const auto seam_speed = static_cast<float>(
+        (axis.x * halfway.z / axis.z - halfway.x) * 675.0 / inherited_speed);
     for (float sign : {-1.0f, 1.0f}) {
         preview.reset();
         double previous = 0;
         for (int i = 0; i < 180; ++i) {
             input.velocity = {seam_speed, sign * (i < 60 || i % 2 == 0 ? 0.001f : -0.001f), 0};
             const double yaw = frame(i / 60.0).yaw;
-            if (i >= 60)
-                check(std::abs(yaw - previous) < 0.001, "pole fade amplified yaw noise");
+            if (i >= 60) check(std::abs(yaw - previous) < 0.001, "pole fade amplified yaw noise");
             previous = yaw;
         }
     }
@@ -648,9 +839,9 @@ void moving_preview() {
     // elevations. Generate player velocity from the forward launch equation.
     auto steer = [&](float pitch, float yaw) {
         const auto desired = launch({pitch, yaw, 0});
-        input.velocity = {static_cast<float>((axis.x - desired.x) * 675 / inherited_speed),
-                          static_cast<float>((axis.y - desired.y) * 675 / inherited_speed),
-                          static_cast<float>((axis.z - desired.z) * 675 / inherited_speed)};
+        input.velocity = {static_cast<float>((axis.x - desired.x)*675 / inherited_speed),
+                          static_cast<float>((axis.y - desired.y)*675 / inherited_speed),
+                          static_cast<float>((axis.z - desired.z)*675 / inherited_speed)};
     };
     for (float pitch : {-87.0f, -86.0f, -85.0f, -82.0f}) {
         for (float sign : {-1.0f, 1.0f}) {
@@ -726,8 +917,7 @@ void moving_preview() {
         previous = current;
     }
     input.velocity = {};
-    for (int i = 1; i <= 90; ++i)
-        previous = frame(now + i / 120.0);
+    for (int i = 1; i <= 90; ++i) previous = frame(now + i / 120.0);
     check(previous.pitch == input.command.pitch && previous.yaw == input.command.yaw,
           "model did not settle at rest");
 }
@@ -750,8 +940,7 @@ void lifecycle() {
 
     renderer.switch_input = [](const fc::MenuSwitch& control, bool checked) {
         check(control.tab == "Miscellaneous" && control.section == "Main" &&
-                  control.group == "Movement" && control.label == "Straight Throw",
-              "wrong menu location");
+              control.group == "Movement" && control.label == "Straight Throw", "wrong menu location");
         return !checked;
     };
     core.render();
@@ -787,11 +976,8 @@ void lifecycle() {
     core.shutdown();
     profile.fields[key] = "invalid";
     bool rejected = false;
-    try {
-        core.initialize(profile.serialize());
-    } catch (const std::invalid_argument&) {
-        rejected = true;
-    }
+    try { core.initialize(profile.serialize()); }
+    catch (const std::invalid_argument&) { rejected = true; }
     check(rejected && !core.active() && !scripts.live, "bad switch value reached adapters");
 
     fc::ConfigDocument full;
@@ -801,11 +987,8 @@ void lifecycle() {
     const auto at_limit = full.serialize();
     core.initialize(at_limit);
     rejected = false;
-    try {
-        core.set_straight_throw(true);
-    } catch (const std::length_error&) {
-        rejected = true;
-    }
+    try { core.set_straight_throw(true); }
+    catch (const std::length_error&) { rejected = true; }
     check(rejected && !core.straight_throw_enabled() && core.save() == at_limit,
           "out-of-budget switch edit changed profile");
     core.shutdown();
@@ -830,7 +1013,11 @@ int main() {
         underhand_strafing();
         correction_strength();
         held_trajectory();
+        braking_trajectory();
+        alternating_trajectory();
         airborne_trajectory();
+        forward_and_backward_strafing();
+        held_line_timing();
         presentation();
         moving_preview();
         lifecycle();

@@ -56,8 +56,14 @@ struct Release {
     int number{}, tick{};
     float throw_time{};
     fc::ThrowMovement axes{};
+    bool range_adjusted{}, airborne{};
 } release;
 fc::HeldTrajectory held_line;
+
+double PresentationTime() noexcept {
+    using Clock = std::chrono::steady_clock;
+    return std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
+}
 
 void Log(const char* message) noexcept { if (logger) logger(message); }
 // No file work during a hold, prediction, or release. Flush aggregate
@@ -185,6 +191,7 @@ void Once(Event event, const char* message) noexcept {
 struct Counts {
     unsigned commands{}, grenades{}, held{}, scheduled{}, corrected{};
     unsigned predictions{}, applied{}, reused{}, recalculated{};
+    unsigned paired{}, aligned{}, edited{};
     unsigned unchanged{}, underhand{}, underhand_side{}, blended{}, replays{}, already_solved{};
     ULONGLONG next_report{};
     int last_setting{-1};
@@ -247,11 +254,13 @@ void ReportLocked(bool active, bool safe_to_flush = false) {
     _snprintf_s(text, sizeof(text), _TRUNCATE,
         "SuperToss totals commands=%u grenades=%u held_unchanged=%u scheduled=%u corrected=%u predictions=%u "
         "trajectory_updates=%u matched_commands=%u refreshed=%u no_change=%u underhand=%u "
-        "underhand_strafe=%u smoothed=%u repeats=%u solved_previews=%u correction_pct=%d | command=%s | prediction=%s",
+        "underhand_strafe=%u smoothed=%u repeats=%u solved_previews=%u correction_pct=%d "
+        "paired=%u aligned=%u edited=%u | command=%s | prediction=%s",
         counts.commands, counts.grenades, counts.held, counts.scheduled, counts.corrected, counts.predictions,
         counts.applied, counts.reused, counts.recalculated, counts.unchanged, counts.underhand,
         counts.underhand_side, counts.blended, counts.replays, counts.already_solved,
-        correction::Get(), counts.command_state, counts.prediction_state);
+        correction::Get(), counts.paired, counts.aligned, counts.edited,
+        counts.command_state, counts.prediction_state);
     Log(text);
 }
 
@@ -363,7 +372,7 @@ bool CurrentMotion(const Snapshot& sample, const auto_throw::Input& command,
     exact.strength = auto_throw::ReleaseStrength(exact.strength, command.buttons, hit.flight.interval);
     exact.command = exact.camera = {aim.pitch, aim.yaw, 0};
     exact.correction_percent = aim.correction;
-    const auto solved = fc::calculate_straight_throw(exact);
+    const auto solved = held_line.solve(exact, PresentationTime(), sample.airborne);
     if (!solved) return false;
     frame.launch = Launch(exact, solved->command);
     return true;
@@ -446,14 +455,30 @@ void AfterCommandLocked(void* context_pointer) {
         auto_report.pins += snapshot->pin_pulled;
         auto_report.scheduled += snapshot->throw_time > 0.f;
     }
+    const auto now = GetTickCount64();
+    const double seconds = PresentationTime();
+    snapshot->input.correction_percent = correction::Get();
+    const auto& input = snapshot->input;
+    if (!last_command_time || now - last_command_time > 200 ||
+        release.player != snapshot->player_id || release.weapon != snapshot->weapon_id ||
+        copy.number < release.number ||
+        (release.throw_time > 0 && snapshot->throw_time != release.throw_time)) ResetLocked();
+    // Sample the movement once per command. A throw timer may remain
+    // positive for several commands. Keep the same history through them.
+    const bool same_release = snapshot->throw_time > 0 && !release.throw_time &&
+        release.airborne == snapshot->airborne && now - last_command_time <= 32 &&
+        input.velocity.x == release.input.velocity.x &&
+        input.velocity.y == release.input.velocity.y &&
+        input.velocity.z == release.input.velocity.z;
+    if (active && !same_release && (!last_command_time || copy.number != release.number) &&
+        std::isfinite(snapshot->throw_time) && snapshot->throw_time >= 0)
+        held_line.observe_command(input, seconds, snapshot->airborne);
     if (settings.enabled) AutoCommand(work, settings, *snapshot, active);
     else automatic = {};
     if (!active) {
         ResetLocked();
         return;
     }
-    snapshot->input.correction_percent = correction::Get();
-    const auto& input = snapshot->input;
     if (!input.holding_grenade || !input.alive || input.noclip) {
         ResetLocked();
         counts.command_state = !input.alive ? "dead" : input.noclip ? "noclip" :
@@ -461,10 +486,6 @@ void AfterCommandLocked(void* context_pointer) {
         ReportLocked(true, true);
         return;
     }
-    const auto now = GetTickCount64();
-    if (!last_command_time || now - last_command_time > 200 ||
-        release.player != snapshot->player_id || release.weapon != snapshot->weapon_id ||
-        copy.number < release.number) ResetLocked();
     // A re-run can receive the output of this very command. Leave that
     // command intact, but still process a replay restored to its raw inputs.
     if (release.throw_time > 0 && snapshot->throw_time == release.throw_time &&
@@ -477,14 +498,15 @@ void AfterCommandLocked(void* context_pointer) {
     }
     ++counts.grenades;
     Once(Event::Grenade, "SuperToss grenade data received in command callback");
-    const auto result = fc::calculate_straight_throw(input);
+    const auto result = held_line.solve(input, seconds, snapshot->airborne);
     if (!result) {
         ResetLocked();
         counts.command_state = "invalid throw input";
         return;
     }
     release = {snapshot->player_id, snapshot->weapon_id, input, result->command,
-               copy.number, copy.tick, snapshot->throw_time, result->movement};
+               copy.number, copy.tick, snapshot->throw_time, result->movement,
+               result->range_adjusted, snapshot->airborne};
     last_command_time = now;
     // The preview needs a solution while carrying or priming a grenade.
     // Only the game's scheduled throw needs a command change. In particular,
@@ -496,7 +518,6 @@ void AfterCommandLocked(void* context_pointer) {
         Once(Event::Held, "SuperToss held grenade, original movement and angles preserved");
         return;
     }
-    held_line.reset();
     ++counts.scheduled;
     if (input.strength <= 0.05f) {
         ++counts.underhand;
@@ -560,7 +581,9 @@ struct PredictionWork {
     void* predictor{};
     void* velocity{};
     auto_throw::Point expected{};
-    std::optional<fc::StraightThrowInput::Velocity> centered;
+    std::optional<fc::StraightThrowInput::Velocity> display_launch;
+    int command_number{};
+    bool held_pair{};
 };
 
 // Associate the result with what was actually sent to this trajectory
@@ -625,9 +648,33 @@ void PreparePrediction(void* pointer) {
         ResetLocked();
         return;
     }
+    // The local path can be drawn after a mouse or movement update. If
+    // this is still the very same scheduled throw, use its command snapshot
+    // for both the release trace and launch. Never reuse a previous throw.
+    const bool scheduled = release.throw_time > 0 && release.throw_time == snapshot->throw_time;
+    if (scheduled && work.predictor && release.input.correction_percent > 0 &&
+        GetTickCount64() - last_command_time <= 32 && std::isfinite(camera.roll)) {
+        work.solved = release.solved;
+        work.solved.roll = camera.roll;
+        work.changed = work.solved != camera;
+        if (work.changed) {
+            ++counts.applied;
+            ++counts.reused;
+        } else if (release.solved != release.input.command) {
+            ++counts.already_solved;
+        }
+        work.expected = Launch(snapshot->input, work.solved);
+        const auto actual = fc::launch_velocity(release.input, release.solved);
+        if (actual.x != work.expected.x || actual.y != work.expected.y || actual.z != work.expected.z) {
+            work.display_launch = actual;
+            work.command_number = release.number;
+        }
+        counts.prediction_state = "scheduled command";
+        return;
+    }
     // Some views already contain this scheduled command's corrected aim.
     // Applying a second solution would pull the trajectory sharply sideways.
-    if (release.throw_time > 0 && release.throw_time == snapshot->throw_time &&
+    if (scheduled &&
         release.solved != release.input.command && camera.pitch == release.solved.pitch &&
         camera.yaw == release.solved.yaw) {
         ++counts.already_solved;
@@ -638,29 +685,43 @@ void PreparePrediction(void* pointer) {
     // scheduled, keep the exact setting the command actually used.
     snapshot->input.correction_percent = release.throw_time > 0
         ? release.input.correction_percent : correction::Get();
-    const bool match = SameLaunch(snapshot->input, release.input);
+    // The timer can become positive between the last held command and
+    // the first scheduled one. Do not drop the preview for that frame.
+    const bool held = release.throw_time == 0 && (snapshot->throw_time == 0 ||
+        (snapshot->throw_time > 0 && GetTickCount64() - last_command_time <= 32));
+    const double seconds = PresentationTime();
+    auto display = snapshot->input;
+    if (held && std::isfinite(camera.roll)) {
+        if (const auto motion = held_line.preview_motion(display,seconds,snapshot->airborne)) {
+            display.velocity = *motion;
+            work.held_pair = true;
+            ++counts.paired;
+        }
+    }
+    const bool match = (!held || release.airborne == snapshot->airborne) &&
+                       SameLaunch(display, release.input);
     if (match) {
         work.solved = release.solved;
         work.solved.roll = camera.roll;
+        if (held && release.range_adjusted) ++counts.blended;
     } else {
-        const auto result = fc::calculate_straight_throw(snapshot->input);
+        // A second pass for this player can have a different state object.
+        // Use the same angle and source for both. Only the local pass may
+        // submit a result to Auto Throw.
+        const auto result = held ? held_line.solve(display, seconds, snapshot->airborne)
+                                 : fc::calculate_straight_throw(display);
         if (!result) {
             held_line.reset();
             counts.prediction_state = "invalid launch input";
             return;
         }
         work.solved = result->command;
+        if (result->range_adjusted) ++counts.blended;
     }
-    if (release.throw_time != 0 || snapshot->throw_time != 0) {
-        held_line.reset();
-    } else if (work.predictor) {
-        using Clock = std::chrono::steady_clock;
-        const double seconds = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
-        const auto displayed = held_line.update(snapshot->input, work.solved, seconds, snapshot->airborne);
-        work.centered = held_line.centered_launch();
-        if (work.centered) work.expected = Launch(snapshot->input, displayed);
-        if (displayed != work.solved) ++counts.blended;
-        work.solved = displayed;
+    if (work.held_pair) {
+        work.expected = Launch(snapshot->input,work.solved);
+        work.display_launch = fc::launch_velocity(display,work.solved);
+        work.command_number = release.number;
     }
     if (local && std::isfinite(camera.roll))
         ArmPreview(work, *snapshot, work.solved, snapshot->input.correction_percent);
@@ -675,23 +736,29 @@ void PreparePrediction(void* pointer) {
     counts.prediction_state = match ? "matched command" : "refreshed inputs";
 }
 
-// Changing just the angle would add the current strafe back to a launch
-// solved for the midpoint. Only adjust the local preview's returned vector
-// when the native result still matches the unedited launch.
-void CenterPreview(void* pointer) {
+// The native trace uses the supplied angle but adds the player's render
+// velocity. Match that term to the same movement used for the launch point.
+void FinishPrediction(void* pointer) {
     const auto& work = *static_cast<const PredictionWork*>(pointer);
     auto_throw::Point actual{};
     if (!Read(work.velocity, &actual, sizeof(actual))) return;
     const auto error = actual - work.expected;
-    const auto& v = *work.centered;
-    const auto_throw::Point centered{v.x, v.y, v.z};
-    const auto change = centered - actual;
-    if (!(std::hypot(error.x, error.y, error.z) < .125f &&
-          std::hypot(change.x, change.y, change.z) <= 40.f)) return;
-    std::memcpy(work.velocity, &centered, sizeof(centered));
-    if (automatic.predictor == work.predictor)
-        automatic.preview.flight.launch = centered;
-    ++counts.blended;
+    const auto& v = *work.display_launch;
+    if (work.command_number != release.number ||
+        (work.held_pair ? release.throw_time != 0 : release.throw_time <= 0) ||
+        release.player != reinterpret_cast<uintptr_t>(work.player) ||
+        !std::isfinite(std::hypot(v.x, v.y, v.z))) return;
+    if (!(std::hypot(error.x,error.y,error.z) < .125f)) {
+        ++counts.edited;
+        return;
+    }
+    std::memcpy(work.velocity, &v, sizeof(v));
+    if (work.held_pair) {
+        ++counts.aligned;
+        if (work.predictor && automatic.predictor == work.predictor &&
+            automatic.preview.command == work.command_number)
+            automatic.preview.flight.launch = {v.x,v.y,v.z};
+    }
 }
 
 void __fastcall OnPrediction(void* self, void*, void* velocity, const fc::ThrowAngles* camera,
@@ -700,14 +767,15 @@ void __fastcall OnPrediction(void* self, void*, void* velocity, const fc::ThrowA
     PredictionWork work{camera, player};
     work.velocity = velocity;
     if (self == state) work.predictor = self;
-    const bool changed = self && velocity && camera && player && state &&
-                         Locked(&PreparePrediction, &work) && work.changed;
+    const bool prepared = self && velocity && camera && player && state &&
+                          Locked(&PreparePrediction, &work);
+    const bool changed = prepared && work.changed;
     if (changed) Once(Event::Applied, "SuperToss corrected launch angle supplied to native trajectory");
     // Run the original exactly once, outside the state lock. It may dispatch
     // script events. The temporary input exists only for this invocation.
     reinterpret_cast<Prediction>(original_prediction)(self, velocity,
         changed ? &work.solved : camera, player, state);
-    if (changed && work.centered) Locked(&CenterPreview, &work);
+    if (prepared && work.display_launch) Locked(&FinishPrediction, &work);
     if (changed) Once(Event::Completed, "SuperToss native trajectory returned after angle correction");
 }
 
