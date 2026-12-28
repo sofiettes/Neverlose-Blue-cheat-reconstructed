@@ -70,14 +70,16 @@ also have Python tests that run without Visual Studio.
 
 - Windows with MSVC x86 C++ desktop tools and a Windows SDK.
 - CMake 3.24 or newer, with support for the installed Visual Studio generator. Visual Studio 2026 requires a newer CMake release than the minimum.
-- Python 3 for `tools/check_source_boundary.py` and optional development utilities.
+- I use Python 3.12 for the [CI checks](../.github/workflows/source-smoke.yml).
+  The source checker uses `Path.is_relative_to` (3.9+) and the offline
+  comparison tests use `zip(strict=True)` (3.10+).
 - No original core, game module, launcher payload or prebuilt project library is a supported build input.
 
 The development environment used Visual Studio 2026, MSVC 19.51.36260 and Windows SDK 10.0.26100.0. This is a tested environment record, not a requirement for a particular personal installation path. Older toolchains need independent validation.
 
 ## Offline CRT tests
 
-From the repository root, use Visual Studio 2022 and Python 3 to run the
+From the repository root, use Visual Studio 2022 and Python 3.12 to run the
 [stream model](src/crt_model/README.md) and [math reporter](research-tools/NATIVE_MATH_REPORTER.md)
 tests together. The targets are optional and use only files in this checkout.
 
@@ -1224,7 +1226,11 @@ All Detours execution in these tests uses authored targets. It is separate from 
 
 ## Validation records and CI
 
-See [VALIDATION.md](VALIDATION.md) for the clean prepared-copy results. Raw build logs and personal paths are kept outside the candidate. No hosted CI result or badge is claimed. A full-build GitHub workflow is deferred until the source closure and licensing blockers are resolved; publishing a workflow that predictably fails on the missing table would not establish reliable CI.
+I keep the scope and results of individual checks in
+[VALIDATION.md](VALIDATION.md). Raw build logs and personal paths stay
+outside the repository. The [source-only workflow](../.github/workflows/source-smoke.yml)
+runs on pushes and pull requests. It excludes the full Core build, which
+still depends on the missing exponent table.
 
 ## Standalone CRT reporter entries
 
@@ -1241,17 +1247,21 @@ The suites pass 2,024/213 and 24,332/346 checks/attempts respectively. Their sep
 
 ## CRT exception reporter
 
-Build the standalone ordinary `42027529` source and its finite suite:
+From the `Neverlose` directory, build the standalone `42027529` reporter
+with its tests, then check the library on its own. I use separate build
+directories so each source check reads only the logs for that configuration.
 
 ```powershell
-cmake -S Neverlose -B work/exception-report-on -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
-cmake --build work/exception-report-on --config Debug --target fc_runtime_math_exception_report_native_tests --parallel 2 -- /p:CL_MPCount=1 /nodeReuse:false
-ctest --test-dir work/exception-report-on -C Debug -R '^research.runtime_math_exception_report_native$' --output-on-failure
-python Neverlose/tools/check_source_boundary.py --build work/exception-report-on
+$build = "build/exception-report-on"
+cmake -S . -B $build -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON
+cmake --build $build --config Debug --target fc_runtime_math_exception_report_native_tests --parallel 2 -- /p:CL_MPCount=1 /nodeReuse:false
+ctest --test-dir $build -C Debug -R '^research\.runtime_math_exception_report_native$' --no-tests=error --output-on-failure
+python tools/check_source_boundary.py --build $build
 
-cmake -S Neverlose -B work/exception-report-off -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=OFF
-cmake --build work/exception-report-off --config Debug --target fc_runtime_math_exception_report_native --parallel 2 -- /p:CL_MPCount=1 /nodeReuse:false
-python Neverlose/tools/check_source_boundary.py --build work/exception-report-off
+$build = "build/exception-report-off"
+cmake -S . -B $build -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=OFF
+cmake --build $build --config Debug --target fc_runtime_math_exception_report_native --parallel 2 -- /p:CL_MPCount=1 /nodeReuse:false
+python tools/check_source_boundary.py --build $build
 ```
 
 The recorded selected strict Win32 Debug closures contain nine source-built libraries:

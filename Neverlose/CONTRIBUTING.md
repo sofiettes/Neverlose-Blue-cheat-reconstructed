@@ -25,10 +25,26 @@ Preserve vendored sources, imported files and their original notices.
 The [source check](tools/check_source_boundary.py) verifies their identities.
 Update a hash manifest only after reviewing an intentional upstream change.
 
-For implementation changes, describe the observable behavior, support boundaries and relevant tests. Distinguish independent fixtures, decoded static evidence and isolated native observations. Do not infer full compatibility from a sampled comparison, mock lifecycle test or successful compilation.
+## What to include
 
-Use disposable configuration files and authored test targets. Do not overwrite installed software or user data. Research utilities should take explicit input paths and write only to a chosen output directory. No original binary is a default build or test dependency.
+- Describe the behavior you changed, what the component supports and how
+  you tested it. Identify which findings came from fixtures, static analysis
+  or isolated native observations.
+- Follow [BUILDING.md](BUILDING.md) and run the checks for the component
+  you changed. Explain any checks you could not run.
+- Keep claims within the scope of the evidence. A sampled comparison, a
+  mock lifecycle test or a successful build cannot establish full
+  compatibility. The excluded exponent table still blocks a full build.
 
-Do not contribute proprietary binaries, decompiled/copied proprietary implementation, protected payloads, restricted assets, credentials, personal machine identifiers or unrelated research. Record uncertain provenance before admitting a new component.
+## Test inputs and files
 
-Follow [BUILDING.md](BUILDING.md), run the tests appropriate to the changed component, and describe any checks that could not run. A full build is currently blocked by an excluded exponent table; preserve that limitation in reports until resolved.
+- Use disposable configuration files and authored test targets. Leave
+  installed software and user data intact. Keep the default build and
+  tests independent of original binaries.
+- Give research utilities explicit input paths and write only to the
+  chosen output directory.
+- Keep proprietary binaries, copied or decompiled proprietary code,
+  protected payloads, restricted assets and unrelated research out of
+  contributions. Document any uncertainty about a component's origin
+  before including it.
+- Remove credentials and personal machine identifiers before submitting.

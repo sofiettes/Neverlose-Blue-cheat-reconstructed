@@ -46,7 +46,8 @@ corresponding `-neverlose` source tags and historical snapshots.
 
 ## Development quick start
 
-Python checks, from the repository root:
+I use Python 3.12 in [CI](.github/workflows/source-smoke.yml).
+Run the same Python checks from the repository root.
 
 ```powershell
 python -m unittest discover -s tests -v

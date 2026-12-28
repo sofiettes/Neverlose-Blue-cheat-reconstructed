@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import re
+
+from build_read_logs import check_build_inputs
 from research_manifest import validate_research_transformations
 
 parser = argparse.ArgumentParser()
@@ -163,33 +165,12 @@ for pin in root.glob("third_party/*/SOURCE_MANIFEST.json"):
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]:
             errors.append(f"changed or missing pinned third-party source: {record['path']}")
         third_party_checked += 1
-tlogs = []
+
+read_logs_checked = 0
 if args.build:
-    for path in args.build.rglob("*.read.*.tlog"):
-        data = path.read_bytes()
-        encoding = (
-            "utf-16"
-            if data.startswith((b"\xff\xfe", b"\xfe\xff"))
-            else ("utf-16-le" if b"\0" in data[:64] else "utf-8")
-        )
-        text = data.decode(encoding, errors="replace").lower().replace("/", "\\")
-        # Compiler/SDK headers are allowed. Prior project/research inputs are not.
-        forbidden = [
-            "\\neverlose\\th\\",
-            "\\endless-loader-research\\",
-            "\\neverlose\\bins\\",
-            ".bin\n",
-        ]
-        # Exact historical checkout roots remain forbidden after the rename.
-        forbidden.extend(
-            bytes.fromhex(value).decode("utf-8")
-            for value in ("5c66656d626f7963756d5c74685c", "5c66656d626f7963756d5c62696e735c")
-        )
-        if any(value in text for value in forbidden):
-            errors.append(f"reference input in build read log: {path}")
-        tlogs.append(str(path.relative_to(args.build)))
-    if not tlogs:
-        errors.append("no compiler/link read logs found")
+    read_logs_checked, log_errors = check_build_inputs(args.build)
+    errors.extend(log_errors)
+
 result = {
     "passed": not errors,
     "source_files_checked": checked,
@@ -205,7 +186,7 @@ result = {
     "canonical_candidate_hashes_checked": candidate_hashes_checked,
     "working_copy_eol_normalizations": candidate_eol_normalizations,
     "third_party_source_hashes_checked": third_party_checked,
-    "build_read_logs_checked": len(tlogs),
+    "build_read_logs_checked": read_logs_checked,
     "errors": errors,
     "scope": "Bounded source/input check; not a compatibility or license attestation",
 }
