@@ -50,7 +50,7 @@ Decision MotionTracker::Check(const AutoThrowSettings& settings, const Input& in
                               const Prediction& hit, const MotionFrame& frame, bool preview_motion) noexcept {
     const auto& path = hit.flight;
     const auto reject = [this](Decision reason) { Clear(); return reason; };
-    if (!(path.seconds > 0.f && path.seconds < 8.f && path.interval >= 0.003f && path.interval <= 0.05f) ||
+    if (!(path.seconds > 0.f && path.seconds < 8.f && ValidTickInterval(path.interval)) ||
         !Valid(path.endpoint, 65536.f) || path.collisions < 0 || path.collisions > 1024)
         return reject(Decision::Path);
     if (!frame.identity || !Valid(frame.target, 65536.f) ||
@@ -93,11 +93,14 @@ Decision MotionTracker::Check(const AutoThrowSettings& settings, const Input& in
     if (a.grenade == HE) {
         separation.z += 36.f;
         if (Length(separation) > 390.f) return reject(Decision::Tracking);
-    } else if (Length(separation) > settings.radius + 40.f) {
-        return reject(Decision::Tracking);
+    } else {
+        const float height = path.endpoint.z - frame.target.z;
+        if (height < -20.f || height >= 128.f || Length(separation) > settings.radius + 40.f)
+            return reject(Decision::Tracking);
     }
 
-    constexpr float delay = .1f;
+    // The grenade leaves on the first simulation tick after the throw timer.
+    const float delay = (std::floor(.1f / path.interval) + 1.f) * path.interval;
     // A just-completed trace already accounts for this aim and all of its
     // bounces. Comparing it to a different aim can discard the only hit.
     // For a matching launch, check movement over button-up latency only.

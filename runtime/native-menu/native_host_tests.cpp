@@ -25,7 +25,7 @@ struct Fixture {
     uintptr_t weapon{123};
     float strength{1}, speed{750}, throw_time{10.1f};
     int grenade_id{44};
-    bool pin{}, enemy{true};
+    bool pin{}, enemy{true}, airborne{};
     Velocity target_velocity{};
     bool camera_available{true};
     Angles engine_view{baseline};
@@ -67,7 +67,7 @@ std::optional<Snapshot> NativeRuntime::Read(Angles command, fc::ThrowMovement ax
     if (diagnostic) *diagnostic = fixture.available ? nullptr : "mock snapshot unavailable";
     if (!fixture.available) return std::nullopt;
     return Snapshot{fixture.input(command, axes), reinterpret_cast<uintptr_t>(fixture.player),
-                    fixture.weapon, fixture.throw_time, fixture.grenade_id, fixture.pin};
+                    fixture.weapon, fixture.throw_time, fixture.grenade_id, fixture.pin, fixture.airborne};
 }
 bool NativeRuntime::Enemy(uintptr_t player, int index) const {
     return fixture.enemy && player == reinterpret_cast<uintptr_t>(fixture.player) && index == 2;
@@ -123,8 +123,7 @@ void __fastcall FakePrediction(void* self, void*, void* velocity, const Angles* 
     observed.state = state;
     observed.has_angles = camera != nullptr;
     if (camera) observed.received = *camera;
-    // The real predictor owns both outputs. A wrapper must neither replace
-    // these destinations nor change the values the original leaves there.
+    // An unrelated or script-edited output must pass through unchanged.
     if (velocity) *static_cast<Velocity*>(velocity) = {11, 12, 13};
     if (state) *static_cast<int*>(state) = 77;
 }
@@ -371,6 +370,109 @@ void HeldStrafing() {
     fixture.throw_time = 10.1f;
     fixture.strength = 1;
     fixture.velocity = {0, 150, 0};
+}
+
+void __fastcall SimulateLaunch(void*, void*, void* velocity, const Angles* camera,
+                               const void*, void*) {
+    *static_cast<Velocity*>(velocity) = fc::launch_velocity(fixture.input(*camera, {}), *camera);
+}
+
+void AirStrafing() {
+    constexpr Angles view{9, 0, 0};
+    int state{};
+    const auto predict = [&] {
+        Velocity output{};
+        OnPrediction(&state, nullptr, &output, &view, fixture.player, &state);
+        return output;
+    };
+    original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
+    for (float side : {-1.f, 1.f}) {
+        fixture.throw_time = 0;
+        fixture.airborne = true;
+        for (int tick = 0; tick < 25; ++tick) {
+            // Alternating air acceleration about a diagonal, through the jump apex.
+            const float swing = tick % 2 ? 15.f : -15.f;
+            const float drift = side > 0 ? 4.f * (tick - 12) : 0.f;
+            fixture.velocity = {170 + drift + swing, side * (170 - drift - swing), 150 - 12.5f * tick};
+            struct { Command cmd; unsigned buttons; } input{};
+            input.cmd.number = ++fixture.sequence;
+            input.cmd.angles = view;
+            input.cmd.forward = 450;
+            input.cmd.side = -450 * side;
+            input.buttons = 1u | 2u | 8u | (side > 0 ? 512u : 1024u);
+            const auto before = input;
+            check(!AfterCommand(&input.cmd) && !std::memcmp(&before, &input, sizeof(input)),
+                  "diagonal held input changed");
+            auto center = fixture.input(view, {});
+            center.velocity.x = 170 + drift;
+            center.velocity.y = side * (170 - drift);
+            const auto middle = fc::launch_velocity(center, fc::calculate_straight_throw(center)->command);
+            if (tick == 24) {
+                // A concurrent Auto Throw check should see the displayed launch
+                // and the unfiltered local motion as two separate quantities.
+                automatic.command = {
+                    {reinterpret_cast<uintptr_t>(fixture.player), fixture.weapon, fixture.grenade_id,
+                     view.pitch, view.yaw, fixture.strength, 0, 0, 0, 100},
+                    auto_throw::Primary, fixture.sequence, GetTickCount64(), true
+                };
+            }
+            for (int frame = 0; frame < 4; ++frame) {
+                const auto shown = predict();
+                if (tick >= 2)
+                    check(std::hypot(shown.x - middle.x, shown.y - middle.y, shown.z - middle.z) < .1f,
+                          "held diagonal preview alternated around the center of the throw");
+            }
+            if (tick == 11) {
+                Velocity auxiliary{};
+                int other_state{};
+                OnPrediction(&state, nullptr, &auxiliary, &view, fixture.player, &other_state);
+                const auto raw = fc::launch_velocity(fixture.input(view, {}), Solve(view));
+                check(auxiliary.x == raw.x && auxiliary.y == raw.y && auxiliary.z == raw.z,
+                      "an auxiliary prediction used the display filter");
+            }
+        }
+        const auto displayed = predict();
+        const auto& preview = automatic.preview;
+        check(automatic.predictor == &state && preview.flight.launch.x == displayed.x &&
+              preview.flight.launch.y == displayed.y && preview.flight.launch.z == displayed.z &&
+              preview.aim.vx == fixture.velocity.x && preview.aim.vy == fixture.velocity.y,
+              "Auto Throw lost the displayed launch or used filtered player velocity");
+        automatic = {};
+        original_prediction = reinterpret_cast<void*>(&FakePrediction);
+        const auto edited = predict();
+        check(edited.x == 11 && edited.y == 12 && edited.z == 13 && state == 77,
+              "air centering overrode a script-edited launch");
+        original_prediction = reinterpret_cast<void*>(&SimulateLaunch);
+        fixture.throw_time = 10.1f;
+        const auto exact = Submit(view);
+        const auto launch = fc::launch_velocity(fixture.input(view, {}), exact);
+        const auto shown = predict();
+        check(shown.x == launch.x && shown.y == launch.y && shown.z == launch.z,
+              "airborne preview carried into release");
+    }
+    fixture.airborne = false;
+    fixture.velocity = {0, 150, 0};
+    original_prediction = reinterpret_cast<void*>(&FakePrediction);
+}
+
+void ReleasePower() {
+    const Angles aim{9, 0, 0};
+    auto sample = runtime.Read(aim, {}, nullptr, true).value();
+    sample.input.velocity = {};
+    sample.input.strength = .97f;
+    auto_throw::Input command{};
+    command.aim.pitch = aim.pitch;
+    command.buttons = auto_throw::Primary;
+    auto_throw::Prediction hit{};
+    hit.target = 2;
+    for (float interval : {1.f/64, 1.f/128}) {
+        hit.flight.interval = interval;
+        auto_throw::MotionFrame motion{};
+        const float expected = 675.f * (.3f + .7f*(.97f + 1.3f*interval));
+        check(CurrentMotion(sample, command, hit, motion) &&
+              std::abs(motion.launch.x - expected) < .001f && sample.input.strength == .97f,
+              "release check used displayed power or modified the input");
+    }
 }
 
 // Independently project the command onto the map axes. A yaw change rotates
@@ -926,6 +1028,8 @@ void RunFixture() {
     ScheduledReplays();
     CorrectionStrength();
     HeldStrafing();
+    AirStrafing();
+    ReleasePower();
     ReleaseStrafing();
     UnderhandStrafing();
     LiveInputs();

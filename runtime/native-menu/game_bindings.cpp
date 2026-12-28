@@ -284,6 +284,8 @@ std::optional<Snapshot> GameBindings::Read(fc::ThrowAngles command, fc::ThrowMov
     snapshot.grenade_id = definition;
     uint8_t pin{};
     snapshot.pin_pulled = pin_ && Copy(at(weapon, *pin_), &pin, sizeof(pin)) && pin == 1;
+    uint32_t flags{};
+    snapshot.airborne = flags_ && Copy(at(player, *flags_), &flags, sizeof(flags)) && !(flags & 1u);
     return snapshot;
 }
 

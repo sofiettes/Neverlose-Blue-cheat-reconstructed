@@ -53,11 +53,11 @@ I kept manual aim and the native damage or proximity requirement. A new
 preview can release on the first qualifying command when the launch matches
 and target velocity is available. The preview must have completed within
 32 ms. Its source command must be within one command and 47 ms. I check
-the estimated separation after 100 ms of local and target movement to
-cover the delay before launch. The aim can move between previews. The
-current trace includes its own bounces, so a change from the previous
-trace alone does not rule out a new hit. A target can still escape after
-the throw leaves the player's hand.
+the estimated separation on the first simulation tick after 100 ms of
+local and target movement. That takes 7 ticks at 64 Hz or 13 at 128 Hz.
+The aim can move between previews. The current trace includes its own
+bounces, so a change from the previous trace alone does not rule out a new
+hit. A target can still escape after the throw leaves the player's hand.
 
 Older previews, missing target velocity and cases requiring extra movement
 or launch tolerance use the longer confirmation check. Two predictions
@@ -67,10 +67,12 @@ sample. Repeated renders cannot supply those confirmations.
 
 The check uses the final path tick and the game's simulation interval to
 estimate flight time. It compares the velocity of the displayed launch
-with a new, unsmoothed solution at the current SuperToss setting. Both
-already include inherited movement. It also checks the change in origin,
-power, bounce count, and the enemy's position and velocity. An unstable
-trajectory, a reversal, or stale enemy data can postpone release.
+with a new, unsmoothed solution at the current SuperToss setting. I forecast
+one tick of grenade power toward the held buttons' setting at 1.3 per second.
+Both launch vectors already include inherited movement. The check also
+covers changes in origin, power, bounce count and the enemy's position
+and velocity. An unstable trajectory, a reversal or stale enemy data can
+postpone release.
 
 I compare player velocity across commands to measure acceleration. Render
 samples can lag a command during a strafe. I still compare the latest
@@ -93,13 +95,17 @@ The projected sideways and vertical changes must each stay within
 the range discrepancy limit from 36 to 44 units. The same landing
 consistency and damage or radius checks still apply.
 
-The fallback allows 100 ms for release and checks two cases. In one the
+The fallback uses the same tick delay and checks two cases. In one the
 enemy keeps moving through impact. In the other they stop after 180 ms.
 An increase in distance reduces the HE estimate using the game's blast
 falloff, assuming unchanged cover and armor. Fire checks the extra distance
 against the selected radius. These estimates can veto a throw. They never
 promote a preview that missed the original threshold. Sudden turns, changes
 in cover, bounces and fire spread remain uncertain.
+
+For fire grenades, I also check landing height against the target's feet.
+I skip a landing more than 20 units below or at least 128 units above the
+target. The configured fire radius and HE damage threshold still apply.
 
 The view check compares the preview with the engine camera. A held
 command can carry a different angle. If the camera is unavailable, the
@@ -204,19 +210,35 @@ the grenade's actual launch speed. The adjustment is capped at 2.5 units/s
 and 4% of resultant speed, with a tighter cap for direction accuracy.
 New grenades, changes in strength, abrupt turns or movement changes, and long
 frame gaps clear the smoothing. The release command never reads this display
-state. The native
-view retains its original roll. The host checks for a recent command within
-200 ms and a matching player and weapon. Stale input, a different player,
+state. The native view retains its original roll. The host checks for a
+command within 200 ms and a matching player and weapon. Stale input, a different player,
 an unavailable snapshot, a disabled switch and stationary lineups all pass
 through unchanged.
 
-Both the solver and native prediction use 1.25 times player velocity. The
-host supplies the angle and leaves the native launch velocity, collision
-handling and subsequent script edits alone.
+While airborne, alternating horizontal velocity can make the held line
+switch between two arcs. Once two opposite steps nearly cancel, I isolate
+the alternating part and follow changes in its size by 20% per movement
+update. This keeps the preview centered as I accelerate. Repeated renders
+of the same sample keep the same correction. The current view, vertical
+velocity and throw power remain live. Landing, reversing direction, switching
+grenades or scheduling a throw clears the filter.
+
+The preview uses this velocity for both the correction and the 1.25
+movement contribution. The host checks the original launch against the
+expected result before adjusting the local preview vector. A mismatch of
+0.125 units/s or more, or a proposed change over 40 units/s, leaves the
+native output alone. The native release trace and bounces still run as usual.
+Auto Throw compares the displayed launch to the fresh command forecast.
+
+I adapted the [velocity smoothing](https://github.com/makavtoJJ1/Skeet-hook-source/blob/972cbaf4312a6cd0fb3f359adb8db446a76c6748/src/esp/grenade_live_hud.cpp#L66-L70),
+[release timing and power](https://github.com/makavtoJJ1/Skeet-hook-source/blob/972cbaf4312a6cd0fb3f359adb8db446a76c6748/src/misc/grenade_command.cpp#L164-L244)
+and [fire height check](https://github.com/makavtoJJ1/Skeet-hook-source/blob/972cbaf4312a6cd0fb3f359adb8db446a76c6748/src/esp/grenade_auxiliary.cpp#L283-L323)
+to the existing native predictor. This build uses its HE and fire results.
+It has no equivalent result for flash exposure or smoke extinguishing.
 
 ## Saved lineups
 
-The optional, separately supplied `grenade_helper.lua` temporarily overrides SuperToss and the optional
+`lua/grenade_helper.lua` temporarily overrides SuperToss and the optional
 Throw assist switch during saved grenade throws and recorded grenade movement.
 Selecting a marker alone leaves manual throws alone. A pending launch on the
 same weapon keeps the override after a recording or hotkey ends. A one-second
@@ -251,10 +273,9 @@ toolchain. The build contains the same embedded core as the previous DLL.
 Its SHA-256 is
 `682ce73b371349f87da6fd9365f8550e240dcdb97951e80445e70286275ad96e`.
 
-The nine isolated suites cover menu ownership, snapshot acquisition, callback
-camera ownership, native ABI preservation, weapon lookup and the native host
-callback bodies with a simulated runtime, plus Auto Throw controls, release
-decisions and movement forecasts. They pass in Debug and Release.
+The nine isolated suites cover menu ownership, snapshot acquisition, camera
+handling, native ABI preservation, weapon lookup, Auto Throw and the native
+host callbacks with a simulated runtime. They pass in Debug and Release.
 When passed the original `nl.bin` as its sole argument, the host test reads
 the layout as data and rejects five modified copies in memory. It never
 executes that file. The native host library also compiles with
@@ -282,8 +303,12 @@ following milestones establish what actually ran.
 
 Enable SuperToss and the native Grenade Prediction option, then hold a
 grenade while strafing. Compare the predicted first bounce with the actual
-throw in each direction. Repeat from rest. The host queues one-time milestones
-in memory during grenade handling. Switch to a non-grenade weapon or disable
+throw in each direction. Repeat from rest. Jump while holding W+A, then
+W+D, and watch the line through the apex. Check that the line follows a
+mouse turn immediately and that the scheduled throw uses the live movement.
+
+The host queues one-time milestones in memory during grenade handling.
+Switch to a non-grenade weapon or disable
 the feature to flush them. Periodic totals also wait for a safe command.
 When jumping with a grenade held,
 `held_unchanged` should increase while `scheduled` and `corrected` stay

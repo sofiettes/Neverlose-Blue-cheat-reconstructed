@@ -1,4 +1,5 @@
 #include "auto_throw.hpp"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
@@ -124,6 +125,25 @@ void freshness() {
     check(!stale.evaluate(), "invalid strength");
 }
 
+void release_strength() {
+    constexpr unsigned moving = 1u << 3;
+    for (float tick : {1.f/64, 1.f/128}) {
+        const float step = 1.3f * tick;
+        check(ReleaseStrength(.5f, Primary | moving, tick) == .5f + step, "primary ramp");
+        check(ReleaseStrength(.5f, Secondary | moving, tick) == .5f - step, "secondary ramp");
+        check(ReleaseStrength(.25f, Attacks, tick) == .25f + step, "mixed ramp from below");
+        check(ReleaseStrength(.75f, Attacks, tick) == .75f - step, "mixed ramp from above");
+        check(ReleaseStrength(.995f, Primary, tick) == 1.f, "primary overshoot");
+        check(ReleaseStrength(.005f, Secondary, tick) == 0.f, "secondary overshoot");
+        check(ReleaseStrength(.505f, Attacks, tick) == .5f, "mixed overshoot");
+        check(ReleaseStrength(.25f, moving, tick) == .25f, "unpressed throw changed strength");
+    }
+    for (float bad : {invalid, 0.f, -.01f, .1f, std::numeric_limits<float>::infinity()})
+        check(ReleaseStrength(.25f, Primary, bad) == .25f, "invalid tick changed strength");
+    for (float bad : {invalid, -.01f, 1.01f, std::numeric_limits<float>::infinity()})
+        check(std::isnan(ReleaseStrength(bad, Primary, 1.f/64)), "invalid strength authorized a launch");
+}
+
 void target_and_power() {
     Throw t;
     check(!t.evaluate(false), "ineligible enemy");
@@ -199,6 +219,7 @@ void lifetime() {
 int main() {
     thresholds();
     freshness();
+    release_strength();
     target_and_power();
     lifetime();
     std::printf("Passed %d Auto Throw checks\n", checks);

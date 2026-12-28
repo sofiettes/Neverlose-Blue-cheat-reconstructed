@@ -56,12 +56,22 @@ class HeldTrajectory {
 public:
     void reset() noexcept { *this = {}; }
 
-    ThrowAngles update(const StraightThrowInput& input, ThrowAngles exact, double seconds) noexcept;
+    ThrowAngles update(const StraightThrowInput& input, ThrowAngles exact, double seconds,
+                       bool airborne = false) noexcept;
+
+    // When air acceleration alternates, the display needs the net launch
+    // from one consistent motion sample, including its inherited velocity.
+    std::optional<StraightThrowInput::Velocity> centered_launch() const noexcept { return launch_; }
 
 private:
+    using Velocity = StraightThrowInput::Velocity;
+    void track_strafe(const StraightThrowInput& input, bool follow) noexcept;
     std::optional<double> previous_;
     StraightThrowInput last_{};
     double speed_{};
+    bool airborne_{};
+    Velocity step_{};
+    std::optional<Velocity> swing_, launch_;
 };
 
 // One instance per session. Only the relative first-person pose is filtered.

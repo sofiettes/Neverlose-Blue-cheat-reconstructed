@@ -43,6 +43,7 @@ struct Snapshot {
     float throw_time{};
     int grenade_id{};
     bool pin_pulled{};
+    bool airborne{}; // Only true with a readable, clear FL_ONGROUND flag.
 };
 
 struct PlayerMotion {

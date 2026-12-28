@@ -29,8 +29,10 @@ handling described in [CALLBACKS.md](CALLBACKS.md). Its isolated tests cover
 immediate release, camera restoration, current mouse input and context changes.
 The playable predictor uses the instantaneous release solver directly. The
 optional model filter has no effect on the trajectory. The playable host
-separately eases small speed changes along the held preview's launch direction
-and clears that display state at release.
+separately eases small speed changes along the held preview's launch direction.
+During alternating air strafes it centers the held line using the same
+horizontal velocity for correction and inherited motion. A scheduled
+release clears that display state and uses the current command.
 
 `game_bindings.hpp` adds a snapshot reader for named receive properties and
 the supplied weapon-info layout. [GAME_BINDINGS.md](GAME_BINDINGS.md) describes

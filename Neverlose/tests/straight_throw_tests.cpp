@@ -398,6 +398,75 @@ void held_trajectory() {
     check(line.update(input, solve(), 6.001) == input.command, "stationary lineup moved");
 }
 
+void airborne_trajectory() {
+    auto input = sample();
+    fc::HeldTrajectory line;
+    double time = 0;
+    auto update = [&](bool airborne = true) {
+        const auto exact = fc::calculate_straight_throw(input)->command;
+        const auto shown = line.update(input, exact, time, airborne);
+        const auto centered = line.centered_launch();
+        if (centered)
+            check(shown == exact, "applied an angle filter to the centered launch");
+        return centered;
+    };
+    for (int rate : {64, 128})
+        for (int frames : {1, 3, 5})
+            for (float side : {-1.f, 1.f}) {
+                line.reset();
+                input.correction_percent = 100;
+                for (int tick = 0; tick < rate / 2; ++tick) {
+                    const float swing = tick % 2 ? 10.f : -10.f;
+                    input.velocity = {175.f + swing, side * (165.f - swing),
+                                      200.f - 800.f * tick / rate};
+                    for (int frame = 0; frame < frames; ++frame) {
+                        time += 1.0 / (rate * frames);
+                        input.command = {-13.f, std::remainder(179.f + float(40 * time), 360.f), 2.f};
+                        const auto shown = update();
+                        if (tick < 2) {
+                            check(!shown, "a single strafe step triggered centering");
+                            continue;
+                        }
+                        auto middle = input;
+                        middle.velocity.x = 175;
+                        middle.velocity.y = side * 165;
+                        const auto expected =
+                            fc::launch_velocity(middle, fc::calculate_straight_throw(middle)->command);
+                        check(shown && std::hypot(shown->x - expected.x, shown->y - expected.y,
+                                                  shown->z - expected.z) < .001f,
+                              "air preview lagged mouse motion or vertical acceleration");
+                    }
+                }
+                check(!update(false), "landing retained air smoothing");
+            }
+
+    auto prime = [&] {
+        line.reset();
+        input = sample();
+        for (float x : {155.f, 185.f, 155.f}) {
+            input.velocity = {x, 340.f - x, 80.f};
+            time += .015;
+            update();
+        }
+        check(line.centered_launch().has_value(), "alternating strafe was missed");
+    };
+    prime();
+    input.velocity = {120, 210, 67.5f};
+    check(!update(), "continued acceleration retained a stale midpoint");
+    prime();
+    input.velocity.y *= -1;
+    check(!update(), "a real reversal retained air smoothing");
+    prime();
+    input.strength = .5f;
+    check(!update(), "power change retained air smoothing");
+    prime();
+    input.correction_percent = 0;
+    check(!update(), "disabled correction retained air smoothing");
+    prime();
+    time += .1;
+    check(!update(), "stale air smoothing survived a frame gap");
+}
+
 void presentation() {
     fc::MockEngine engine;
     fc::MockScripts scripts;
@@ -761,6 +830,7 @@ int main() {
         underhand_strafing();
         correction_strength();
         held_trajectory();
+        airborne_trajectory();
         presentation();
         moving_preview();
         lifecycle();

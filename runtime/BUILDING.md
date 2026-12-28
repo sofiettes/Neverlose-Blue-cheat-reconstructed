@@ -42,9 +42,9 @@ pinned Detours source is available in
 Keep `NeverloseLauncher.exe`, `neverlose-server.exe`, `neverlose.dll`, and
 `injector.exe` together in the runtime directory.
 
-## Native 2.0.1 components
+## Native 2.0.2 components
 
-The 2.0.1 grenade and scoreboard features have independent source-only
+The 2.0.2 grenade and scoreboard features have independent source-only
 builds. From the repository root, use CMake 3.24 or newer, Visual Studio 2022
 C++ tools, a Windows SDK and Node.js:
 

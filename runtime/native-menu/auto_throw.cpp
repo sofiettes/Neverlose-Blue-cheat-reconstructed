@@ -1,7 +1,23 @@
 #include "auto_throw.hpp"
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace nl_supertoss::auto_throw {
+namespace {
+float TargetStrength(unsigned buttons) noexcept {
+    const unsigned attack = buttons & Attacks;
+    return attack == Primary ? 1.f : attack == Secondary ? 0.f : .5f;
+}
+}
+
+float ReleaseStrength(float current, unsigned buttons, float interval) noexcept {
+    if (!(current >= 0.f && current <= 1.f)) return std::numeric_limits<float>::quiet_NaN();
+    if (!(buttons & Attacks) || !ValidTickInterval(interval)) return current;
+    const float step = 1.3f * interval;
+    return std::clamp(TargetStrength(buttons), current - step, current + step);
+}
+
 bool EnabledFor(const AutoThrowSettings& settings, int grenade) noexcept {
     if (!settings.enabled) return false;
     if (grenade == HE) return settings.damage > 0 && settings.damage <= 100;
@@ -26,8 +42,7 @@ Decision CheckPreview(const Input& in, const Prediction& hit) noexcept {
         hit.command <= 0 || hit.command > in.command || in.command - hit.command > 6 ||
         a.weapon != b.weapon || a.player != b.player || a.grenade != b.grenade ||
         a.correction != b.correction) return Decision::Stale;
-    const auto buttons = in.buttons & Attacks;
-    const float power = buttons == Primary ? 1.f : buttons == Secondary ? 0.f : 0.5f;
+    const float power = TargetStrength(in.buttons);
     // Wait for right-click and mixed throws to settle. Never use a preview
     // from a different power, a fast turn, or the other side of a jump.
     const float dx = a.vx - b.vx, dy = a.vy - b.vy, dz = a.vz - b.vz;

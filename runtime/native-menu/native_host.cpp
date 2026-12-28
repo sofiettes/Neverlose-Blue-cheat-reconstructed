@@ -29,9 +29,8 @@ static_assert(sizeof(Command) == 0x30);
 static_assert(offsetof(Command, angles) == 0x0C && offsetof(Command, forward) == 0x24);
 static_assert(sizeof(fc::ThrowAngles) == 12);
 
-// The original routine copies the input angles, then runs grenade_override_view,
-// computes the launch velocity and traces the initial release point. All other
-// arguments and the resulting native path stay with the original predictor.
+// The original routine copies the input angles, runs grenade_override_view,
+// traces the release point and returns the velocity used to draw the path.
 using Prediction = void(__thiscall*)(void*, void*, const fc::ThrowAngles*, const void*, void*);
 NativeRuntime runtime;
 SRWLOCK state_lock = SRWLOCK_INIT;
@@ -345,10 +344,10 @@ auto_throw::Point Launch(const fc::StraightThrowInput& input, fc::ThrowAngles ap
     return {v.x, v.y, v.z};
 }
 
-bool CurrentMotion(const Snapshot& sample, const auto_throw::Aim& aim,
-                   int target, auto_throw::MotionFrame& frame) {
+bool CurrentMotion(const Snapshot& sample, const auto_throw::Input& command,
+                   const auto_throw::Prediction& hit, auto_throw::MotionFrame& frame) {
     PlayerMotion local{}, other{};
-    if (!runtime.Motion(sample.player_id, target, other)) return false;
+    if (!runtime.Motion(sample.player_id, hit.target, other)) return false;
     frame.identity = other.identity;
     frame.target = {other.x,other.y,other.z};
     frame.velocity = {other.vx,other.vy,other.vz};
@@ -358,7 +357,10 @@ bool CurrentMotion(const Snapshot& sample, const auto_throw::Aim& aim,
     frame.airborne = other.ground_known && !other.grounded;
     frame.origin_known = runtime.Motion(sample.player_id, 0, local);
     frame.origin = {local.x,local.y,local.z};
+    // Predict the next command's power independently of held-line smoothing.
+    const auto& aim = command.aim;
     auto exact = sample.input;
+    exact.strength = auto_throw::ReleaseStrength(exact.strength, command.buttons, hit.flight.interval);
     exact.command = exact.camera = {aim.pitch, aim.yaw, 0};
     exact.correction_percent = aim.correction;
     const auto solved = fc::calculate_straight_throw(exact);
@@ -396,7 +398,7 @@ void AutoCommand(CommandWork& work, const AutoThrowSettings& settings, const Sna
     const auto& hit = automatic.result;
     auto_throw::MotionFrame frame{};
     const bool enemy = (buttons & auto_throw::Attacks) && auto_throw::Qualifies(settings, hit) &&
-        CurrentMotion(sample, automatic.command.aim, hit.target, frame);
+        CurrentMotion(sample, automatic.command, hit, frame);
     if (automatic.gate.Evaluate(settings, automatic.command, hit, enemy, &frame)) {
         buttons &= ~auto_throw::Attacks;
         std::memcpy(address, &buttons, sizeof(buttons));
@@ -556,6 +558,9 @@ struct PredictionWork {
     fc::ThrowAngles solved{};
     bool changed{};
     void* predictor{};
+    void* velocity{};
+    auto_throw::Point expected{};
+    std::optional<fc::StraightThrowInput::Velocity> centered;
 };
 
 // Associate the result with what was actually sent to this trajectory
@@ -646,14 +651,16 @@ void PreparePrediction(void* pointer) {
         }
         work.solved = result->command;
     }
-    if (release.throw_time == 0 && snapshot->throw_time == 0) {
+    if (release.throw_time != 0 || snapshot->throw_time != 0) {
+        held_line.reset();
+    } else if (work.predictor) {
         using Clock = std::chrono::steady_clock;
         const double seconds = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
-        const auto displayed = held_line.update(snapshot->input, work.solved, seconds);
+        const auto displayed = held_line.update(snapshot->input, work.solved, seconds, snapshot->airborne);
+        work.centered = held_line.centered_launch();
+        if (work.centered) work.expected = Launch(snapshot->input, displayed);
         if (displayed != work.solved) ++counts.blended;
         work.solved = displayed;
-    } else {
-        held_line.reset();
     }
     if (local && std::isfinite(camera.roll))
         ArmPreview(work, *snapshot, work.solved, snapshot->input.correction_percent);
@@ -668,10 +675,30 @@ void PreparePrediction(void* pointer) {
     counts.prediction_state = match ? "matched command" : "refreshed inputs";
 }
 
+// Changing just the angle would add the current strafe back to a launch
+// solved for the midpoint. Only adjust the local preview's returned vector
+// when the native result still matches the unedited launch.
+void CenterPreview(void* pointer) {
+    const auto& work = *static_cast<const PredictionWork*>(pointer);
+    auto_throw::Point actual{};
+    if (!Read(work.velocity, &actual, sizeof(actual))) return;
+    const auto error = actual - work.expected;
+    const auto& v = *work.centered;
+    const auto_throw::Point centered{v.x, v.y, v.z};
+    const auto change = centered - actual;
+    if (!(std::hypot(error.x, error.y, error.z) < .125f &&
+          std::hypot(change.x, change.y, change.z) <= 40.f)) return;
+    std::memcpy(work.velocity, &centered, sizeof(centered));
+    if (automatic.predictor == work.predictor)
+        automatic.preview.flight.launch = centered;
+    ++counts.blended;
+}
+
 void __fastcall OnPrediction(void* self, void*, void* velocity, const fc::ThrowAngles* camera,
                              const void* player, void* state) {
     Once(Event::Prediction, "SuperToss native grenade prediction entered");
     PredictionWork work{camera, player};
+    work.velocity = velocity;
     if (self == state) work.predictor = self;
     const bool changed = self && velocity && camera && player && state &&
                          Locked(&PreparePrediction, &work) && work.changed;
@@ -680,6 +707,7 @@ void __fastcall OnPrediction(void* self, void*, void* velocity, const fc::ThrowA
     // script events. The temporary input exists only for this invocation.
     reinterpret_cast<Prediction>(original_prediction)(self, velocity,
         changed ? &work.solved : camera, player, state);
+    if (changed && work.centered) Locked(&CenterPreview, &work);
     if (changed) Once(Event::Completed, "SuperToss native trajectory returned after angle correction");
 }
 

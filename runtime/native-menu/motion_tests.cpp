@@ -108,7 +108,7 @@ void fresh_launch_checks() {
                         t.frame.velocity.y = lateral + relative;
                         t.frame.target = t.hit.flight.endpoint + Point{0.f,110.f,kind == HE ? -36.f : 0.f};
                         t.hit.value = kind == HE ? 35.f : 110.f*110.f;
-                        const float separation = 110.f + .1f*relative;
+                        const float separation = 110.f + (7.f*tick)*relative;
                         const float predicted = 35.f*std::exp((110.f*110.f - separation*separation)*4.5f/(350.f*350.f));
                         const bool should_release = kind == HE ? predicted >= 30.f : separation <= 120.f;
                         check(t.evaluate() == should_release, "one-command movement check disagrees with expected margin");
@@ -137,6 +137,45 @@ void fresh_launch_checks() {
     blocked([](Trial& t){ t.frame.identity = 0; }, Decision::Tracking);
     blocked([](Trial& t){ t.hit.aim.vy = -60.f; t.input.aim.vy = 60.f; }, Decision::Motion);
     std::printf("Fresh previews: %d within margin released, %d projected shortfalls held\n",releases,holds);
+}
+
+void fire_height() {
+    for (int kind : {Molotov, Incendiary}) {
+        for (float height : {-20.25f, -20.f, 127.75f, 128.f}) {
+            for (bool fresh : {false, true}) {
+                Trial t(kind);
+                t.settings.radius = 175;
+                t.frame.target = t.hit.flight.endpoint - Point{0.f, 0.f, height};
+                t.hit.value = height * height;
+                if (fresh) t.hit.completed = t.input.time - 4;
+                else {
+                    check(!t.evaluate(), "fire height skipped confirmation");
+                    t.advance();
+                }
+                check(t.evaluate() == (height >= -20.f && height < 128.f),
+                      "fire landing height relative to target was misclassified");
+            }
+        }
+    }
+    Trial he;
+    he.hit.completed = he.input.time - 4;
+    he.frame.target.z = he.hit.flight.endpoint.z + 24.f;
+    check(he.evaluate(), "HE inherited the fire height limit");
+}
+
+void release_delay() {
+    // At 128 units/s the first tick past 100 ms moves the target 14 units
+    // at 64 Hz and 13 units at 128 Hz. Test either side of the fire radius.
+    for (int rate : {64, 128}) {
+        for (float extra : {0.f, .125f}) {
+            Trial t(Molotov);
+            t.hit.flight.interval = 1.f / rate;
+            t.hit.completed = t.input.time - 4;
+            t.frame.velocity.x = 128.f;
+            t.target_at((rate == 64 ? 106.f : 107.f) + extra);
+            check(t.evaluate() == (extra == 0.f), "release delay missed the first tick past 100 ms");
+        }
+    }
 }
 
 void confirmation() {
@@ -515,9 +554,10 @@ void rotated_strafe_sweep() {
                                 // Independent horizontal range at full correction.
                                 const float inherited = 1.25f * current;
                                 const float net = std::sqrt(675.f*675.f - inherited*inherited);
-                                const Point landing = t.frame.origin + front*(net*path.seconds) + side*(current*.1f);
+                                const float delay = interval == tick ? 7.f/64 : 13.f/128;
+                                const Point landing = t.frame.origin + front*(net*path.seconds) + side*(current*delay);
                                 bool safe = true;
-                                for (float horizon : {.18f,path.seconds+.1f}) {
+                                for (float horizon : {.18f,path.seconds+delay}) {
                                     const float result = score(t.frame.target + t.frame.velocity*horizon - landing);
                                     safe &= kind == HE ? result >= 35.f : result <= 120.f*120.f;
                                 }
@@ -555,7 +595,8 @@ void crossing_sweep() {
                                 }
                                 check(Qualifies(t.settings,t.hit), "sweep expected a native candidate");
                                 released = t.evaluate();
-                                const float future = distance + speed * (seconds + .1f) - strafe * .1f;
+                                const float delay = interval == tick ? 7.f/64 : 13.f/128;
+                                const float future = distance + speed * (seconds + delay) - strafe * delay;
                                 const float damage = 99.f * std::exp(-.5f*std::pow(future*3.f/350.f,2.f));
                                 const bool escaped = kind == HE ? damage < 30.f : std::abs(future)>120.f;
                                 if (escaped) {
@@ -620,6 +661,8 @@ void launch_model() {
 int main() {
     brief_openings();
     fresh_launch_checks();
+    fire_height();
+    release_delay();
     confirmation();
     forecast();
     invalidation();

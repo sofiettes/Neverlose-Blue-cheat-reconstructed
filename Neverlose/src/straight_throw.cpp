@@ -241,8 +241,51 @@ std::optional<StraightThrowResult> calculate_straight_throw(const StraightThrowI
                                preserve_movement(input.movement, yaw_change)};
 }
 
-ThrowAngles HeldTrajectory::update(const StraightThrowInput& input, ThrowAngles exact,
-                                   double seconds) noexcept {
+void HeldTrajectory::track_strafe(const StraightThrowInput& input, bool follow) noexcept {
+    launch_.reset();
+    const auto& v = input.velocity;
+    const auto& before = last_.velocity;
+    const float dx = v.x - before.x, dy = v.y - before.y;
+    const float step2 = dx * dx + dy * dy;
+    if (!follow || step2 > 64.f * 64.f || std::abs(v.z - before.z) > 40.f ||
+        v.x * v.x + v.y * v.y < step2) {
+        step_ = {};
+        swing_.reset();
+        return;
+    }
+
+    // Observe movement updates, not render calls. A-B-A returns close to
+    // the starting velocity in two steps, unlike a sustained turn or stop.
+    if (step2 > 0 || v.z != before.z) {
+        const float net_x = dx + step_.x, net_y = dy + step_.y;
+        const float prior2 = step_.x * step_.x + step_.y * step_.y;
+        if (step2 >= 1.f && net_x * net_x + net_y * net_y <= .25f * std::min(step2, prior2)) {
+            // The steps are drift + 2*swing and drift - 2*swing. Their
+            // difference isolates the oscillation without delaying drift.
+            // Reverse the previous swing before following its new size.
+            const float x = .25f * (dx - step_.x), y = .25f * (dy - step_.y);
+            if (swing_) {
+                swing_->x = std::lerp(-swing_->x, x, .2f);
+                swing_->y = std::lerp(-swing_->y, y, .2f);
+            } else {
+                swing_ = Velocity{x, y, 0};
+            }
+        } else {
+            swing_.reset();
+        }
+        step_ = {dx, dy, 0};
+    }
+    if (!swing_)
+        return;
+    auto display = input;
+    display.velocity.x -= swing_->x;
+    display.velocity.y -= swing_->y;
+    if (const auto solved = calculate_straight_throw(display))
+        launch_ = launch_velocity(display, solved->command);
+}
+
+ThrowAngles HeldTrajectory::update(const StraightThrowInput& input, ThrowAngles exact, double seconds,
+                                   bool airborne) noexcept {
     if (!std::isfinite(seconds) || exact == input.command || std::abs(exact.pitch) >= 88.0f) {
         reset();
         return exact;
@@ -262,11 +305,15 @@ ThrowAngles HeldTrajectory::update(const StraightThrowInput& input, ThrowAngles 
     const double rz = z + inherited_speed * v.z;
     const double speed = std::sqrt(rx * rx + ry * ry + rz * rz);
     const double dt = seconds - previous_.value_or(seconds);
-    const bool follow =
-        previous_ && dt >= 0.0 && dt < 0.04 && speed > 1.0 &&
+    const bool continuous =
+        previous_ && dt >= 0.0 && dt < 0.04 && speed > 1.0 && airborne == airborne_ &&
         input.correction_percent == last_.correction_percent && input.strength == last_.strength &&
-        input.throw_velocity == last_.throw_velocity &&
-        std::abs(input.command.pitch - last_.command.pitch) < 1.0 &&
+        input.throw_velocity == last_.throw_velocity;
+    if (airborne || airborne_)
+        track_strafe(input, continuous);
+    airborne_ = airborne;
+    const bool follow =
+        continuous && !launch_ && std::abs(input.command.pitch - last_.command.pitch) < 1.0 &&
         std::abs(std::remainder(input.command.yaw - last_.command.yaw, 360.0)) < 1.0 &&
         std::hypot(v.x - last_.velocity.x, v.y - last_.velocity.y, v.z - last_.velocity.z) < 16.0;
     previous_ = seconds;

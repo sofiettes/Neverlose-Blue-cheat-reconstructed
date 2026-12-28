@@ -12,6 +12,11 @@ struct AutoThrowSettings {
 namespace auto_throw {
 constexpr unsigned Primary = 1u, Secondary = 1u << 11, Attacks = Primary | Secondary;
 constexpr int HE = 44, Molotov = 46, Incendiary = 48;
+constexpr bool ValidTickInterval(float interval) noexcept {
+    return interval >= .003f && interval <= .05f;
+}
+// One tick of strength adjustment before release, for launch prediction only.
+float ReleaseStrength(float current, unsigned buttons, float interval) noexcept;
 struct Aim {
     std::uintptr_t player{}, weapon{};
     int grenade{};

@@ -2349,7 +2349,7 @@
 +}
 --- /dev/null
 +++ b/neverlose/supertoss/throw_motion.cpp
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,220 @@
 +#include "auto_throw.hpp"
 +#include <algorithm>
 +#include <cmath>
@@ -2402,7 +2402,7 @@
 +                              const Prediction& hit, const MotionFrame& frame, bool preview_motion) noexcept {
 +    const auto& path = hit.flight;
 +    const auto reject = [this](Decision reason) { Clear(); return reason; };
-+    if (!(path.seconds > 0.f && path.seconds < 8.f && path.interval >= 0.003f && path.interval <= 0.05f) ||
++    if (!(path.seconds > 0.f && path.seconds < 8.f && ValidTickInterval(path.interval)) ||
 +        !Valid(path.endpoint, 65536.f) || path.collisions < 0 || path.collisions > 1024)
 +        return reject(Decision::Path);
 +    if (!frame.identity || !Valid(frame.target, 65536.f) ||
@@ -2445,11 +2445,14 @@
 +    if (a.grenade == HE) {
 +        separation.z += 36.f;
 +        if (Length(separation) > 390.f) return reject(Decision::Tracking);
-+    } else if (Length(separation) > settings.radius + 40.f) {
-+        return reject(Decision::Tracking);
++    } else {
++        const float height = path.endpoint.z - frame.target.z;
++        if (height < -20.f || height >= 128.f || Length(separation) > settings.radius + 40.f)
++            return reject(Decision::Tracking);
 +    }
 +
-+    constexpr float delay = .1f;
++    // The grenade leaves on the first simulation tick after the throw timer.
++    const float delay = (std::floor(.1f / path.interval) + 1.f) * path.interval;
 +    // A just-completed trace already accounts for this aim and all of its
 +    // bounces. Comparing it to a different aim can discard the only hit.
 +    // For a matching launch, check movement over button-up latency only.
@@ -2569,11 +2572,27 @@
 +}
 --- /dev/null
 +++ b/neverlose/supertoss/auto_throw.cpp
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,93 @@
 +#include "auto_throw.hpp"
++#include <algorithm>
 +#include <cmath>
++#include <limits>
 +
 +namespace nl_supertoss::auto_throw {
++namespace {
++float TargetStrength(unsigned buttons) noexcept {
++    const unsigned attack = buttons & Attacks;
++    return attack == Primary ? 1.f : attack == Secondary ? 0.f : .5f;
++}
++}
++
++float ReleaseStrength(float current, unsigned buttons, float interval) noexcept {
++    if (!(current >= 0.f && current <= 1.f)) return std::numeric_limits<float>::quiet_NaN();
++    if (!(buttons & Attacks) || !ValidTickInterval(interval)) return current;
++    const float step = 1.3f * interval;
++    return std::clamp(TargetStrength(buttons), current - step, current + step);
++}
++
 +bool EnabledFor(const AutoThrowSettings& settings, int grenade) noexcept {
 +    if (!settings.enabled) return false;
 +    if (grenade == HE) return settings.damage > 0 && settings.damage <= 100;
@@ -2598,8 +2617,7 @@
 +        hit.command <= 0 || hit.command > in.command || in.command - hit.command > 6 ||
 +        a.weapon != b.weapon || a.player != b.player || a.grenade != b.grenade ||
 +        a.correction != b.correction) return Decision::Stale;
-+    const auto buttons = in.buttons & Attacks;
-+    const float power = buttons == Primary ? 1.f : buttons == Secondary ? 0.f : 0.5f;
++    const float power = TargetStrength(in.buttons);
 +    // Wait for right-click and mixed throws to settle. Never use a preview
 +    // from a different power, a fast turn, or the other side of a jump.
 +    const float dx = a.vx - b.vx, dy = a.vy - b.vy, dz = a.vz - b.vz;
@@ -2650,7 +2668,7 @@
 +}
 --- /dev/null
 +++ b/neverlose/supertoss/auto_throw.hpp
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,101 @@
 +#pragma once
 +#include <cstdint>
 +
@@ -2665,6 +2683,11 @@
 +namespace auto_throw {
 +constexpr unsigned Primary = 1u, Secondary = 1u << 11, Attacks = Primary | Secondary;
 +constexpr int HE = 44, Molotov = 46, Incendiary = 48;
++constexpr bool ValidTickInterval(float interval) noexcept {
++    return interval >= .003f && interval <= .05f;
++}
++// One tick of strength adjustment before release, for launch prediction only.
++float ReleaseStrength(float current, unsigned buttons, float interval) noexcept;
 +struct Aim {
 +    std::uintptr_t player{}, weapon{};
 +    int grenade{};
@@ -3140,7 +3163,7 @@
 +} // namespace nl_supertoss::correction
 --- /dev/null
 +++ b/neverlose/supertoss/game_bindings.cpp
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,292 @@
 +#include "game_bindings.hpp"
 +#include <array>
 +#include <cmath>
@@ -3427,13 +3450,15 @@
 +    snapshot.grenade_id = definition;
 +    uint8_t pin{};
 +    snapshot.pin_pulled = pin_ && Copy(at(weapon, *pin_), &pin, sizeof(pin)) && pin == 1;
++    uint32_t flags{};
++    snapshot.airborne = flags_ && Copy(at(player, *flags_), &flags, sizeof(flags)) && !(flags & 1u);
 +    return snapshot;
 +}
 +
 +} // namespace nl_supertoss
 --- /dev/null
 +++ b/neverlose/supertoss/game_bindings.hpp
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,107 @@
 +#pragma once
 +
 +#include "fc/straight_throw.hpp"
@@ -3479,6 +3504,7 @@
 +    float throw_time{};
 +    int grenade_id{};
 +    bool pin_pulled{};
++    bool airborne{}; // Only true with a readable, clear FL_ONGROUND flag.
 +};
 +
 +struct PlayerMotion {
@@ -3542,7 +3568,7 @@
 +} // namespace nl_supertoss
 --- /dev/null
 +++ b/neverlose/supertoss/include/fc/straight_throw.hpp
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,91 @@
 +#pragma once
 +
 +#include <optional>
@@ -3596,11 +3622,20 @@
 +class HeldTrajectory {
 +public:
 +    void reset() noexcept { *this = {}; }
-+    ThrowAngles update(const StraightThrowInput& input, ThrowAngles exact, double seconds) noexcept;
++    ThrowAngles update(const StraightThrowInput& input, ThrowAngles exact, double seconds,
++                       bool airborne = false) noexcept;
++    // When air acceleration alternates, the display needs the net launch
++    // from one consistent motion sample, including its inherited velocity.
++    std::optional<StraightThrowInput::Velocity> centered_launch() const noexcept { return launch_; }
 +private:
++    using Velocity = StraightThrowInput::Velocity;
++    void track_strafe(const StraightThrowInput& input, bool follow) noexcept;
 +    std::optional<double> previous_;
 +    StraightThrowInput last_{};
 +    double speed_{};
++    bool airborne_{};
++    Velocity step_{};
++    std::optional<Velocity> swing_, launch_;
 +};
 +
 +// One instance per session. Only the relative first-person pose is filtered.
@@ -3627,7 +3662,7 @@
 +} // namespace fc
 --- /dev/null
 +++ b/neverlose/supertoss/native_host.cpp
-@@ -0,0 +1,771 @@
+@@ -0,0 +1,799 @@
 +#define WIN32_LEAN_AND_MEAN
 +#define NOMINMAX
 +#include "native_host.hpp"
@@ -3659,9 +3694,8 @@
 +static_assert(offsetof(Command, angles) == 0x0C && offsetof(Command, forward) == 0x24);
 +static_assert(sizeof(fc::ThrowAngles) == 12);
 +
-+// The original routine copies the input angles, then runs grenade_override_view,
-+// computes the launch velocity and traces the initial release point. All other
-+// arguments and the resulting native path stay with the original predictor.
++// The original routine copies the input angles, runs grenade_override_view,
++// traces the release point and returns the velocity used to draw the path.
 +using Prediction = void(__thiscall*)(void*, void*, const fc::ThrowAngles*, const void*, void*);
 +NativeRuntime runtime;
 +SRWLOCK state_lock = SRWLOCK_INIT;
@@ -3975,10 +4009,10 @@
 +    return {v.x, v.y, v.z};
 +}
 +
-+bool CurrentMotion(const Snapshot& sample, const auto_throw::Aim& aim,
-+                   int target, auto_throw::MotionFrame& frame) {
++bool CurrentMotion(const Snapshot& sample, const auto_throw::Input& command,
++                   const auto_throw::Prediction& hit, auto_throw::MotionFrame& frame) {
 +    PlayerMotion local{}, other{};
-+    if (!runtime.Motion(sample.player_id, target, other)) return false;
++    if (!runtime.Motion(sample.player_id, hit.target, other)) return false;
 +    frame.identity = other.identity;
 +    frame.target = {other.x,other.y,other.z};
 +    frame.velocity = {other.vx,other.vy,other.vz};
@@ -3988,7 +4022,10 @@
 +    frame.airborne = other.ground_known && !other.grounded;
 +    frame.origin_known = runtime.Motion(sample.player_id, 0, local);
 +    frame.origin = {local.x,local.y,local.z};
++    // Predict the next command's power independently of held-line smoothing.
++    const auto& aim = command.aim;
 +    auto exact = sample.input;
++    exact.strength = auto_throw::ReleaseStrength(exact.strength, command.buttons, hit.flight.interval);
 +    exact.command = exact.camera = {aim.pitch, aim.yaw, 0};
 +    exact.correction_percent = aim.correction;
 +    const auto solved = fc::calculate_straight_throw(exact);
@@ -4026,7 +4063,7 @@
 +    const auto& hit = automatic.result;
 +    auto_throw::MotionFrame frame{};
 +    const bool enemy = (buttons & auto_throw::Attacks) && auto_throw::Qualifies(settings, hit) &&
-+        CurrentMotion(sample, automatic.command.aim, hit.target, frame);
++        CurrentMotion(sample, automatic.command, hit, frame);
 +    if (automatic.gate.Evaluate(settings, automatic.command, hit, enemy, &frame)) {
 +        buttons &= ~auto_throw::Attacks;
 +        std::memcpy(address, &buttons, sizeof(buttons));
@@ -4186,6 +4223,9 @@
 +    fc::ThrowAngles solved{};
 +    bool changed{};
 +    void* predictor{};
++    void* velocity{};
++    auto_throw::Point expected{};
++    std::optional<fc::StraightThrowInput::Velocity> centered;
 +};
 +
 +// Associate the result with what was actually sent to this trajectory
@@ -4276,14 +4316,16 @@
 +        }
 +        work.solved = result->command;
 +    }
-+    if (release.throw_time == 0 && snapshot->throw_time == 0) {
++    if (release.throw_time != 0 || snapshot->throw_time != 0) {
++        held_line.reset();
++    } else if (work.predictor) {
 +        using Clock = std::chrono::steady_clock;
 +        const double seconds = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
-+        const auto displayed = held_line.update(snapshot->input, work.solved, seconds);
++        const auto displayed = held_line.update(snapshot->input, work.solved, seconds, snapshot->airborne);
++        work.centered = held_line.centered_launch();
++        if (work.centered) work.expected = Launch(snapshot->input, displayed);
 +        if (displayed != work.solved) ++counts.blended;
 +        work.solved = displayed;
-+    } else {
-+        held_line.reset();
 +    }
 +    if (local && std::isfinite(camera.roll))
 +        ArmPreview(work, *snapshot, work.solved, snapshot->input.correction_percent);
@@ -4298,10 +4340,30 @@
 +    counts.prediction_state = match ? "matched command" : "refreshed inputs";
 +}
 +
++// Changing just the angle would add the current strafe back to a launch
++// solved for the midpoint. Only adjust the local preview's returned vector
++// when the native result still matches the unedited launch.
++void CenterPreview(void* pointer) {
++    const auto& work = *static_cast<const PredictionWork*>(pointer);
++    auto_throw::Point actual{};
++    if (!Read(work.velocity, &actual, sizeof(actual))) return;
++    const auto error = actual - work.expected;
++    const auto& v = *work.centered;
++    const auto_throw::Point centered{v.x, v.y, v.z};
++    const auto change = centered - actual;
++    if (!(std::hypot(error.x, error.y, error.z) < .125f &&
++          std::hypot(change.x, change.y, change.z) <= 40.f)) return;
++    std::memcpy(work.velocity, &centered, sizeof(centered));
++    if (automatic.predictor == work.predictor)
++        automatic.preview.flight.launch = centered;
++    ++counts.blended;
++}
++
 +void __fastcall OnPrediction(void* self, void*, void* velocity, const fc::ThrowAngles* camera,
 +                             const void* player, void* state) {
 +    Once(Event::Prediction, "SuperToss native grenade prediction entered");
 +    PredictionWork work{camera, player};
++    work.velocity = velocity;
 +    if (self == state) work.predictor = self;
 +    const bool changed = self && velocity && camera && player && state &&
 +                         Locked(&PreparePrediction, &work) && work.changed;
@@ -4310,6 +4372,7 @@
 +    // script events. The temporary input exists only for this invocation.
 +    reinterpret_cast<Prediction>(original_prediction)(self, velocity,
 +        changed ? &work.solved : camera, player, state);
++    if (changed && work.centered) Locked(&CenterPreview, &work);
 +    if (changed) Once(Event::Completed, "SuperToss native trajectory returned after angle correction");
 +}
 +
@@ -4749,7 +4812,7 @@
 +} // namespace nl_supertoss
 --- /dev/null
 +++ b/neverlose/supertoss/straight_throw.cpp
-@@ -0,0 +1,423 @@
+@@ -0,0 +1,469 @@
 +#include "fc/straight_throw.hpp"
 +#include <algorithm>
 +#include <cmath>
@@ -4983,8 +5046,50 @@
 +                               preserve_movement(input.movement, yaw_change)};
 +}
 +
++void HeldTrajectory::track_strafe(const StraightThrowInput& input, bool follow) noexcept {
++    launch_.reset();
++    const auto& v = input.velocity;
++    const auto& before = last_.velocity;
++    const float dx = v.x - before.x, dy = v.y - before.y;
++    const float step2 = dx*dx + dy*dy;
++    if (!follow || step2 > 64.f * 64.f || std::abs(v.z - before.z) > 40.f ||
++        v.x*v.x + v.y*v.y < step2) {
++        step_ = {};
++        swing_.reset();
++        return;
++    }
++
++    // Observe movement updates, not render calls. A-B-A returns close to
++    // the starting velocity in two steps, unlike a sustained turn or stop.
++    if (step2 > 0 || v.z != before.z) {
++        const float net_x = dx + step_.x, net_y = dy + step_.y;
++        const float prior2 = step_.x*step_.x + step_.y*step_.y;
++        if (step2 >= 1.f && net_x*net_x + net_y*net_y <= .25f * std::min(step2, prior2)) {
++            // The steps are drift + 2*swing and drift - 2*swing. Their
++            // difference isolates the oscillation without delaying drift.
++            // Reverse the previous swing before following its new size.
++            const float x = .25f*(dx - step_.x), y = .25f*(dy - step_.y);
++            if (swing_) {
++                swing_->x = std::lerp(-swing_->x, x, .2f);
++                swing_->y = std::lerp(-swing_->y, y, .2f);
++            } else {
++                swing_ = Velocity{x, y, 0};
++            }
++        } else {
++            swing_.reset();
++        }
++        step_ = {dx, dy, 0};
++    }
++    if (!swing_) return;
++    auto display = input;
++    display.velocity.x -= swing_->x;
++    display.velocity.y -= swing_->y;
++    if (const auto solved = calculate_straight_throw(display))
++        launch_ = launch_velocity(display, solved->command);
++}
++
 +ThrowAngles HeldTrajectory::update(const StraightThrowInput& input, ThrowAngles exact,
-+                                   double seconds) noexcept {
++                                   double seconds, bool airborne) noexcept {
 +    if (!std::isfinite(seconds) || exact == input.command || std::abs(exact.pitch) >= 88.0f) {
 +        reset();
 +        return exact;
@@ -5004,9 +5109,13 @@
 +    const double rz = z + inherited_speed * v.z;
 +    const double speed = std::sqrt(rx*rx + ry*ry + rz*rz);
 +    const double dt = seconds - previous_.value_or(seconds);
-+    const bool follow = previous_ && dt >= 0.0 && dt < 0.04 && speed > 1.0 &&
++    const bool continuous = previous_ && dt >= 0.0 && dt < 0.04 && speed > 1.0 &&
++        airborne == airborne_ &&
 +        input.correction_percent == last_.correction_percent &&
-+        input.strength == last_.strength && input.throw_velocity == last_.throw_velocity &&
++        input.strength == last_.strength && input.throw_velocity == last_.throw_velocity;
++    if (airborne || airborne_) track_strafe(input, continuous);
++    airborne_ = airborne;
++    const bool follow = continuous && !launch_ &&
 +        std::abs(input.command.pitch - last_.command.pitch) < 1.0 &&
 +        std::abs(std::remainder(input.command.yaw - last_.command.yaw, 360.0)) < 1.0 &&
 +        std::hypot(v.x - last_.velocity.x, v.y - last_.velocity.y, v.z - last_.velocity.z) < 16.0;

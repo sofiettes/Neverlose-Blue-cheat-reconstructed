@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.0.2
+
+**Auto Throw and SuperToss should both work perfectly now.** I’m taking both features
+out of WIP.
+
+- **SuperToss** — I fixed the preview flickering between two paths when you hold W+A
+  or W+D midair. The line stays centered as you accelerate, and the actual throw still
+  uses your movement at release.
+- **Auto Throw** — I updated release timing and throw power prediction for HE and fire
+  grenades. Molotovs and incendiaries now also check landing height against the
+  target. Your damage and radius settings stay the same.
+
+### Updating from 2.0.1
+
+I packaged the updated DLL in `Neverlose-2.0.2-Windows-Update.zip`. Close the game and
+tools, back up your current DLL, then replace only `neverlose.dll`. Keep your existing
+server, injector, profiles and settings.
+
+All 10 grenade and native menu suites passed in Win32 Debug and Release using
+simulated gameplay.
+
 ## 2.0.1
 
 I packaged the supplied Windows software as `Neverlose-2.0.1-Windows.zip`:
@@ -35,7 +56,7 @@ no additional Lua scripts.
 
 I included the native menu and scoreboard components, the standalone throw
 solver, and the integration patch for the separately supplied FemboyLose host.
-See [component build instructions](runtime/BUILDING.md#native-201-components)
+See [component build instructions](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/blob/v2.0.1-neverlose/runtime/BUILDING.md#native-201-components)
 and [host details](runtime/native-menu/PLAYABLE_BUILD.md).
 
 All 18 isolated component test groups passed in both Debug and Release with

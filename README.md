@@ -17,23 +17,20 @@ show how a one-step change in a quaternion can affect interpolation.
 The [source map](Neverlose/ARCHITECTURE.md#offline-models-and-tests) pairs
 the interfaces with their implementations and tests. The
 [offline build](Neverlose/BUILDING.md#offline-component-tests) runs 48
-checks with synthetic inputs. These source updates leave the 2.0.1 download
-unchanged.
+checks with synthetic inputs.
 
 ## Download
 
-Download `Neverlose-2.0.1-Windows.zip` from
-[release 2.0.1](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/releases/tag/v2.0.1-neverlose).
-Extract the complete `Neverlose` folder, start `neverlose-server.exe`, and
-run `injector.exe` with a supported legacy CS:GO installation. Keep the
-server, DLL and injector together. See the [2.0.1 changelog](CHANGELOG.md)
-for SuperToss, Auto Throw and scoreboard changes.
+[Release 2.0.2](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/releases/tag/v2.0.2-neverlose)
+updates SuperToss and Auto Throw. Both features are out of WIP.
+See the [changelog](CHANGELOG.md#202) for the air-strafe preview and release timing fixes.
 
-Before updating, close the game, launcher and server, back up `nl_cloud`, and
-replace only runtime files. Keep profiles and data links. The release ZIP
-contains only the software and its documentation: no saved configs, extra
-Lua scripts, certificates, logs or backups. The 1.1.4/1.1.5 release pages retain their
-corresponding `-neverlose` source tags and historical snapshots.
+For an existing installation, download `Neverlose-2.0.2-Windows-Update.zip`.
+Close the game and tools, back up your DLL and `nl_cloud`, then replace
+only `neverlose.dll`. Keep the existing server, injector and profiles.
+
+The [2.0.1 release](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/releases/tag/v2.0.1-neverlose)
+has the full Windows package. A supported legacy CS:GO installation is required.
 
 ## Components and build status
 

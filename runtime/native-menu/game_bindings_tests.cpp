@@ -175,6 +175,12 @@ void snapshots() {
     check(fixture.camera_writes == 0, "snapshot acquisition changed the camera");
     check(snapshot->player_id == reinterpret_cast<uintptr_t>(fixture.player.data()) &&
           snapshot->weapon_id == 0xABC123, "snapshot identity omitted handle serial");
+    check(snapshot->airborne, "airborne flag missing from preview snapshot");
+    fixture.unreadable = fixture.player.data() + 0x70;
+    check(!sample().value().airborne, "unknown ground state enabled air smoothing");
+    fixture.unreadable = nullptr;
+    Fixture::store(fixture.player, 0x70, 1u);
+    check(!sample().value().airborne, "grounded preview marked airborne");
     fixture.third = true;
     check(sample()->input.third_person, "third-person getter ignored");
     Fixture::store(fixture.player, 0x1C, uint8_t{8});

@@ -14,6 +14,10 @@ The host reads `DT_BaseCSGrenade.m_fThrowTime` as a finite float. A zero
 timer permits prediction while leaving the movement command unchanged.
 Only a positive timer enables the release correction.
 
+The held preview uses `m_fFlags` to detect airborne movement. Missing or
+unreadable flags disable air smoothing for that snapshot. The release
+calculation remains available.
+
 The metadata declarations describe the x86 receive-table layout in the
 [CS:GO SDK receive-property header](https://raw.githubusercontent.com/alliedmodders/hl2sdk/csgo/public/dt_recv.h)
 and [client-class header](https://raw.githubusercontent.com/alliedmodders/hl2sdk/csgo/public/client_class.h).
@@ -48,7 +52,7 @@ snapshot reads can return a failure reason, which is cleared on success.
 
 ## Verification
 
-`native_bindings.supertoss` passes 62 checks in Win32 Debug and Release with
+`native_bindings.supertoss` passes 122 checks in Win32 Debug and Release with
 MSVC warnings treated as errors. Tests cover nested metadata, actual sampled
 weapon speed, snapshot identity, stationary camera reads, dead/noclip states,
 invalid or stale weapons, missing third-person state, unreadable memory,
