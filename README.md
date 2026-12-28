@@ -12,6 +12,8 @@ components have their own supported build and test paths.
 
 I added [offline comparison data](Neverlose/research-tools/offline-results/README.md)
 for the resolver, prediction, scoring, anti-aim and matrix calculations.
+The [rotation examples](Neverlose/research-tools/offline-results/README.md#rotation-near-opposite-quaternion-signs)
+show how a one-step change in a quaternion can affect interpolation.
 The [source map](Neverlose/ARCHITECTURE.md#offline-models-and-tests) pairs
 the interfaces with their implementations and tests. The
 [offline build](Neverlose/BUILDING.md#offline-component-tests) runs 48

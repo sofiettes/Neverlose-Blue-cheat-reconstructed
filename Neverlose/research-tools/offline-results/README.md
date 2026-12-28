@@ -10,6 +10,7 @@ It leaves live timing, scheduling and missing callbacks open.
 | What did the prediction and scoring checks share? | [28 named runs](prediction-scoring.json) | [Prediction fixture](../../tests/prediction_join_tests.cpp) and [point tests](../../tests/point_worker_tests.cpp) |
 | How did I count the anti-aim and geometry trials? | [Cases by component](anti-aim.json) | [Owner interface](../../include/fc/antiaim_owner.hpp) and [tests](../../tests/antiaim_owner_tests.cpp) |
 | Can rounding change the final row? | [17 paired examples](matrix.csv) | [C++ cases](../../tests/projection_output_cases.hpp) and [preparation tests](../../tests/resolver_preparation_tests.cpp) |
+| Can five identical inputs give different rotations? | [256 synthetic comparisons](rotation.csv) | [Angle checks](../../tools/tests/test_offline_results.py) |
 
 ## Resolver
 
@@ -110,6 +111,36 @@ differences through with the vertical update. I picked cases close to
 thresholds, so these counts cannot estimate how often a game would show
 a difference.
 
+## Rotation near opposite quaternion signs
+
+I compared five identical rows with fixed quaternion signs. The first
+four went through a group calculation. The fifth used scalar interpolation.
+At weight 0.5, changing the sample's W component by one binary32 step
+moved the two results from almost a half turn apart to nearly identical.
+
+| Steps above −1 | Sample W in hex | Orientation difference |
+| ---: | --- | ---: |
+| 1 | `BF7FFFFF` | 179.96043532° |
+| 16 | `BF7FFFF0` | 179.84174142° |
+| 17 | `BF7FFFEF` | 0.00000370° |
+
+Each row starts at identity. I used the first 64 binary32 values of W
+above −1 and four weights, 0.1, 0.25, 0.5 and 0.75. The sample has
+X equal to the square root of `1 − W²`, with Y and Z zero. I rounded
+the square before subtracting. I excluded exactly −1 because the
+group formula is singular there.
+
+For the first 16 steps the scalar calculation switches to a perpendicular
+rotation. The group stays in the XW plane. This accounts for all 64
+cases where the results differed by more than 179.72°. The other 192
+differences were below 0.003021°.
+
+I recorded each component as eight hexadecimal digits in
+[rotation.csv](rotation.csv). The angle compares normalized directions
+and treats a quaternion and its negative as the same orientation. The
+table contains synthetic outputs from one processor. It describes a
+numerical boundary and gives no estimate of how often it occurs.
+
 ## Checking the tables
 
 From the repository root, run the following command.
@@ -119,7 +150,8 @@ python -m unittest discover -s Neverlose/tools/tests -p test_offline_results.py 
 ```
 
 The [tests](../../tools/tests/test_offline_results.py) check the table
-relationships, binary32 outcomes and totals. The [Win32 fixtures](../../BUILDING.md#offline-component-tests)
+relationships, binary32 outcomes and totals. They recalculate the
+rotation angles from the stored components. The [Win32 fixtures](../../BUILDING.md#offline-component-tests)
 exercise the published models separately. Repeating the original comparisons
 also requires external reference inputs and comparison tools. I left those
 inputs, raw captures and the standalone prediction and scoring packages

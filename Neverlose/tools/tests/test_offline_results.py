@@ -6,8 +6,8 @@ import math
 import struct
 import unittest
 from collections import Counter
+from itertools import product
 from pathlib import Path
-
 
 DATA = Path(__file__).resolve().parents[2] / "research-tools" / "offline-results"
 UNCHANGED = "00000000 00000000 41A00000"
@@ -204,6 +204,58 @@ class MatrixResults(unittest.TestCase):
             word_changes += sum(a != b for a, b in words)
         self.assertEqual((cutoff_changes, write_changes), (6, 3))
         self.assertEqual((row_changes, word_changes), (11, 17))
+
+
+class RotationResults(unittest.TestCase):
+    """Check the recorded directions independently of the interpolation code."""
+
+    def setUp(self):
+        self.rows = read_rows("rotation.csv")
+
+    def test_sample_grid(self):
+        expected = product(range(1, 65), ("0.1", "0.25", "0.5", "0.75"))
+        pairs = [(int(row["steps_above_minus_one"]), row["weight"]) for row in self.rows]
+        self.assertCountEqual(pairs, expected)
+
+        for row in self.rows:
+            step = int(row["steps_above_minus_one"])
+            with self.subTest(step=step, weight=row["weight"]):
+                self.assertEqual(row["sample_w"], f"{0xBF800000 - step:08X}")
+                w = binary32(row["sample_w"])
+                # Round the square before subtracting it from one.
+                square = struct.unpack(">f", struct.pack(">f", w * w))[0]
+                x = math.sqrt(1.0 - square)
+                self.assertEqual(row["sample_x"], struct.pack(">f", x).hex().upper())
+
+    def unit_quaternion(self, words):
+        self.assertRegex(words, r"^[0-9A-F]{8}( [0-9A-F]{8}){3}$")
+        q = [binary32(word) for word in words.split()]
+        length = math.hypot(*q)
+        self.assertTrue(math.isfinite(length) and length > 0)
+        return [v / length for v in q]
+
+    def test_orientation_differences(self):
+        for row in self.rows:
+            step = int(row["steps_above_minus_one"])
+            with self.subTest(step=step, weight=row["weight"]):
+                group = self.unit_quaternion(row["group_xyzw"])
+                tail = self.unit_quaternion(row["remainder_xyzw"])
+
+                # Either sign describes the same orientation. The shorter
+                # chord belongs in the numerator even at a near half turn.
+                opposite = [-v for v in tail]
+                short, long = sorted((math.dist(group, tail), math.dist(group, opposite)))
+                angle = math.degrees(4 * math.atan2(short, long))
+                self.assertAlmostEqual(angle, float(row["angle_degrees"]), delta=5.1e-9)
+
+                self.assertEqual(group[1:3], [0, 0])
+                if step <= 16:
+                    self.assertLess(tail[2], 0)
+                    self.assertEqual(tail[3], 0)
+                    self.assertGreater(angle, 179.72)
+                else:
+                    self.assertEqual(tail[1:3], [0, 0])
+                    self.assertLess(angle, 0.003021)
 
 
 if __name__ == "__main__":
