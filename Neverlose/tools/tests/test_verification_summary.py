@@ -42,6 +42,45 @@ class VerificationSummary(unittest.TestCase):
         total = replay["pending_and_published"] + replay["pending_missing_and_unpublished"]
         self.assertEqual(total, replay["all_counter_entries"])
 
+    def test_table_counts_and_distinct_records(self):
+        replay = self.data["replays"]
+        tables = replay["counter_tables"]
+        scenes = {row["scenes"]: row for row in replay["scene_sets"]}
+        self.assertCountEqual([row["scenes"] for row in tables], [26, 47])
+        self.assertEqual(sum(row["tables"] for row in tables), replay["miss_counter_entries"])
+        self.assertEqual(sum(row["distinct_tables"] for row in tables), 4)
+        entries = published = distinct_table_entries = 0
+        for row in tables:
+            size = row["scenes"]
+            self.assertLessEqual(row["distinct_tables"], row["tables"])
+            self.assertEqual(row["output_digests"], 2)
+            entries += size * row["tables"]
+            published += scenes[size]["published"] * row["tables"]
+            distinct_table_entries += size * row["distinct_tables"]
+        self.assertEqual(entries, replay["all_counter_entries"])
+        self.assertEqual(published, replay["pending_and_published"])
+
+        # A scene and its counters may recur in otherwise different tables.
+        unique = replay["distinct_named_entries"]
+        self.assertEqual(unique["prior"] + unique["added"], unique["total"])
+        self.assertEqual(
+            unique["pending_and_published"] + unique["pending_missing_and_unpublished"],
+            unique["total"],
+        )
+        self.assertLess(unique["total"], distinct_table_entries)
+        self.assertLess(distinct_table_entries, entries)
+
+    def test_archive_inventory_overlap(self):
+        inventories = self.data["archive_inventories"]
+        for unit in ("reports", "listed_ranges"):
+            totals = inventories[unit]
+            self.assertLessEqual(totals["shared"], min(totals["prior"], totals["current"]))
+            self.assertEqual(
+                totals["prior"] + totals["current"] - totals["shared"], totals["combined"]
+            )
+        self.assertIs(inventories["historical_identity_verified"], False)
+        self.assertIs(inventories["synchronized_capture_found"], False)
+
     def test_overlapping_scene_sets(self):
         groups = self.data["replays"]["scene_sets"]
         self.assertEqual([row["scenes"] for row in groups], [14, 26, 47])

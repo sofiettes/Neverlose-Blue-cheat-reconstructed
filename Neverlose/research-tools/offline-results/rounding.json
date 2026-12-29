@@ -1,0 +1,36 @@
+{
+  "trigonometry": {
+    "angles": 514,
+    "binary32_angles": 129,
+    "components_per_setting": 1028,
+    "precision_bits": [24, 53, 64],
+    "settings": 12,
+    "distinct_result_sets": 4,
+    "differences_within_each_rounding_mode": 0,
+    "separate_vs_paired_extended_differences": 0,
+    "binary32_double_rounding_differences": 0,
+    "changes_from_nearest_even": {
+      "down": {"extended": 500, "binary64": 514, "binary32": 522},
+      "up": {"extended": 523, "binary64": 514, "binary32": 506},
+      "toward_zero": {"extended": 501, "binary64": 536, "binary32": 548}
+    },
+    "largest_extended_change_in_steps": 1,
+    "store_only_differences": {
+      "down": {"binary64": 8, "binary32": 7},
+      "up": {"binary64": 4, "binary32": 4},
+      "toward_zero": {"binary64": 12, "binary32": 11}
+    },
+    "nearest_even_reference_differences": {
+      "all_angles": {"extended": 131, "binary64": 8, "binary32": 4},
+      "binary32_angles": {"extended": 37, "binary64": 4, "binary32": 0}
+    }
+  },
+  "control_words": {
+    "requested": 14,
+    "unchanged": 3,
+    "only_bit_6_changed": 11,
+    "inputs_per_word": 33,
+    "results": 462,
+    "distinct_result_sets": 4
+  }
+}

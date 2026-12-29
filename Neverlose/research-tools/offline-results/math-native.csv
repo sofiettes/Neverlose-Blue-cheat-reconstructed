@@ -1,0 +1,10 @@
+function,results,nearest_binary64,one_step_away
+ln,1148,1148,0
+log10,1148,1144,4
+exp,1456,1448,8
+atan,5656,5648,8
+acos,6600,6588,12
+asin,6600,6572,28
+cos,4708,4704,4
+sin,4708,4708,0
+tan,3156,3140,16

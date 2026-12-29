@@ -1,0 +1,36 @@
+group,study,cases
+Reporting and time,Unary and binary result reports,768
+Reporting and time,Result handling,2600
+Reporting and time,Time difference,3304
+Rounding and conversion,SSE2 ceil and floor,13386
+Rounding and conversion,x87 ceil and floor,2208
+Rounding and conversion,Rounding ties away from zero and truncation,4374
+Rounding and conversion,Rounding to a signed 64-bit integer,3681
+Rounding and conversion,Signed 32-bit conversion,2689
+Scaling and binary32 exponentials,Fraction and exponent decomposition,968
+Scaling and binary32 exponentials,Exponent scaling,1360
+Scaling and binary32 exponentials,Binary32 scaling,5444
+Scaling and binary32 exponentials,Binary32 exp2,880
+Scaling and binary32 exponentials,Scaled binary32 exponential,2961
+Scaling and binary32 exponentials,Combined binary32 exp2 calculation,6416
+Environment and exceptions,Exception masks,12736
+Environment and exceptions,Exception status,17408
+Environment and exceptions,Packed floating-point environment,3520
+Environment and exceptions,Saving the environment and clearing exceptions,16384
+Environment and exceptions,Control updates,9408
+Environment and exceptions,Control updates with argument checks,528
+Environment and exceptions,Control checks,8536
+SSE2 functions,Natural and decimal logarithms,2344
+SSE2 functions,Exponential,758
+SSE2 functions,Arctangent,2836
+SSE2 functions,acos and asin,6672
+SSE2 functions,"cos, sin and tan",7110
+x87 functions,Natural and decimal logarithms,1760
+x87 functions,"acos, asin and atan",2376
+x87 functions,"cos, sin and tan",2172
+x87 functions,Finite exponential,86
+x87 functions,Exponential with supplied intermediate results,588
+x87 functions,atan2,2048
+x87 functions,Square root,5292
+x87 functions,"sinh, cosh and tanh",744
+x87 functions,Floating-point remainder,6296

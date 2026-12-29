@@ -9,7 +9,9 @@ specific milestones. Their counts can overlap.
 | Evidence | What I verified |
 | --- | --- |
 | [Local archives and GitHub metadata](research-tools/offline-results/VERIFICATION.md#package-identity) | Four local DLLs contain the reference image. One of the four ZIP digests matches the GitHub record. |
-| [Replay reports](research-tools/offline-results/VERIFICATION.md#replay-results) | Thirteen reports reduce to ten distinct files. The saved counters do not establish live outcomes. |
+| [Replay reports](research-tools/offline-results/VERIFICATION.md#replay-results) | Fourteen report files reduce to 11 distinct reports. Of 804 counter entries, 116 have a distinct combination of scene name and counters. |
+| [Numerical comparisons](research-tools/offline-results/MATH.md) | The 35 emulated studies reproduced their saved results. In a separate native SSE2 check, 80 of 35,180 results were one binary64 step from nearest. |
+| [x87 rounding](research-tools/offline-results/ROUNDING.md) | Changing the rounding direction changed the results. Switching between 24, 53 and 64 bits of precision within a rounding mode left all 1,028 components unchanged. |
 | [Rotation arithmetic](research-tools/offline-results/VERIFICATION.md#rotation-comparisons) | Reordering additions changed rounded distances in 302,263 of 319,224 saved rows. All sign choices stayed fixed. |
 | [C runtime checkpoint 87](research-tools/crt-progress/README.md#single-precision-exponential-and-scaling) | Of 814 starts, 615 were already present. The 199 additions bring the inventory to 33,008 starts in 89,807 bytes. |
 
@@ -34,7 +36,9 @@ passed all 48.
 I compared the two commits. The workflow, CMake files, headers,
 C++ sources and component tests were unchanged. Both runs reported
 Windows image `20261213.394.1`, MSVC `19.44.35230.0` and Windows SDK
-`10.0.26100.0`. I have not established the cause.
+`10.0.26100.0`. The subsequent [run at 0fcd78a](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/actions/runs/52593055086)
+passed all 48 after a documentation-only change. I have not established
+the cause of the earlier failures.
 
 The 19 repository Python tests, 98 research tests, 14 stream tests
 and five smoke tests passed. The source checks, shared profile tests,

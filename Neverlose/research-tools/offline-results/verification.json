@@ -2,20 +2,32 @@
   "as_of": "2026-12-29",
   "reference_bytes": 55578624,
   "replays": {
-    "json_files": 29,
-    "report_files": 13,
-    "distinct_reports": 10,
-    "example_files": 9,
-    "miss_counter_entries": 15,
-    "all_counter_entries": 663,
-    "pending_and_published": 409,
-    "pending_missing_and_unpublished": 254,
+    "json_files": 32,
+    "report_files": 14,
+    "distinct_reports": 11,
+    "example_files": 10,
+    "distinct_examples": 2,
+    "miss_counter_entries": 18,
+    "all_counter_entries": 804,
+    "pending_and_published": 496,
+    "pending_missing_and_unpublished": 308,
+    "counter_tables": [
+      {"scenes": 26, "tables": 2, "distinct_tables": 1, "output_digests": 2},
+      {"scenes": 47, "tables": 16, "distinct_tables": 3, "output_digests": 2}
+    ],
+    "distinct_named_entries": {
+      "prior": 97,
+      "added": 19,
+      "total": 116,
+      "pending_and_published": 66,
+      "pending_missing_and_unpublished": 50
+    },
     "external_equivalence": {
-      "marked_false": 8,
+      "marked_false": 9,
       "absent": 2
     },
     "historical_pairing_proven": {
-      "marked_false": 7,
+      "marked_false": 8,
       "absent": 3
     },
     "scene_sets": [
@@ -37,13 +49,19 @@
       },
       {
         "scenes": 47,
-        "copies": 5,
+        "copies": 6,
         "with_numeric_result": 32,
         "accepted": 30,
         "published": 29,
         "changed_values": 17
       }
     ]
+  },
+  "archive_inventories": {
+    "reports": {"prior": 7, "current": 7, "shared": 6, "combined": 8},
+    "listed_ranges": {"prior": 2178, "current": 2186, "shared": 1929, "combined": 2435},
+    "historical_identity_verified": false,
+    "synchronized_capture_found": false
   },
   "animation": {
     "observed_pairs": 1370,

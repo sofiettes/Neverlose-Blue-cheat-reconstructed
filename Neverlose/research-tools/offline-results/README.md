@@ -7,6 +7,8 @@ Live timing, scheduling and missing callbacks remain open.
 
 | Question | Data | Start in the source |
 | --- | --- | --- |
+| How close were the results to the nearest double? | [Emulated studies and native comparisons](MATH.md) | [Study counts and arithmetic checks](../../tools/tests/test_math_results.py) |
+| Did changing the x87 precision affect the results? | [Rounding measurements](ROUNDING.md) | [Integer rounding checks](../../tools/tests/test_rounding_results.py) |
 | Which resolver outputs did I compare? | [13 suites and output digests](resolver.csv) | [Resolver interface](../../include/fc/resolver.hpp) and [fixture](../../tests/resolver_tests.cpp) |
 | What did the prediction and scoring checks share? | [28 named runs](prediction-scoring.json) | [Prediction fixture](../../tests/prediction_join_tests.cpp) and [point tests](../../tests/point_worker_tests.cpp) |
 | How did I count the anti-aim and geometry trials? | [Cases by component](anti-aim.json) | [Owner interface](../../include/fc/antiaim_owner.hpp) and [tests](../../tests/antiaim_owner_tests.cpp) |

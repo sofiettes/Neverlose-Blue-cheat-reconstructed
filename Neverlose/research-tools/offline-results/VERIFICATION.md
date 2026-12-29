@@ -17,7 +17,7 @@ The archived inputs and original binaries stay outside this repository.
 
 I found exactly one complete copy of the same 55,578,624-byte reference
 image inside each local DLL. The DLLs have four different SHA-256 digests.
-All 26 core comparison reports and all ten distinct replay reports cite the
+All 26 core comparison reports and all 11 distinct replay reports cite the
 same reference image. That digest alone cannot identify a package.
 
 I checked each local ZIP against the SHA-256 digest GitHub reported for
@@ -39,21 +39,30 @@ cannot establish that a package is safe to run.
 
 ## Replay results
 
-I checked 29 JSON files. Nine contain examples, seven contain scene
-results and 13 are reports. One report appears in four identical copies,
-leaving ten distinct reports. All ten say the
-fields compared passed. Eight explicitly leave external equivalence
-unverified and two omit the field. Seven leave the historical module
-pairing unverified and three omit it.
+I found **one new report** and no new scene sets. Its 457 unit tests
+passed with none skipped. It detected all 16 negative controls. The new
+report added 19 distinct counter records and no new output digests.
+
+I grouped 32 files by purpose and compared their contents byte for byte.
+
+| JSON files | Files checked | Distinct contents |
+| --- | ---: | ---: |
+| Reports | 14 | 11 |
+| Examples | 10 | 2 |
+| Scene results | 8 | 3 |
+
+All 11 distinct reports say the fields compared passed. Nine explicitly
+leave external equivalence unverified and two omit the field. Eight
+leave the historical module pairing unverified and three omit it.
 
 The scene sets below overlap. The 14 names recur in the set of 26,
-and those 26 recur in the set of 47. The five largest files are identical.
+and those 26 recur in the set of 47. The six largest files are identical.
 
 | Scenes | Files | Numeric result | Accepted | Published | Changed values in alternate output |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 14 | 1 | 12 | 12 | 11 | No output digest |
 | 26 | 1 | 19 | 17 | 16 | 12 |
-| 47 | 5 | 32 | 30 | 29 | 17 |
+| 47 | 6 | 32 | 30 | 29 | 17 |
 
 Each set has one accepted result that was never marked published.
 In the largest set I found 42 distinct result records. Including the
@@ -62,18 +71,27 @@ even with both sources, leaving 41 scenes that I could identify uniquely.
 
 ### Why a name or flag can mislead
 
-The scene named `miss` has both flags false in all nine example files
-and both true in all seven scene result files. I searched JSON keys
+For the scene named `miss`, the acceptance and publication flags are
+false in each example set and true in all three scene result sets.
+I searched JSON keys
 and string values for five event names, ignoring case. None appeared.
 Other spellings could go undetected. A name shared across studies
 cannot establish identical starting conditions.
 
-I matched 663 counter entries to results by scene name. The 409 entries
-with `pending` equal to one correspond to published results. The other
-254 omit `pending` and correspond to unpublished results. All 663 omit
-`published` itself. I read that flag from the result files. These are
-repeated comparisons of offline scenes. They cannot establish a count
-of shots fired or notifications delivered.
+Seven reports contain 18 counter tables. Four tables have distinct
+contents. I compared each scene name and its complete counter record
+across tables. The 804 entries reduce to **116 distinct records**, up
+from 97. Counting each table only once would still overcount records
+shared by different tables.
+
+| Counter field and corresponding result | Entries | Distinct records |
+| --- | ---: | ---: |
+| `pending` equals one, published | 496 | 66 |
+| `pending` absent, unpublished | 308 | 50 |
+
+Every counter omits `published` itself. I read that flag from the
+matching scene result. These offline comparisons cannot establish a
+count of shots fired or notifications delivered.
 
 ### Alternate output digests
 
@@ -82,8 +100,18 @@ is one representable binary32 step lower in the alternate output.
 Twelve affected scenes also appear in the 26-scene set. I substituted
 only the matching values in memory and reproduced the second output
 digest for both sizes. All acceptance and publication flags stayed
-unchanged. Six reports with digests and three reports containing the control
-gave 18 checks of these two outputs.
+unchanged. The seven reports with digests still contain just two output
+digests per set, one for each version of the output.
+
+### Overlap between archive inventories
+
+I checked two separate inventories of archived reports. Six of the
+seven reports in each inventory had identical file digests across
+both. The earlier inventory listed 2,178 ranges and the later one
+listed 2,186. They shared 1,929 ranges, leaving 249 only in the first
+and 257 only in the second. Together the eight distinct reports list
+2,435 ranges. I found no synchronized capture or proof that these
+files were used together historically.
 
 ## Rotation comparisons
 
