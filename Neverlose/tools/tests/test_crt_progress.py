@@ -1,9 +1,8 @@
 """Check the aggregate snapshot and reject inconsistent public progress data."""
 
 import importlib.util
-from pathlib import Path
 import unittest
-
+from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
     "check_crt_progress", Path(__file__).resolve().parents[1] / "check_crt_progress.py"
@@ -26,12 +25,12 @@ class CrtProgressTests(unittest.TestCase):
 
     def test_snapshot_reconciles(self):
         total = progress.validate(self.tables)
-        self.assertEqual(total, (32809, 89259, 137, 289))
-        self.assertEqual(len(self.history), 88)
-        self.assertEqual(len(self.groups), 116)
-        self.assertEqual(len({row[1] for row in self.groups}), 112)
+        self.assertEqual(total, (33008, 89807, 137, 289))
+        self.assertEqual(len(self.history), 89)
+        self.assertEqual(len(self.groups), 117)
+        self.assertEqual(len({row[1] for row in self.groups}), 113)
         self.assertEqual(self.history[0][5:], ["2428", "6823", "9", "26"])
-        self.assertEqual(self.origins[-1], ["New reconstruction", "29962", "81286", "125", "251"])
+        self.assertEqual(self.origins[-1], ["New reconstruction", "30161", "81834", "125", "251"])
 
     def checkpoint(self, number):
         # The CSV starts with the public baseline and the earlier work.
@@ -177,6 +176,14 @@ class CrtProgressTests(unittest.TestCase):
         self.assertEqual(rows, [[name, name, "New reconstruction", *added]])
         self.assertEqual(self.checkpoint(86), [name, *added, "32809", "89259", "137", "289"])
         self.assertEqual(self.additions(83, 86), [720, 1765, 0, 0])
+
+    def test_exponential_adds_only_the_new_caller(self):
+        name = "Single-precision exponential and scaling"
+        added = ["199", "548", "0", "0"]
+        rows = [row for row in self.groups if row[0] == name]
+        self.assertEqual(rows, [[name, name, "New reconstruction", *added]])
+        self.assertEqual(self.checkpoint(87), [name, *added, "33008", "89807", "137", "289"])
+        self.assertEqual(self.additions(83, 87), [919, 2313, 0, 0])
 
     def test_masked_creation_paths_are_excluded(self):
         # Six instructions spanning 21 bytes are unreachable after masking.

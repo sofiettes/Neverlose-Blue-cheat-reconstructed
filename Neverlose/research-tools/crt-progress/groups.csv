@@ -115,3 +115,4 @@ Binary32 scaling and normalization,Binary32 scaling and normalization,New recons
 Floating-point classification and sign,Floating-point classification and sign,New reconstruction,112,239,0,0
 Binary80 to signed integer conversion,Binary80 to signed integer conversion,New reconstruction,50,129,0,0
 Floating-point status and error reporting,Floating-point status and error reporting,New reconstruction,330,780,0,0
+Single-precision exponential and scaling,Single-precision exponential and scaling,New reconstruction,199,548,0,0

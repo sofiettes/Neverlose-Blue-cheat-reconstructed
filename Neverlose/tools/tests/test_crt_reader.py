@@ -1,9 +1,8 @@
 """Cross-check the published virtual read results without a binary or device."""
 
 import csv
-from pathlib import Path
 import unittest
-
+from pathlib import Path
 
 TABLE = Path(__file__).resolve().parents[2] / "research-tools" / "crt-progress" / "reader.csv"
 # Mode names refer to the fixtures documented beside reader.csv.

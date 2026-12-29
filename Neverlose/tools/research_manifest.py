@@ -1,9 +1,9 @@
 """Validate file identity metadata; never import or execute research sources."""
 
-from collections import Counter
 import hashlib
-from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
+from collections import Counter
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
 def validate_research_transformations(research_root, metadata):

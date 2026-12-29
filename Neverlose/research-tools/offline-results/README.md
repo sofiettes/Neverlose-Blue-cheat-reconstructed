@@ -1,8 +1,9 @@
 # Offline comparison results
 
 I used synthetic inputs to compare selected calculations and state changes.
-The tables describe those inputs. An agreement covers the fields I compared.
-It leaves live timing, scheduling and missing callbacks open.
+The [verification review](VERIFICATION.md) separates these examples from
+the saved animation samples, package comparisons and archived report counts.
+Live timing, scheduling and missing callbacks remain open.
 
 | Question | Data | Start in the source |
 | --- | --- | --- |
@@ -11,6 +12,8 @@ It leaves live timing, scheduling and missing callbacks open.
 | How did I count the anti-aim and geometry trials? | [Cases by component](anti-aim.json) | [Owner interface](../../include/fc/antiaim_owner.hpp) and [tests](../../tests/antiaim_owner_tests.cpp) |
 | Can rounding change the final row? | [17 paired examples](matrix.csv) | [C++ cases](../../tests/projection_output_cases.hpp) and [preparation tests](../../tests/resolver_preparation_tests.cpp) |
 | Can five identical inputs give different rotations? | [256 synthetic comparisons](rotation.csv) | [Angle checks](../../tools/tests/test_offline_results.py) |
+| Can addition order alone change a rotation sign? | [Two sets of 576 ordered pairs](VERIFICATION.md#rotation-comparisons) | [Synthetic calculation](../../tools/verify_rotation_sums.py) and [tests](../../tools/tests/test_rotation_sums.py) |
+| Which files and report totals agree? | [Package digests](packages.csv) and [aggregate counts](verification.json) | [Consistency checks](../../tools/tests/test_verification_summary.py) |
 
 ## Resolver
 
@@ -146,12 +149,14 @@ numerical boundary and gives no estimate of how often it occurs.
 From the repository root, run the following command.
 
 ```powershell
-python -m unittest discover -s Neverlose/tools/tests -p test_offline_results.py -v
+python -B -m unittest discover -s Neverlose/tools/tests -v
 ```
 
 The [tests](../../tools/tests/test_offline_results.py) check the table
 relationships, binary32 outcomes and totals. They recalculate the
-rotation angles from the stored components. The [Win32 fixtures](../../BUILDING.md#offline-component-tests)
+rotation angles from the stored components. I also check CSV column
+names and widths, duplicate JSON keys and nonfinite numbers.
+The [Win32 fixtures](../../BUILDING.md#offline-component-tests)
 exercise the published models separately. Repeating the original comparisons
 also requires external reference inputs and comparison tools. I left those
 inputs, raw captures and the standalone prediction and scoring packages

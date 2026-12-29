@@ -1,9 +1,16 @@
 # Optional research utilities
 
+I keep the [verification review](offline-results/VERIFICATION.md)
+and [aggregate counts](offline-results/verification.json) together.
+They explain how I counted repeated reports and which results depend
+on private input files.
+
 The [offline comparison tables](offline-results/README.md) include
 resolver output digests, prediction and scoring counts, anti-aim
-observations and paired matrix results. Use the linked fixtures to
-follow each example from its inputs to the expected output.
+observations, paired matrix results and
+[256 rotation comparisons](offline-results/README.md#rotation-near-opposite-quaternion-signs).
+The [cube controls](offline-results/VERIFICATION.md#rotation-comparisons)
+use synthetic inputs and Python's standard library.
 
 To run the [standalone C++20 stream examples](crt-streams/README.md), use the
 included fixtures and CMake project. The [CRT progress tables](crt-progress/README.md)

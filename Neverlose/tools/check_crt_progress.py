@@ -1,23 +1,22 @@
 """Reconcile the published CRT aggregate tables using only this source tree."""
 
 import csv
-from hashlib import sha256
-from pathlib import Path
 import re
 import sys
+from hashlib import sha256
+from pathlib import Path
 from typing import NamedTuple
-
 
 ROOT = Path(__file__).resolve().parents[1] / "research-tools" / "crt-progress"
 BASELINE = "Public baseline"
 ORIGINS = (BASELINE, "Earlier extension", "Integrated draft", "Imported work", "New reconstruction")
 OPENING_ROWS = (BASELINE, "Earlier work")
-CHECKPOINT_COUNT = 86
-GROUP_COUNT = 112
+CHECKPOINT_COUNT = 87
+GROUP_COUNT = 113
 
 # Pin only the normalized public group table. This catches transfers between
 # groups that leave both the checkpoint and origin subtotals unchanged.
-GROUP_SHA256 = "091953fac41b6b123e31db959966ef994abef1e5c19f975f0e5a7d5d897f9d41"
+GROUP_SHA256 = "412e6a79ec2a7124943a2a5f95488d8a76f38b29bf705d649af54bd73947959f"
 
 
 class Counts(NamedTuple):
@@ -32,7 +31,7 @@ class Counts(NamedTuple):
 
 ZERO = Counts(0, 0, 0, 0)
 PUBLIC = Counts(2428, 6823, 9, 26)
-TOTAL = Counts(32809, 89259, 137, 289)
+TOTAL = Counts(33008, 89807, 137, 289)
 COLUMNS = list(Counts._fields)
 HEADERS = {
     "groups.csv": ["checkpoint", "group", "origin"] + COLUMNS,

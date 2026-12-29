@@ -1,8 +1,9 @@
 # October 22 combat reconstruction frontier
 
-Start with the [comparison results](offline-results/README.md) for the
-latest measured cases and the [source map](../ARCHITECTURE.md#offline-models-and-tests)
-for the components I can test independently. Earlier counts below describe
+I summarized the [verified findings and remaining gaps](offline-results/VERIFICATION.md)
+separately from this historical record. The [comparison results](offline-results/README.md)
+cover the offline fixtures. The [source map](../ARCHITECTURE.md#offline-models-and-tests)
+lists the components I can test independently. Counts below describe
 individual checkpoints and can overlap.
 
 The complete [candidate relation941](NATIVE_CANDIDATE_RELATION.md) now passes

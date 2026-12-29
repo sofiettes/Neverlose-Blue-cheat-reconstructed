@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-
 # Keep the previous checkout name out of displayed diagnostics.
 HISTORICAL_ROOTS = tuple(
     bytes.fromhex(value).decode("utf-8")

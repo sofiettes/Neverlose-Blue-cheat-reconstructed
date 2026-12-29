@@ -1,0 +1,306 @@
+{
+  "as_of": "2026-12-29",
+  "reference_bytes": 55578624,
+  "replays": {
+    "json_files": 29,
+    "report_files": 13,
+    "distinct_reports": 10,
+    "example_files": 9,
+    "miss_counter_entries": 15,
+    "all_counter_entries": 663,
+    "pending_and_published": 409,
+    "pending_missing_and_unpublished": 254,
+    "external_equivalence": {
+      "marked_false": 8,
+      "absent": 2
+    },
+    "historical_pairing_proven": {
+      "marked_false": 7,
+      "absent": 3
+    },
+    "scene_sets": [
+      {
+        "scenes": 14,
+        "copies": 1,
+        "with_numeric_result": 12,
+        "accepted": 12,
+        "published": 11,
+        "changed_values": null
+      },
+      {
+        "scenes": 26,
+        "copies": 1,
+        "with_numeric_result": 19,
+        "accepted": 17,
+        "published": 16,
+        "changed_values": 12
+      },
+      {
+        "scenes": 47,
+        "copies": 5,
+        "with_numeric_result": 32,
+        "accepted": 30,
+        "published": 29,
+        "changed_values": 17
+      }
+    ]
+  },
+  "animation": {
+    "observed_pairs": 1370,
+    "observed_rows": 319224,
+    "negated_pairs": 364,
+    "negated_rows": 91086,
+    "varying_distances_pairs": 1285,
+    "varying_distances_rows": 302263,
+    "both_choices_pairs": 0,
+    "both_choices_rows": 0,
+    "minimum_relative_gap": 0.00033642840711429236,
+    "minimum_distance_separation": 0.0013456344604492188
+  },
+  "core_comparisons": {
+    "files": 26,
+    "groups": 267,
+    "start_occurrences": 41078,
+    "direct_occurrences": 4606,
+    "labels": 138,
+    "repeated_labels": 63,
+    "repeated_labels_with_different_counts": 20,
+    "starts_with_verified_membership": 588,
+    "distinct_starts": null,
+    "by_check_field": {
+      "not_reported": {
+        "direct_occurrences": 595,
+        "files": 5,
+        "groups": 15,
+        "start_occurrences": 5373
+      },
+      "operand_checks": {
+        "checks": 558,
+        "direct_occurrences": 66,
+        "files": 1,
+        "groups": 8,
+        "groups_matching_start_count": 8,
+        "start_occurrences": 558
+      },
+      "preference_checks": {
+        "checks": 288,
+        "direct_occurrences": 75,
+        "files": 1,
+        "groups": 2,
+        "groups_matching_start_count": 2,
+        "start_occurrences": 288
+      },
+      "priority_checks": {
+        "checks": 809,
+        "direct_occurrences": 117,
+        "files": 3,
+        "groups": 12,
+        "groups_matching_start_count": 12,
+        "start_occurrences": 809
+      },
+      "rows_in_checks": {
+        "checks": 30431,
+        "direct_occurrences": 3337,
+        "files": 15,
+        "groups": 219,
+        "groups_matching_start_count": 219,
+        "start_occurrences": 30431
+      },
+      "spatial_checks": {
+        "checks": 376,
+        "direct_occurrences": 416,
+        "files": 1,
+        "groups": 11,
+        "groups_matching_start_count": 0,
+        "start_occurrences": 3619
+      }
+    }
+  },
+  "core_exports": {
+    "exports": {
+      "broad": {
+        "files": 29,
+        "offsets": 86140,
+        "rows": 183959
+      },
+      "selected": {
+        "files": 1,
+        "offsets": 588,
+        "rows": 588
+      }
+    },
+    "distinct_offsets": 86231,
+    "offsets_in_both_scopes": 497,
+    "repeat_rows": 98316,
+    "cited_exports": {
+      "distinct_offsets": 12954,
+      "other_export_offsets": 74419,
+      "report_pairs": 6,
+      "report_pairs_sharing_offsets": 0,
+      "row_occurrences": 12954,
+      "shared_with_other_exports": 1142
+    },
+    "reports": {
+      "reference": {
+        "cited_rows": 7679,
+        "in_other_files": 161,
+        "starts": 1157,
+        "direct": 170,
+        "edges": 1287
+      },
+      "prescreen": {
+        "cited_rows": 1280,
+        "in_other_files": 0,
+        "starts": 284,
+        "direct": 48,
+        "edges": 301
+      },
+      "traces": {
+        "cited_rows": 3407,
+        "in_other_files": 484,
+        "starts": 791,
+        "direct": 58,
+        "edges": 821
+      },
+      "gate": {
+        "cited_rows": 588,
+        "in_other_files": 497,
+        "starts": 588,
+        "direct": 49,
+        "edges": 619
+      }
+    }
+  },
+  "core_selections": {
+    "files": 33,
+    "row_occurrences": 16091,
+    "distinct_starts": 13962,
+    "byte_occurrences": 66015,
+    "distinct_bytes": 57401,
+    "pairwise_intersections": [
+      112,
+      338,
+      738,
+      941
+    ],
+    "excluded": {
+      "unattributed_files": 10,
+      "unattributed_rows": 3126
+    },
+    "handoff": {
+      "verified_selection_files": 43,
+      "identical_files": 42,
+      "draft_directory_changes_only": 1
+    }
+  },
+  "graph_overlap": {
+    "prior_starts": 49918,
+    "inferred_prior_direct": 5745,
+    "combined_starts": 50100,
+    "combined_direct": 5784,
+    "group_sizes": [
+      185,
+      99
+    ],
+    "direct_counts": [
+      32,
+      16
+    ],
+    "shared_starts": 102,
+    "shared_direct": 9,
+    "possible_splits": 93,
+    "possible_splits_by_category": 840,
+    "possible_categories_for_reported_split": 10,
+    "reported_split": [
+      50,
+      52
+    ],
+    "earlier_direct_counts": [
+      5464,
+      51,
+      60,
+      170
+    ]
+  },
+  "client_studies": {
+    "count_differences": 1,
+    "distinct_line_addresses": 10523,
+    "distinct_listing_ids": 56,
+    "distinct_listing_texts": 51,
+    "line_addresses_used_more_than_once": 5214,
+    "line_occurrences": 16082,
+    "ranges": 73,
+    "references_outside_study_folder": 3,
+    "reported_starts": 16083,
+    "studies": 14
+  },
+  "bundles": {
+    "files": 19,
+    "subjects": 6,
+    "matching_profile": 4,
+    "record_occurrences": 783,
+    "distinct_ids": 125,
+    "captures": 0,
+    "game_files": 12,
+    "bundle_pairs": {
+      "disjoint": 74,
+      "strict_subset": 97
+    },
+    "operations": {
+      "derived_views": {
+        "distinct_ids": 3,
+        "occurrences": 42
+      },
+      "exports": {
+        "distinct_ids": 5,
+        "occurrences": 70
+      },
+      "listings": {
+        "distinct_ids": 117,
+        "occurrences": 671
+      }
+    }
+  },
+  "crt": {
+    "graphs": 92,
+    "checkpoint": 87,
+    "locations": 33008,
+    "bytes": 89807,
+    "sources": {
+      "earlier": {
+        "starts": 176,
+        "bytes": 445
+      },
+      "power": {
+        "starts": 59,
+        "bytes": 173
+      },
+      "public": {
+        "starts": 2428,
+        "bytes": 6823
+      },
+      "selected_graphs": {
+        "starts": 30345,
+        "bytes": 82366
+      }
+    },
+    "excluded": {
+      "both": {
+        "starts": 13,
+        "bytes": 13
+      },
+      "excluded_union": {
+        "starts": 141,
+        "bytes": 227
+      },
+      "infeasible": {
+        "starts": 108,
+        "bytes": 194
+      },
+      "traps": {
+        "starts": 46,
+        "bytes": 46
+      }
+    }
+  }
+}

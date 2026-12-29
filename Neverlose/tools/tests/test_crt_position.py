@@ -1,10 +1,9 @@
 """Check the frozen seek experiment independently of the C++ stream examples."""
 
 import csv
+import unittest
 from itertools import product
 from pathlib import Path
-import unittest
-
 
 TABLE = (
     Path(__file__).resolve().parents[2]

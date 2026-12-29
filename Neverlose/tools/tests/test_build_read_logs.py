@@ -1,9 +1,9 @@
 """Use synthetic MSVC logs to test the optional source boundary check."""
 
 import importlib.util
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
     "build_read_logs", Path(__file__).resolve().parents[1] / "build_read_logs.py"

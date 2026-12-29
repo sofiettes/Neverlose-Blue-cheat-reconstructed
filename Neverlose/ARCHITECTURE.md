@@ -1,8 +1,10 @@
 # Architecture and terminology
 
-This repository contains a usable binary-backed runtime and an unfinished
-source reconstruction. They share historical behavior and evidence, but are
-different build products.
+I maintain the historical binary-backed runtime and the unfinished
+source reconstruction as separate build products. The
+[verification review](research-tools/offline-results/VERIFICATION.md)
+explains what I can establish from package identity, archived reports
+and synthetic tests.
 
 | Layer | Start here | Responsibility |
 | --- | --- | --- |

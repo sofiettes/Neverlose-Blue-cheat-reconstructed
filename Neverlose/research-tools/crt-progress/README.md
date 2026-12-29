@@ -1,8 +1,16 @@
 # C runtime research progress
 
-The 27 December 2026 snapshot covers **32,809 distinct instruction starts and 89,259 nonoverlapping bytes** in selected C runtime routines. The [historical public baseline](../RECONSTRUCTION_PROGRESS.md) of 2,428 starts is already included once.
+At checkpoint 87 on 27 December 2026, I counted **33,008 distinct
+instruction starts in 89,807 nonoverlapping bytes** across selected
+C runtime routines. I included the 2,428 starts in the
+[historical public baseline](../RECONSTRUCTION_PROGRESS.md) once.
 
-These figures describe the cumulative research inventory. The [source map](../../src/crt_model/README.md) and [validation record](../../VALIDATION.md#offline-crt-publication) describe what this checkout includes. The ledger cannot tell you how much of the original program is complete or when it will be finished. A whole-program percentage would require an audited count of all original instructions and a complete inventory of recovered work.
+These figures describe the cumulative research inventory. The
+[source map](../../src/crt_model/README.md) and
+[validation record](../../VALIDATION.md#offline-crt-publication)
+describe what this checkout includes. A whole-program percentage
+would require an audited count of all original instructions and a
+complete inventory of recovered work.
 
 | Inventory segment | Starts | Bytes | Flagged starts | Flagged bytes |
 | --- | ---: | ---: | ---: | ---: |
@@ -26,7 +34,25 @@ These figures describe the cumulative research inventory. The [source map](../..
 | Checkpoint 84 | 112 | 239 | 0 | 0 |
 | Checkpoint 85 | 50 | 129 | 0 | 0 |
 | Checkpoint 86 | 330 | 780 | 0 | 0 |
-| **Total** | **32,809** | **89,259** | **137** | **289** |
+| Checkpoint 87 | 199 | 548 | 0 | 0 |
+| **Total** | **33,008** | **89,807** | **137** | **289** |
+
+## Single-precision exponential and scaling
+
+The 3,456 offline traces at checkpoint 87 covered 814 distinct
+instruction starts across the caller and its helpers. I counted
+only the 199 new starts in the caller. The other 615 already
+belonged to earlier groups. The 137 starts flagged for evidence
+from changed inputs still cover 289 bytes.
+
+I compared the saved reports from two Debug builds and one Release
+build. All three reports were byte-for-byte identical. Each covered
+the 3,456 traces and a separate numerical comparison of 185,304
+inputs across 23 fields. The fixtures used masked exceptions and
+rounding to nearest with ties to even.
+
+This update publishes the inventory totals. The checkpoint 87
+model and its original inputs remain outside this checkout.
 
 ## Floating-point status and error reporting
 
@@ -311,8 +337,8 @@ all 66 rows. The example uses simulated devices and ordinary returns.
 
 ## Reading the tables
 
-- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 86 checkpoints in order. Sum the added columns or use the final cumulative row.
-- [Groups](groups.csv) splits the inventory into 112 groups. Four groups each draw from two origins, so the file contains 116 data rows. Each row contributes to just one checkpoint.
+- [Checkpoints](checkpoints.csv) starts with two opening balances, followed by 87 checkpoints in order. Sum the added columns or use the final cumulative row.
+- [Groups](groups.csv) splits the inventory into 113 groups. Four groups each draw from two origins, so the file contains 117 data rows. Each row contributes to just one checkpoint.
 - [Origins](origins.csv) separates the public baseline, earlier extensions, integrated drafts, imported work and new reconstruction. These are five ways a start entered the ledger. All three tables describe the same inventory.
 
 A start counts once regardless of how often a test reaches it. Bytes are instruction lengths. The `changed_only` columns preserve the inventory flag for evidence tied to changing inputs. These counts are subsets of the totals. A flag alone cannot establish execution under ordinary inputs. The baseline includes nine locations absent from its historical test traces.

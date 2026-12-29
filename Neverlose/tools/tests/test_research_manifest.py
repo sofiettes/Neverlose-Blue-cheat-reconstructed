@@ -3,9 +3,9 @@
 import copy
 import hashlib
 import importlib.util
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
     "research_manifest", Path(__file__).resolve().parents[1] / "research_manifest.py"

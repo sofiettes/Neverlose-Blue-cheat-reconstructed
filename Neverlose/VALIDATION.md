@@ -1,10 +1,29 @@
 # Validation
 
+## Verification review, 29 December 2026
+
+I grouped the [current findings](research-tools/offline-results/VERIFICATION.md)
+by the evidence behind them. The older sections below record checks at
+specific milestones. Their counts can overlap.
+
+| Evidence | What I verified |
+| --- | --- |
+| [Local archives and GitHub metadata](research-tools/offline-results/VERIFICATION.md#package-identity) | Four local DLLs contain the reference image. One of the four ZIP digests matches the GitHub record. |
+| [Replay reports](research-tools/offline-results/VERIFICATION.md#replay-results) | Thirteen reports reduce to ten distinct files. The saved counters do not establish live outcomes. |
+| [Rotation arithmetic](research-tools/offline-results/VERIFICATION.md#rotation-comparisons) | Reordering additions changed rounded distances in 302,263 of 319,224 saved rows. All sign choices stayed fixed. |
+| [C runtime checkpoint 87](research-tools/crt-progress/README.md#single-precision-exponential-and-scaling) | Of 814 starts, 615 were already present. The 199 additions bring the inventory to 33,008 starts in 89,807 bytes. |
+
+The [public verification commands](research-tools/offline-results/VERIFICATION.md#repeating-the-public-checks)
+run against the published data and synthetic controls. The original
+archive inputs and the checkpoint 87 model remain outside this checkout.
+
 ## Offline comparison data
 
 I collected the [comparison tables and worked examples](research-tools/offline-results/README.md)
 for 13 resolver suites, 28 prediction and scoring runs, nine anti-aim groups
-and 17 matrix pairs. The tables separate repeated inputs, differences from
+and 17 matrix pairs. I also recorded
+[256 rotation comparisons](research-tools/offline-results/README.md#rotation-near-opposite-quaternion-signs)
+at four interpolation weights. The tables separate repeated inputs, differences from
 the emulator and differences between the two calculations. The
 [table tests](tools/tests/test_offline_results.py) check those relationships
 using only the published files.

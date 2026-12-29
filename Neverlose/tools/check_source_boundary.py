@@ -3,8 +3,8 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 from build_read_logs import check_build_inputs
 from research_manifest import validate_research_transformations
@@ -73,6 +73,10 @@ def check_candidate_summary(metadata):
         errors.append("inconsistent canonical candidate summary")
 
 
+ABSOLUTE_INCLUDE = re.compile(r'^\s*#\s*include\s*["<](?:[a-zA-Z]:|[/\\])', re.MULTILINE)
+BINARY_SUFFIXES = {".bin", ".lib", ".obj", ".dll", ".exe", ".pdb", ".zip"}
+
+
 for path in root.rglob("*"):
     relative = path.relative_to(root)
     # Only root build/scratch trees are excluded. Nested research output must
@@ -84,13 +88,15 @@ for path in root.rglob("*"):
     if not path.is_file():
         continue
     checked += 1
-    if path.suffix.lower() in {".bin", ".lib", ".obj", ".dll", ".exe", ".pdb", ".zip"}:
+    suffix = path.suffix.lower()
+    if suffix in BINARY_SUFFIXES:
         errors.append(f"binary input: {relative}")
-    if path.suffix.lower() in {".cpp", ".hpp", ".h"}:
-        if re.search(
-            r'^\s*#\s*include\s*["<](?:[a-zA-Z]:|[/\\])', path.read_text(encoding="utf-8"), re.M
-        ):
-            errors.append(f"absolute include: {relative}")
+    if suffix in {".cpp", ".hpp", ".h"} and ABSOLUTE_INCLUDE.search(
+        path.read_text(encoding="utf-8")
+    ):
+        errors.append(f"absolute include: {relative}")
+
+
 manifest = json.loads((root / "recovered/PROVENANCE.json").read_text(encoding="utf-8"))
 check_candidate_summary(manifest)
 derived_checked = 0

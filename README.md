@@ -1,23 +1,24 @@
 # Neverlose
 
-Launcher, local server, historical CS:GO runtime wrapper, and experimental
-native source reconstruction.
+I keep the launcher, local server, historical CS:GO runtime wrapper and
+experimental native source reconstruction in this repository.
 
-The playable runtime still uses the original precompiled core. The reconstructed
-source is **not a complete replacement core**: its full DLL is blocked by an
-excluded data table and unfinished runtime integration. Independent source-only
-components have their own supported build and test paths.
+The playable runtime still uses the original precompiled core.
+An excluded data table and unfinished runtime integration block the
+full reconstructed DLL. I test the independent source components separately.
 
 ## Current source and results
 
-I added [offline comparison data](Neverlose/research-tools/offline-results/README.md)
-for the resolver, prediction, scoring, anti-aim and matrix calculations.
-The [rotation examples](Neverlose/research-tools/offline-results/README.md#rotation-near-opposite-quaternion-signs)
-show how a one-step change in a quaternion can affect interpolation.
-The [source map](Neverlose/ARCHITECTURE.md#offline-models-and-tests) pairs
-the interfaces with their implementations and tests. The
-[offline build](Neverlose/BUILDING.md#offline-component-tests) runs 48
-checks with synthetic inputs.
+Start with the [29 December verification review](Neverlose/research-tools/offline-results/VERIFICATION.md).
+I found the same reference image in four local packages. Only the local
+2.0.1 ZIP matched the GitHub asset digest I checked on that date.
+
+| What I checked | Where to look |
+| --- | --- |
+| Which results came from offline fixtures and which inputs repeat | [Comparison tables](Neverlose/research-tools/offline-results/README.md) and [replay results](Neverlose/research-tools/offline-results/VERIFICATION.md#replay-results) |
+| How rounding changes an interpolation or a sign choice | [256 interpolation examples](Neverlose/research-tools/offline-results/README.md#rotation-near-opposite-quaternion-signs) and [addition order](Neverlose/research-tools/offline-results/VERIFICATION.md#rotation-comparisons) |
+| Which source components have independent tests | [Source map](Neverlose/ARCHITECTURE.md#offline-models-and-tests) and [48 synthetic checks](Neverlose/BUILDING.md#offline-component-tests) |
+| Which research counts I can verify from this checkout | [Public checks](Neverlose/research-tools/offline-results/VERIFICATION.md#repeating-the-public-checks) and [C runtime inventory](Neverlose/research-tools/crt-progress/README.md) |
 
 ## Download
 
@@ -91,9 +92,13 @@ Start with the [architecture and terminology](Neverlose/ARCHITECTURE.md) and
 source preserves instruction order, register/stack effects and evidence links;
 it is intentionally different from a high-level gameplay implementation.
 
-The [December 27 CRT inventory](Neverlose/research-tools/crt-progress/README.md)
-covers **32,809 distinct instruction locations** across 89,259 bytes.
-At checkpoint 86 I traced how eight routines
+The [C runtime inventory](Neverlose/research-tools/crt-progress/README.md)
+covers **33,008 distinct instruction locations in 89,807 bytes**.
+[Checkpoint 87](Neverlose/research-tools/crt-progress/README.md#single-precision-exponential-and-scaling)
+adds 199 locations in 548 bytes to the inventory. The model for that
+checkpoint remains outside this checkout.
+
+For the published source at checkpoint 86, I traced how eight routines
 [combine floating-point status flags and report errors](Neverlose/research-tools/crt-progress/README.md#floating-point-status-and-error-reporting).
 They add 330 locations in 780 bytes. The
 [validation notes](Neverlose/VALIDATION.md#floating-point-status-at-checkpoint-86)

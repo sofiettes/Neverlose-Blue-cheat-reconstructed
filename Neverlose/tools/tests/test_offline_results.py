@@ -1,30 +1,54 @@
 """Check the published offline results using only the standard library."""
 
-import csv
-import json
 import math
 import struct
 import unittest
 from collections import Counter
+from io import StringIO
 from itertools import product
-from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[2] / "research-tools" / "offline-results"
+if __package__:
+    from .offline_data import parse_report, parse_rows, read_report, read_rows
+else:
+    from offline_data import parse_report, parse_rows, read_report, read_rows
+
 UNCHANGED = "00000000 00000000 41A00000"
-
-
-def read_rows(name):
-    with (DATA / name).open(encoding="utf-8", newline="") as stream:
-        return list(csv.DictReader(stream))
-
-
-def read_report(name):
-    return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
 def binary32(word):
     """Decode the displayed bit pattern independently of host byte order."""
     return struct.unpack(">f", bytes.fromhex(word))[0]
+
+
+class ReportReaderTests(unittest.TestCase):
+    def test_csv_requires_unique_nonblank_column_names(self):
+        for header in ("", "\n", "a,\n", "a,  \n", "a,b,a\n"):
+            with self.subTest(header=header), self.assertRaises(ValueError):
+                parse_rows(StringIO(header))
+
+    def test_csv_rejects_short_and_long_rows(self):
+        for row in ("1", "1,2,3"):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "CSV line 2"):
+                parse_rows(StringIO(f"a,b\n{row}\n"))
+
+    def test_csv_preserves_empty_cells_and_quoted_commas(self):
+        rows = parse_rows(StringIO('a,b,c\n,"two, parts",\n'))
+        self.assertEqual(rows, [{"a": "", "b": "two, parts", "c": ""}])
+
+    def test_json_rejects_duplicate_fields_at_any_depth(self):
+        for text in ('{"a": 1, "a": 2}', '{"outer": {"b": 1, "b": 1}}'):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "duplicate JSON"):
+                parse_report(text)
+
+    def test_json_rejects_nonfinite_numbers_including_overflow(self):
+        for number in ("NaN", "Infinity", "-Infinity", "1e9999", "-1e9999"):
+            with self.subTest(number=number), self.assertRaisesRegex(ValueError, "nonfinite"):
+                parse_report(f'{{"count": {number}}}')
+
+    def test_json_preserves_integer_and_decimal_types(self):
+        count, ratio = parse_report("[2, 0.125]")
+        self.assertIs(type(count), int)
+        self.assertEqual(ratio, 0.125)
 
 
 class ResolverResults(unittest.TestCase):
