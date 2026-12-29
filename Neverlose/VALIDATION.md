@@ -17,6 +17,29 @@ The [public verification commands](research-tools/offline-results/VERIFICATION.m
 run against the published data and synthetic controls. The original
 archive inputs and the checkpoint 87 model remain outside this checkout.
 
+### GitHub checks at 9565aab
+
+I saw **46 of 48 offline component tests pass** in both
+[attempt 1](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/actions/runs/52591302214/attempts/1)
+and [attempt 2](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/actions/runs/52591302214/attempts/2).
+The same two tests failed each time. The previous
+[run at 6922f2a](https://github.com/sofiettes/Neverlose-Blue-cheat-reconstructed/actions/runs/52386426593)
+passed all 48.
+
+| Failing test | Check that failed |
+| --- | --- |
+| `research.point_ray_test` | Tangency at a zero radial budget |
+| `research.point_worker` | Distinguishing two addition orders in the shifted geometry example |
+
+I compared the two commits. The workflow, CMake files, headers,
+C++ sources and component tests were unchanged. Both runs reported
+Windows image `20261213.394.1`, MSVC `19.44.35230.0` and Windows SDK
+`10.0.26100.0`. I have not established the cause.
+
+The 19 repository Python tests, 98 research tests, 14 stream tests
+and five smoke tests passed. The source checks, shared profile tests,
+server library and launcher lifecycle checks also passed.
+
 ## Offline comparison data
 
 I collected the [comparison tables and worked examples](research-tools/offline-results/README.md)
@@ -28,8 +51,9 @@ the emulator and differences between the two calculations. The
 [table tests](tools/tests/test_offline_results.py) check those relationships
 using only the published files.
 
-I built the [offline components](BUILDING.md#offline-component-tests) in
-Win32 Release with MSVC 19.44. The 48 component tests passed. My separate
+In the earlier [offline component build](BUILDING.md#offline-component-tests)
+with MSVC 19.44 in Win32 Release, all 48 component tests passed.
+I recorded the [later CI results](#github-checks-at-9565aab) separately. My
 run of the five smoke tests and nine accessor tests also passed. These
 checks use synthetic inputs. I left the reference images, live engine
 callbacks and scheduling outside this run.

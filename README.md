@@ -17,7 +17,7 @@ I found the same reference image in four local packages. Only the local
 | --- | --- |
 | Which results came from offline fixtures and which inputs repeat | [Comparison tables](Neverlose/research-tools/offline-results/README.md) and [replay results](Neverlose/research-tools/offline-results/VERIFICATION.md#replay-results) |
 | How rounding changes an interpolation or a sign choice | [256 interpolation examples](Neverlose/research-tools/offline-results/README.md#rotation-near-opposite-quaternion-signs) and [addition order](Neverlose/research-tools/offline-results/VERIFICATION.md#rotation-comparisons) |
-| Which source components have independent tests | [Source map](Neverlose/ARCHITECTURE.md#offline-models-and-tests) and [48 synthetic checks](Neverlose/BUILDING.md#offline-component-tests) |
+| Which source components have independent tests | [Source map](Neverlose/ARCHITECTURE.md#offline-models-and-tests), [48 synthetic checks](Neverlose/BUILDING.md#offline-component-tests) and [two observed test failures](Neverlose/VALIDATION.md#github-checks-at-9565aab) |
 | Which research counts I can verify from this checkout | [Public checks](Neverlose/research-tools/offline-results/VERIFICATION.md#repeating-the-public-checks) and [C runtime inventory](Neverlose/research-tools/crt-progress/README.md) |
 
 ## Download
