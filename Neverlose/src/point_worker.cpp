@@ -2,6 +2,8 @@
 #include "fc/candidate_history.hpp"
 #include "fc/candidate_preparation.hpp"
 #include "fc/candidate_worker_final_native.hpp"
+#include "fc/candidate_worker_leaves_native.hpp"
+#include "fc/candidate_filter_native.hpp"
 #include "point_selector_detail.hpp"
 
 #include <bit>
@@ -224,6 +226,19 @@ struct Worker : CandidateResultLiveInputs, PointWorkerProbeBindings, PointWorker
     }
 
     CandidateResultRecord& current_candidate() { return bound_candidate(frame.get(0xC)); }
+
+    PointWorkerEntryPreparationContext current_native_context() {
+        const auto stack = address(0);
+        const auto candidate = frame.get(0xC);
+        return {stack,
+                frame.bytes,
+                stack - 8u,
+                *this,
+                candidate,
+                bound_candidate(candidate),
+                original_candidate_address,
+                original_candidate};
+    }
 
     CandidateResultRecord& accumulator_candidate() { return bound_candidate(word(accumulator, 0)); }
 
@@ -561,8 +576,12 @@ void Worker::reference_probe() {
         frame.vector_store(0x1A0, _mm_mul_ps(reciprocal, difference));
     }
     const auto filter_actor = local_actor(0xFFFu);
-    effects.construct_filter_41b7fca0(std::span<std::uint8_t, 0x10>{frame.bytes.data() + 0x1F8, 0x10},
-                                      filter_actor, 8, 0);
+    if (operands)
+        effects.construct_filter_baseline_41b7fca0(PointWorkerFilterSite::ReferenceProbe, filter_actor,
+                                                   current_native_context());
+    else
+        effects.construct_filter_41b7fca0(
+            std::span<std::uint8_t, 0x10>{frame.bytes.data() + 0x1F8, 0x10}, filter_actor, 8, 0);
     const auto filter = address(0x1F8);
     frame.vector_store(0xB0, _mm_setzero_ps());
     frame.vector_store(0xA0, _mm_setzero_ps());
@@ -827,7 +846,9 @@ void Worker::movement_reference() {
         global_byte(0x425009E9u) == 0 && signed_bits(global(0x4250527Cu)) > 0) {
         bool no_count = true;
         std::uint32_t count = 0;
-        if (global_byte(0x42500974u) != 0 && effects.condition_414f2240()) {
+        if (global_byte(0x42500974u) != 0 &&
+            (operands ? effects.condition_baseline_414f2240(current_native_context())
+                      : effects.condition_414f2240())) {
             if (global_byte(0x425009DCu) != 0) {
                 count = global(0x4250367Cu);
                 const auto local = local_actor();
@@ -886,8 +907,12 @@ void Worker::movement_reference() {
         return;
     cache_ready(0x424B03B4u);
     const auto filter_actor = local_actor(0xFFFu);
-    effects.construct_filter_41b7fca0(std::span<std::uint8_t, 0x10>{frame.bytes.data() + 0x1F8, 0x10},
-                                      filter_actor, 8, 0);
+    if (operands)
+        effects.construct_filter_baseline_41b7fca0(PointWorkerFilterSite::MovementReference,
+                                                   filter_actor, current_native_context());
+    else
+        effects.construct_filter_41b7fca0(
+            std::span<std::uint8_t, 0x10>{frame.bytes.data() + 0x1F8, 0x10}, filter_actor, 8, 0);
     const auto filter = address(0x1F8);
     frame.vector_store(0xB0, _mm_setzero_ps());
     frame.vector_store(0xA0, _mm_setzero_ps());
@@ -1084,7 +1109,10 @@ void Worker::configure_reduction() {
         const auto live_identifier = global(0x425051E0u);
         const auto current_offset = offset(0x424B03B4u, 0x424B0028u);
         if (half_word(live_identifier, current_offset) == 9) {
-            const auto object = effects.object_41b70930(local_actor());
+            const auto actor = local_actor();
+            const auto object = operands
+                                    ? effects.object_baseline_41b70930(actor, current_native_context())
+                                    : effects.object_41b70930(actor);
             first_policy = object != 0 && read_byte(object, 0x109) != 0;
         }
     }
@@ -1565,6 +1593,75 @@ void Worker::spatial_point() {
 
 UnsupportedPointWorkerPath::UnsupportedPointWorkerPath(const char* reason)
     : std::runtime_error(reason) {
+}
+
+CandidateNativeAbiState& PointWorkerEffects::filter_inputs(PointWorkerFilterSite,
+                                                           PointWorkerEntryPreparationContext) {
+    throw UnsupportedPointWorkerPath("missing baseline worker filter inputs");
+}
+
+void PointWorkerEffects::construct_filter_baseline_41b7fca0(
+    PointWorkerFilterSite site, PointScalarToken actor, PointWorkerEntryPreparationContext context) {
+    auto& abi = filter_inputs(site, context);
+    using Register = CandidateNativeRegister;
+    if ((context.parent_stack & 15u) != 0 || abi.reg(Register::Esp).read() != context.parent_stack)
+        throw UnsupportedPointWorkerPath("worker filter requires the current aligned worker stack");
+
+    // The caller has already loaded the actor into EAX. Each LEA below
+    // consumes the current ESI before any of this call's stack writes.
+    abi.define_register(Register::Eax, actor);
+    const auto stack = abi.reg(Register::Esi).read();
+    if (stack != context.parent_stack)
+        throw UnsupportedPointWorkerPath("worker filter ESI differs from its live frame");
+    const auto output = stack + 0x1F8u;
+    std::uint32_t instruction;
+    switch (site) {
+        case PointWorkerFilterSite::ReferenceProbe:
+            abi.define_register(Register::Ebx, output);      // 414A6459
+            abi.reg(Register::Ecx) = abi.reg(Register::Ebx); // 414A645F
+            instruction = 0x414A6466u;
+            break;
+        case PointWorkerFilterSite::MovementReference:
+            abi.define_register(Register::Ecx, output); // 414A767F
+            instruction = 0x414A768Au;
+            break;
+        default:
+            throw UnsupportedPointWorkerPath("unknown baseline worker filter site");
+    }
+    abi.push_word(0);
+    abi.push_word(8);
+    abi.push_word(abi.reg(Register::Eax).read());
+    const auto call = abi.begin_call(instruction, 5);
+    construct_candidate_filter_with_abi_ordinary(call, abi);
+}
+
+CandidateNativeAbiState& PointWorkerEffects::leaf_inputs(PointWorkerLeafSite,
+                                                         PointWorkerEntryPreparationContext) {
+    throw UnsupportedPointWorkerPath("missing baseline worker leaf inputs");
+}
+
+bool PointWorkerEffects::condition_baseline_414f2240(PointWorkerEntryPreparationContext context) {
+    auto& abi = leaf_inputs(PointWorkerLeafSite::Condition, context);
+    if ((context.parent_stack & 15u) != 0 ||
+        abi.reg(CandidateNativeRegister::Esp).read() != context.parent_stack)
+        throw UnsupportedPointWorkerPath("worker condition requires the current aligned worker stack");
+    const auto call = abi.begin_call(0x414A72EEu, 5);
+    candidate_worker_condition_with_abi_ordinary(call, abi);
+    return abi.reg(CandidateNativeRegister::Eax).read_masked(0xFFu) != 0;
+}
+
+PointScalarToken
+PointWorkerEffects::object_baseline_41b70930(PointScalarToken actor,
+                                             PointWorkerEntryPreparationContext context) {
+    auto& abi = leaf_inputs(PointWorkerLeafSite::ActorMember, context);
+    if ((context.parent_stack & 15u) != 0 ||
+        abi.reg(CandidateNativeRegister::Esp).read() != context.parent_stack)
+        throw UnsupportedPointWorkerPath(
+            "worker member getter requires the current aligned worker stack");
+    abi.define_register(CandidateNativeRegister::Ecx, actor);
+    const auto call = abi.begin_call(0x414A8061u, 5);
+    candidate_actor_member_with_abi_ordinary(call, abi);
+    return abi.reg(CandidateNativeRegister::Eax).read();
 }
 
 std::uint32_t PointWorkerEffects::policy_4139cbe0_return_bits(PointScalarToken,

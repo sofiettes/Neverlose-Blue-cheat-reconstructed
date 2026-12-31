@@ -1,5 +1,28 @@
 # Validation
 
+## Text fields, worker calls and selection
+
+I checked the combined source with Visual Studio 2022 and the Win32
+toolchain. The [five text and configuration tests](BUILDING.md#text-setting-import)
+and [ten worker and selection tests](BUILDING.md#worker-and-selection-tests)
+passed in Debug and Release. Both configurations used the same cases.
+
+| What I checked | Result per configuration |
+| --- | --- |
+| [Field conversion](research-tools/text-setting-import/FIELDS.md) | 60 reference cases matched, including 42 errors. Ten additional model tests passed. |
+| [Typed import replay](research-tools/text-setting-import/reference/README.md) | All 570 cases and 2,082 intermediate observations still matched. |
+| [Worker calls](research-tools/WORKER_CALLS.md) | 24 condition and member cases and 49 filter cases passed. |
+| [Construction through selection](research-tools/CANDIDATE_BUILDER.md#from-construction-to-selection) | 35 cases passed across the two caller paths. |
+
+The full Release run passed all 55 offline tests and all five smoke tests.
+The focused runs overlap with those totals. The regular worker test retained
+the [shifted capsule assertion](research-tools/WORKER_CALLS.md#shifted-capsule-result).
+I also built the text field, worker and selection libraries with testing disabled.
+
+I compared the ten recorded worker and selection range digests with the
+reference image. The C++ tests use synthetic inputs. They require no image
+or running game and leave live integration unverified.
+
 ## Verification review, 29 December 2026
 
 I grouped the [current findings](research-tools/offline-results/VERIFICATION.md)

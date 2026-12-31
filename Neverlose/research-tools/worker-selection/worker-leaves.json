@@ -1,0 +1,89 @@
+{
+  "base": "0x412a0000",
+  "source_sha256": "682ce73b371349f87da6fd9365f8550e240dcdb97951e80445e70286275ad96e",
+  "ranges": [
+    {
+      "begin": "0x414f2240",
+      "end_exclusive": "0x414f22af",
+      "instructions": [
+        "0x414f2240",
+        "0x414f2246",
+        "0x414f224d",
+        "0x414f2252",
+        "0x414f2255",
+        "0x414f2257",
+        "0x414f225b",
+        "0x414f225d",
+        "0x414f225e",
+        "0x414f2265",
+        "0x414f2267",
+        "0x414f226d",
+        "0x414f2274",
+        "0x414f227c",
+        "0x414f227e",
+        "0x414f2285",
+        "0x414f228a",
+        "0x414f228d",
+        "0x414f2291",
+        "0x414f2293",
+        "0x414f2299",
+        "0x414f22a0",
+        "0x414f22a8",
+        "0x414f22ab",
+        "0x414f22ac",
+        "0x414f22ae"
+      ],
+      "sha256": "0696c83ee69a1536e2b01b7979d15c9d4286562d5e40fd7c1c9823d556cc9378",
+      "idb_bytes_equal_original": true
+    },
+    {
+      "begin": "0x41b70930",
+      "end_exclusive": "0x41b70937",
+      "instructions": [
+        "0x41b70930",
+        "0x41b70936"
+      ],
+      "sha256": "2382c8da6b53ea3cdd440fe7c2e408f442c421f5b0e2bc7aca3c64583154d193",
+      "idb_bytes_equal_original": true
+    },
+    {
+      "begin": "0x414a72ee",
+      "end_exclusive": "0x414a72fb",
+      "instructions": [
+        "0x414a72ee",
+        "0x414a72f3",
+        "0x414a72f5"
+      ],
+      "sha256": "952ce2ed9413d80c8b206cacbe9f734bee42338ecf8c11d2db09da9237fd3ab0",
+      "idb_bytes_equal_original": true
+    },
+    {
+      "begin": "0x414a8061",
+      "end_exclusive": "0x414a806a",
+      "instructions": [
+        "0x414a8061",
+        "0x414a8066",
+        "0x414a8068"
+      ],
+      "sha256": "b466c84dc885fdc291c0ed303fe0733dada167d283917d7ef59a8b86ef487546",
+      "idb_bytes_equal_original": true
+    }
+  ],
+  "scope": "IDA static corroboration for the two existing native helpers and their Worker immediate consumers. This is not an execution trace or a claim of full Worker reconstruction.",
+  "calls": [
+    {
+      "instruction": "0x414A72EE",
+      "size": 5,
+      "target": "0x414F2240",
+      "return_eip": "0x414A72F3",
+      "consumer": "TEST AL,AL"
+    },
+    {
+      "instruction": "0x414A8061",
+      "size": 5,
+      "target": "0x41B70930",
+      "return_eip": "0x414A8066",
+      "consumer": "TEST EAX,EAX"
+    }
+  ]
+}

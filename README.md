@@ -19,13 +19,15 @@ I found the same reference image in four local packages. Only the local
 | How rounding changes an interpolation or a sign choice | [256 interpolation examples](Neverlose/research-tools/offline-results/README.md#rotation-near-opposite-quaternion-signs) and [addition order](Neverlose/research-tools/offline-results/VERIFICATION.md#rotation-comparisons) |
 | How closely the numerical results match independent calculations | [SSE2 comparisons](Neverlose/research-tools/offline-results/MATH.md#native-sse2-results) and [x87 rounding](Neverlose/research-tools/offline-results/ROUNDING.md) |
 | What a text listener sees after an import | [Key bindings and callback order](Neverlose/research-tools/text-setting-import/README.md) and [570 synthetic cases](Neverlose/research-tools/text-setting-import/reference/README.md) |
+| What happens when a text field has the wrong type | [Partial bindings and 60 reference cases](Neverlose/research-tools/text-setting-import/FIELDS.md) |
+| How the worker and selector use their inputs | [Four worker calls](Neverlose/research-tools/WORKER_CALLS.md), [two selection paths](Neverlose/research-tools/CANDIDATE_BUILDER.md#from-construction-to-selection) and [offline tests](Neverlose/BUILDING.md#worker-and-selection-tests) |
 | Which source components have independent tests | [Source map](Neverlose/ARCHITECTURE.md#offline-models-and-tests), [offline checks](Neverlose/BUILDING.md#offline-component-tests) and [GitHub test history](Neverlose/VALIDATION.md#github-checks-at-9565aab) |
 | Which research counts I can verify from this checkout | [Public checks](Neverlose/research-tools/offline-results/VERIFICATION.md#repeating-the-public-checks) and [C runtime inventory](Neverlose/research-tools/crt-progress/README.md) |
 
 Thanks to [Munu-1337](https://github.com/Munu-1337) for the text setting
-import model, the 570-case replay and the work to run the existing
-configuration tests offline. I appreciate the smaller contributions
-along the way, too.
+reader and replays, for making the configuration tests available offline,
+and for connecting the worker, filters, builder and selector. I appreciate the smaller
+contributions along the way, too.
 
 ## Download
 

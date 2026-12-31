@@ -6,6 +6,23 @@ cover the offline fixtures. The [source map](../ARCHITECTURE.md#offline-models-a
 lists the components I can test independently. Counts below describe
 individual checkpoints and can overlap.
 
+## Worker calls and candidate selection
+
+The [point worker](WORKER_CALLS.md) uses the existing condition and member
+helpers and calls the filter constructor at both sites. The parent reads
+only the low byte of the condition result and the full pointer from the
+member getter. Both filters write directly into the worker frame.
+
+The [builder passes its compacted records](CANDIDATE_BUILDER.md#from-construction-to-selection)
+to the [selector](TARGET_SELECTION.md#checking-the-returned-token) on two
+paths. I checked the order of the marker update, the selector argument
+and the final read of the selected record. The
+[three offline suites](../BUILDING.md#worker-and-selection-tests) cover
+108 cases. They leave live inputs, the rest of the calling function and
+the final firing decision open.
+
+## Earlier checkpoints
+
 The complete [candidate relation941](NATIVE_CANDIDATE_RELATION.md) now passes
 5,383 checks and is required at both actual Loss CALL sites, with source-owned
 RET4. The connected Scalar/Update/reader/cache/Feedback route carries that

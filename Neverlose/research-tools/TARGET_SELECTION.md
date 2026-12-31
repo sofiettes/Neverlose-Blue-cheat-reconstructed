@@ -72,6 +72,22 @@ gate retains the calculated maximum's high bits. AL alone is Boolean. The
 selector's defaults consume only AL, including false results with nonzero
 high bits.
 
+## Checking the returned token
+
+The [two builder call paths](CANDIDATE_BUILDER.md#from-construction-to-selection)
+pass the live descriptor at frame `+190` after reusing the last outgoing
+argument slot. The selector can return an inactive record, for example when
+the descriptor contains exactly one record. The caller writes the returned
+token to frame `+D0` or `+E0` and reloads it before testing for zero. Only
+a nonzero token permits a read of the active byte at `token+C0`.
+
+The [caller result](../include/fc/candidate_selection_corridor.hpp) preserves
+three outcomes. `BuilderRejected` leaves `selected_token` empty because the
+selector never ran. `NoActiveSelection` keeps the reloaded token, including
+an explicit zero. `Selected` means the reloaded token passed the active-byte
+check. The [caller tests](../BUILDING.md#worker-and-selection-tests) exercise
+all three outcomes at both sites.
+
 ## Validation and remaining work
 
 Installed IDA Pro 9.4 corroborated the complete 303-row selected CFG and the
@@ -79,7 +95,8 @@ separate index-failure terminal call. The CFG has no overlapping decodes,
 unknown exits or indirect branches under the explicit initialized-cache/index
 requirements. The normal return is `0x41478315`.
 
-The strict MSVC x86 selector suite passes 149 checks. Tests cover raw flag directions,
+The standalone selector suite already passed 179 checks before the caller
+work. An earlier MSVC x86 run recorded 149. Tests cover raw flag directions,
 signed extremes, inactive initial incumbents, live descriptor/record aliases,
 actual helper mutations, lazy inputs, partial failures, cached/fresh property
 reads, the strict 15 boundary, binary32 subtraction rounding, NaNs, infinities,
@@ -95,6 +112,6 @@ execute both real defaults and a real reducer-to-selector pipeline.
 
 TLS initialization, live engine/property acquisition,
 native ABI/fault/unwind and complete FP-status/NaN-payload parity remain
-unfinished. The candidate builder/task dispatch and aim/fire owner still need
-integration. This component does not establish a complete ragebot or replace
-the portable release's original compiled core.
+unfinished. The two paths connect construction, dispatch and selection.
+The enclosing aim and fire logic still needs integration. The portable
+release continues to use its original compiled core.

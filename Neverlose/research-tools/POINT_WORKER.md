@@ -10,6 +10,21 @@ The input is one candidate, the reference XYZ, raw timing, incoming worker
 scratch and providers for the native inputs and calls. It is a per-candidate
 calculation. Overall target selection and firing remain separate work.
 
+## Calls from the baseline worker
+
+The [baseline worker](../src/point_worker.cpp) checks AL after calling
+the condition helper and the full EAX pointer after calling the actor
+member getter. Both calls to the filter constructor write directly into
+the frame that the next probe or trace reads.
+
+[PointWorkerEffects](../include/fc/point_worker.hpp) supplies current
+registers and shared storage through `leaf_inputs` and `filter_inputs`
+when execution reaches each call. The raw entry keeps its original
+callbacks. See [the four call sites](WORKER_CALLS.md) for the stack
+layout, failure cases and earlier test results. The
+[build guide](../BUILDING.md#worker-and-selection-tests) covers the
+two worker suites and the related selection tests.
+
 ## Native preparation dependencies
 
 Separate complete [native first-preparation and selector entries](CANDIDATE_PREPARATION.md#complete-native-first-preparation-and-selector)
@@ -22,13 +37,9 @@ components do not supply a complete native `414A5530` Worker. The complete
 owns its 221 selected rows and both real 217-row math calls, with 1,217 Settings
 checks. Argument-memory rewrites, current returned state and its actual cleanup
 are source-owned. Its runtime instruction/reporting bindings remain explicit.
-The separate [condition and member-getter entries](CANDIDATE_NATIVE_LEAVES.md#worker-condition-and-member-getter)
-now own all 26/2 selected rows, with a 1,708-check suite. Their known native
-callers consume AL and full EAX respectively; current source high bits and
-return words remain observable. The ordinary default routes below keep their
-existing effects interfaces. Remaining helpers, complete native Worker adoption
-and gameplay are unfinished.
-
+Separate tests cover the [condition and member getter](CANDIDATE_NATIVE_LEAVES.md#worker-condition-and-member-getter).
+The condition has 26 instruction rows and the getter has two. The worker
+tests cover how the caller uses these helpers.
 
 ## Calculation and publication
 
@@ -132,9 +143,12 @@ Independent instruction reviews cover both halves and the shared-frame reads.
 The component tests execute source-built code with supplied native inputs;
 the original core and game instructions are not executed.
 
-Strict MSVC x86 validation passes 4,159 worker checks and 4,484 dispatcher
-checks. Fixtures
-connect the actual factor, construction, geometry, calculator, gate, pose,
+An earlier MSVC x86 run passed 4,159 worker checks and 4,484 dispatcher
+checks. The worker suite has grown since that run. The
+[shifted capsule test](WORKER_CALLS.md#shifted-capsule-result) has produced
+different results across runs.
+
+Fixtures connect the factor, construction, geometry, calculator, gate, pose,
 transform, candidate-feedback and reducer code on the exercised paths. Scalar
 returns and unclosed native dependencies remain explicit supplied effects in
 this worker fixture. Separate component suites cover their recovered bodies.
@@ -161,8 +175,9 @@ trace, including the 18 retained Ray bytes and explicit reuse between calls.
 
 Initialized TLS/cache state, supported profiles and indices, valid pointer and
 allocation domains, and the corroborated PEB guard remain explicit requirements.
-Native property/convar/query/math/filter providers, unclosed helper bodies,
-engine ABI acquisition, initialization alternatives, fault/unwind behavior,
+Native property, convar, query and math providers, the live register and
+memory inputs for these calls, remaining helper bodies, engine ABI acquisition,
+initialization alternatives, fault and unwind behavior,
 complete FP status and NaN-payload parity remain unfinished. Strict SSE2
 nearest/even with masked exceptions and gradual underflow is required. Host
 reciprocal estimates run directly; cross-CPU estimate equivalence is unproved.

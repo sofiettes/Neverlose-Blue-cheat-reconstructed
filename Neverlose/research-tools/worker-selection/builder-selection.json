@@ -1,0 +1,59 @@
+{
+  "base": "0x412a0000",
+  "source_sha256": "682ce73b371349f87da6fd9365f8550e240dcdb97951e80445e70286275ad96e",
+  "scope": "Read-only IDA instruction decoding and original-byte equality for two ordinary caller data/call corridors. Not a complete aim/fire owner or a GP/ESP/CALL/RET ABI proof.",
+  "ranges": [
+    {
+      "begin": "0x4147b9db",
+      "end_exclusive": "0x4147ba6e",
+      "rows": 33,
+      "bytes": 147,
+      "sha256": "a0cc17db0fceb8fcc46d300b6c9ee755f91061dfac624792eb03baf386b6ba56",
+      "idb_bytes_equal_original": true
+    },
+    {
+      "begin": "0x4147ffcb",
+      "end_exclusive": "0x4148005e",
+      "rows": 33,
+      "bytes": 147,
+      "sha256": "cd5dca9dc4ef5e24af7964e6f221db31876ca273a8653f495c673599b1bb7f6f",
+      "idb_bytes_equal_original": true
+    }
+  ],
+  "sites": [
+    {
+      "site": "At4147BA0C",
+      "builder_call": "0x4147ba0c",
+      "selector_call": "0x4147ba45",
+      "selected_frame_offset": "0xd0",
+      "builder_rejected": "0x4147c9fd",
+      "no_active_selection": "0x4147e4d7",
+      "selected": "0x4147ba6e"
+    },
+    {
+      "site": "At4147FFFC",
+      "builder_call": "0x4147fffc",
+      "selector_call": "0x41480035",
+      "selected_frame_offset": "0xe0",
+      "builder_rejected": "0x41480fc1",
+      "no_active_selection": "0x41483c2a",
+      "selected": "0x4148005e"
+    }
+  ],
+  "shared_effects": {
+    "marker_offset": "0x8f",
+    "owner_pointer_offset": "0x11c",
+    "owner_value_offset": "0x15c",
+    "owner_store_offset": "0x30",
+    "candidate_descriptor_offset": "0x190",
+    "pointer_descriptor_offset": "0x19c",
+    "reference_offset": "0x110",
+    "scalar_offsets": [
+      "0x100",
+      "0x104"
+    ],
+    "stamp_from": "0x424f4b7c",
+    "stamp_to": "0x42505850",
+    "selector_push_reuses_argument_byte_offset": 24
+  }
+}

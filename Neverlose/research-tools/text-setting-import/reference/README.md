@@ -20,7 +20,7 @@ ctest --test-dir $b -C Release -R '^research\.text_setting_replay$' --no-tests=e
 ```
 
 The replay also runs under the `offline` label. See the [build guide](../../../BUILDING.md#text-setting-import)
-to run the import, replay, value and foundation tests together in both
+to run the typed import, field reader, replay, value and foundation tests in
 Debug and Release. The tests need no game, private profile or reference image.
 
 [verify.py](verify.py) checks row counts, case IDs and the SHA-256 digests of

@@ -1,4 +1,4 @@
-#include "fc/text_setting_import.hpp"
+#include "text_setting_import_detail.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -47,6 +47,16 @@ void sync_registry(Registry& registry, ControlId id, bool has_bindings) {
 }
 } // namespace
 
+void detail::begin_rebuild(Control& control) {
+    control.imported = true;
+    control.bindings.clear(); // Keep capacity, but never merge with the old rows.
+}
+
+void detail::normalize_key(Binding& bind) {
+    if (bind.key >= 16 && bind.key <= 18) // 41BBB010
+        bind.key = 160 + 2 * (bind.key - 16);
+}
+
 void Control::import_ordinary(const Input& input, Registry& registry, const Callbacks& callbacks,
                               Trace* trace) {
     text.import_value_prefix(input.value); // Wrong type exits before 41AC86C9.
@@ -54,19 +64,22 @@ void Control::import_ordinary(const Input& input, Registry& registry, const Call
         callbacks.child78();
     if (input.has_field74 && callbacks.child74)
         callbacks.child74();
-    imported = true;
-
-    bindings.clear(); // Keep capacity. No previous record is merged, even if the field is absent.
+    detail::begin_rebuild(*this);
     for (const auto& source : input.bindings) {
         if (source.key <= 0)
             continue;
         auto& bind = bindings.emplace_back(source);
         bind.flag14 = false;
         bind.field18 = 1.0f;
-        if (bind.key >= 16 && bind.key <= 18) // 41BBB010
-            bind.key = 160 + 2 * (bind.key - 16);
+        detail::normalize_key(bind);
     }
+    detail::finish_import(*this, registry, callbacks, trace);
+}
 
+void detail::finish_import(Control& control, Registry& registry, const Callbacks& callbacks,
+                           Trace* trace) {
+    auto& bindings = control.bindings;
+    auto& text = control.text;
     // 41AC885B: one first match per descending rank. Do not sort or deduplicate the vector.
     for (auto rank = bindings.size(); rank != 0; --rank) {
         for (auto& bind : bindings) {
@@ -76,10 +89,10 @@ void Control::import_ordinary(const Input& input, Registry& registry, const Call
             }
         }
     }
-    consume_zero_mode(*this, trace, At::zero);
+    consume_zero_mode(control, trace, At::zero);
     observe(trace, At::sync, text);
-    sync_registry(registry, id, !bindings.empty());
-    notify_change(callbacks, trace);
+    sync_registry(registry, control.id, !bindings.empty());
+    control.notify_change(callbacks, trace);
 }
 
 void Control::notify_change(const Callbacks& callbacks, Trace* trace) {

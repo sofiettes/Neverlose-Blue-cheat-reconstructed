@@ -1,0 +1,26 @@
+{
+  "draft": {
+    "configuration": "Win32 Release",
+    "suite": "research.candidate_selection_corridor",
+    "draft_source_sha256": "a56f23fcebf85ea74349bb91353ea3ada6a8b102d543449a65452c5f5acf89a8",
+    "ctest_exit": 8,
+    "after_checks": 41,
+    "failure": "normal Selector PUSH must remain in the actual outgoing seventh word",
+    "scope": "New implementation draft before restoring the Selector argument-slot write; not the supplied baseline."
+  },
+  "first_fixed_run": {
+    "configuration": "Win32 Release",
+    "ctest_exit": 0,
+    "cases": 4,
+    "checks": 296
+  },
+  "final_fixed_runs": {
+    "configurations": [
+      "Release",
+      "Debug"
+    ],
+    "cases_per_configuration": 35,
+    "checks_per_configuration": 1934,
+    "source_sha256": "ae079c3f5a5b1b9be6381e3729915f601e1b47c40cb197b99e36047f15dff29c"
+  }
+}

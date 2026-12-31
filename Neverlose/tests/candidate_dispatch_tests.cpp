@@ -1,4 +1,5 @@
 #include "fc/candidate_dispatch.hpp"
+#include "point_worker_filter_join.hpp"
 #include <memory>
 #include <mutex>
 #include <condition_variable>
@@ -120,8 +121,11 @@ struct WorkerFixture final : fc::PointWorkerEffects,
     Math math;
     const std::uint8_t* expected_reference{reference.data()};
     U bound_reference_token{reference_address}, bound_candidate_token{candidate_address};
+    std::array<std::uint8_t, 0x14> native_filter_stack;
+    std::unique_ptr<WorkerFilterJoin> native_filter;
 
     WorkerFixture() {
+        native_filter_stack.fill(0xA5);
         scratch.fill(0xA5);
         helper_ray.fill(0x9B);
         calculator_scratch.scalar_context.fill(0x6D);
@@ -372,6 +376,33 @@ struct WorkerFixture final : fc::PointWorkerEffects,
         retained_accumulator = d;
         put(0x425006E8u, 0x200);
         event("format");
+    }
+
+    fc::CandidateNativeAbiState& filter_inputs(fc::PointWorkerFilterSite site,
+                                               fc::PointWorkerEntryPreparationContext value) override {
+        if (!native_filter) {
+            native_filter = std::make_unique<WorkerFilterJoin>(native_filter_stack);
+            native_filter->before_write = [this](U address, std::span<const std::uint8_t>) {
+                if (address != native_filter->context->parent_stack + 0x1F8u)
+                    return;
+                using Reg = fc::CandidateNativeRegister;
+                auto& cpu = native_filter->cpu();
+                check(cpu.reg(Reg::Esi).read() == local && cpu.reg(Reg::Edx).read() == 8 &&
+                          cpu.reg(Reg::Ecx).read() == 0,
+                      "worker native filter arguments differ");
+                event("filter-worker");
+            };
+        }
+        return native_filter->enter(site, value);
+    }
+
+    std::span<std::uint8_t> current_caller_stack_bytes(U token, U count) override {
+        if (!native_filter)
+            return fc::PointWorkerEffects::current_caller_stack_bytes(token, count);
+        const U delta = token - (native_filter->context->parent_stack - 8u);
+        if (delta > 8u || count > 8u - delta)
+            throw std::runtime_error("worker filter caller window is outside the supplied stack");
+        return std::span(native_filter_stack).subspan(12u + delta, count);
     }
 
     void construct_filter_41b7fca0(std::span<std::uint8_t, 0x10>, U object, U mode, U zero) override {

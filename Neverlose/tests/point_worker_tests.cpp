@@ -9,6 +9,8 @@
 #include "candidate_entry_state_native_constant_seeds.hpp"
 #include "candidate_worker_final_native_literal_seeds.hpp"
 #include "point_worker_final_join.hpp"
+#include "point_worker_leaf_join.hpp"
+#include "point_worker_filter_join.hpp"
 #include <algorithm>
 #include <bit>
 #include <cfenv>
@@ -47,7 +49,9 @@ template <class T> void store(T& value, std::size_t offset, U data) {
         value[offset + i] = static_cast<std::uint8_t>(data >> (8 * i));
 }
 
-struct Failure {};
+struct Failure {
+    std::optional<fc::PointWorkerLeafSite> raw_leaf{};
+};
 
 struct Math final : fc::CandidateGeometryMath {
     float sqrt_value(float x) noexcept override { return std::sqrt(x); }
@@ -127,6 +131,14 @@ struct Fixture final : fc::PointWorkerEffects,
     std::function<U(fc::PointWorkerEntryPreparationContext, U, fc::WrapperInstructionOperands&)>
         final_call;
     std::optional<fc::PointWorkerFinalInputs> final_inputs;
+    std::function<fc::CandidateNativeAbiState&(fc::PointWorkerLeafSite,
+                                                fc::PointWorkerEntryPreparationContext)> leaf_provider;
+    std::function<fc::CandidateNativeAbiState&(fc::PointWorkerFilterSite,
+                                                fc::PointWorkerEntryPreparationContext)> filter_provider;
+    WorkerFilterJoin* active_filter{};
+    bool missing_filter_inputs{};
+    std::optional<fc::PointWorkerLeafSite> unbound_leaf;
+    std::optional<fc::PointWorkerFilterSite> unbound_filter;
     std::function<std::span<const fc::PointRayPrimitive>(const fc::CandidateResultRecord&, U)>
         live_primitives;
     std::function<std::span<const fc::PointRayPrimitive>(const fc::CandidateResultRecord&, U)>
@@ -159,7 +171,8 @@ struct Fixture final : fc::PointWorkerEffects,
     std::map<U, U> preparation_operands;
     std::vector<const fc::CandidateResultRecord*> post_preparation_receivers;
     std::function<std::optional<std::span<std::uint8_t>>(U, U)> addressed_alias;
-    std::array<std::uint8_t, 8> caller_abi_bytes{};
+    std::array<std::uint8_t, 0x14> native_caller_bytes{};
+    std::span<std::uint8_t, 8> caller_abi_bytes{native_caller_bytes.data() + 0xC, 8};
     bool caller_abi_present{}, caller_abi_short{}, closed_reader{};
     unsigned caller_abi_reads{}, reader_collections{};
     std::function<void(U, U)> abi_observer;
@@ -287,6 +300,21 @@ struct Fixture final : fc::PointWorkerEffects,
 
     void run_baseline(U timing = 64) {
         last_timing = timing;
+        WorkerFilterJoin filter(native_caller_bytes);
+        filter.before_write = [&](U token, std::span<const std::uint8_t>) {
+            if (token == frame_base + 0x1F8u) {
+                check(word(filter.stack(), 8) == local && word(filter.stack(), 0xC) == 8 &&
+                          word(filter.stack(), 0x10) == 0,
+                      "worker source filter physical arguments differ");
+                event("filter-worker");
+            }
+        };
+        struct RestoreFilter {
+            WorkerFilterJoin*& slot;
+            WorkerFilterJoin* previous;
+            ~RestoreFilter() { slot = previous; }
+        } restore{active_filter, active_filter};
+        active_filter = &filter;
         fc::calculate_candidate_worker_baseline_ordinary(candidate, reference, timing, scratch,
                                                          {*this, *this, *this, *this, *this, *this},
                                                          *this, *this);
@@ -523,6 +551,16 @@ struct Fixture final : fc::PointWorkerEffects,
         event("filter-worker");
     }
 
+    fc::CandidateNativeAbiState& filter_inputs(
+        fc::PointWorkerFilterSite site, fc::PointWorkerEntryPreparationContext value) override {
+        if (filter_provider)
+            return filter_provider(site, value);
+        if (!missing_filter_inputs && active_filter)
+            return active_filter->enter(site, value);
+        unbound_filter = site;
+        return fc::PointWorkerEffects::filter_inputs(site, value);
+    }
+
     void probe_414b3fc0(fc::PointWorkerProbeContext ctx, fc::PointWorkerVectorView start,
                         fc::PointWorkerVectorView end, U option) override {
         retained_probe_fields = ctx.pointer_fields;
@@ -614,11 +652,19 @@ struct Fixture final : fc::PointWorkerEffects,
         return type_object;
     }
 
-    U object_41b70930(U) override { throw Failure{}; }
+    U object_41b70930(U) override { throw Failure{fc::PointWorkerLeafSite::ActorMember}; }
+
+    fc::CandidateNativeAbiState& leaf_inputs(
+        fc::PointWorkerLeafSite site, fc::PointWorkerEntryPreparationContext value) override {
+        if (leaf_provider)
+            return leaf_provider(site, value);
+        unbound_leaf = site;
+        return fc::PointWorkerEffects::leaf_inputs(site, value);
+    }
 
     void prepare_candidate_4148ec00(fc::CandidateResultRecord&) override { event("prepare-movement"); }
 
-    bool condition_414f2240() override { throw Failure{}; }
+    bool condition_414f2240() override { throw Failure{fc::PointWorkerLeafSite::Condition}; }
 
     fc::PointWorkerIntegerResult integer_virtual34(U) override {
         event("integer");
@@ -4925,7 +4971,786 @@ void recovered_probe_connected_paths() {
 }
 }
 
-int main() {
+namespace {
+unsigned leaf_join_cases{};
+
+auto worker_leaf_resolver(Fixture& f) {
+    return [&f](U token, U count) -> std::span<std::uint8_t> {
+        auto it = f.memory.upper_bound(token);
+        if (it == f.memory.begin())
+            throw std::runtime_error("worker leaf external region is missing");
+        --it;
+        const U delta = token - it->first;
+        if (delta > it->second.size() || count > it->second.size() - delta)
+            throw std::runtime_error("worker leaf external range is missing");
+        return {it->second.data() + delta, count};
+    };
+}
+
+void bind_worker_leaves(Fixture& f, WorkerLeafJoin& join) {
+    f.caller_abi_present = true;
+    std::fill(f.caller_abi_bytes.begin(), f.caller_abi_bytes.end(), std::uint8_t{0xCC});
+    f.leaf_provider =
+        [&](fc::PointWorkerLeafSite site,
+            fc::PointWorkerEntryPreparationContext value) -> fc::CandidateNativeAbiState& {
+        check(value.parent_stack == Fixture::frame_base &&
+                  value.candidate_token == Fixture::candidate_address &&
+                  &value.candidate == &f.candidate &&
+                  value.original_candidate_token == Fixture::candidate_address &&
+                  &value.original_candidate == &f.candidate,
+              "leaf provider received stale Worker identities");
+        auto& cpu = join.enter(site, value);
+        check(join.bind_bytes(value.parent_stack + 0x84, 1).data() == value.parent_data.data() + 0x84 &&
+                  join.bind_bytes(value.candidate_token, 4).data() == f.candidate.data() &&
+                  join.bind_bytes(value.parent_stack - 4, 4).data() == f.caller_abi_bytes.data() + 4,
+              "leaf ABI does not share actual Worker frame/candidate/stack bytes");
+        return cpu;
+    };
+}
+
+void configure_leaf_condition(Fixture& f) {
+    configure_movement(f, false);
+    f.cell(0x42505215u) = 0;
+    f.cell(0x424B1C9Du) = 1;
+    f.cell(0x425009E9u) = 0;
+    f.put(0x4250527Cu, 2);
+    f.cell(0x42500974u) = 1;
+    f.cell(0x425009DCu) = 0;
+    f.put(0x425057F4u, 1);
+    f.put(0x424FDD5Cu, Fixture::parameters);
+    f.cell(Fixture::parameters + 0x14) = 0;
+    f.cell(Fixture::profile + 0xC7E) = 0;
+    f.cell(Fixture::profile + 0xC7C) = 0;
+    f.cell(Fixture::profile + 0xC7D) = 0;
+    f.cell(0x4223F42Cu) = 1;
+    f.cell(Fixture::profile + 0xB8E) = 0;
+    f.cell(Fixture::profile + 0xB8C) = 0;
+    f.cell(Fixture::profile + 0xB8D) = 0;
+    f.put(Fixture::profile + 0xB48, Fixture::actor);
+    f.cell(Fixture::actor + 0x18C) = 0;
+    f.put(Fixture::actor + 0x184, 2);
+}
+
+constexpr U leaf_member_object = 0xF40000u;
+
+void configure_leaf_member(Fixture& f, U object = leaf_member_object) {
+    store(f.candidate, 0x58, 0);
+    f.put(Fixture::adjustment + 0xE8, bits(10));
+    f.put(0x425051E0u, Fixture::parameters + 0x140);
+    f.put(Fixture::parameters + 0x140, 9);
+    f.put(0x424B0028u, 0);
+    f.memory.at(Fixture::local).resize(0xA000, 0);
+    f.put(Fixture::local + 0x9960, object);
+    f.add(leaf_member_object, 0x200);
+    f.cell(leaf_member_object + 0x109) = 0x80;
+}
+
+void require_leaf_call(const WorkerLeafJoin& join, U eip) {
+    check(join.writes.size() == 1 && join.writes[0].first == Fixture::frame_base - 4u &&
+              join.writes[0].second.size() == 4 && word(join.writes[0].second, 0) == eip,
+          "baseline leaf did not issue its actual source CALL word");
+    check(!join.reads.empty() && join.reads.back() == std::pair{Fixture::frame_base - 4u, 4u},
+          "closed leaf did not consume its current physical RET word");
+    check(join.unexpected_inputs == 0, "leaf acquired unavailable unrelated GP/FS/opaque inputs");
+}
+
+void worker_leaf_source_joins() {
+    using Site = fc::PointWorkerLeafSite;
+    using Reg = fc::CandidateNativeRegister;
+    {
+        ++leaf_join_cases;
+        Fixture f;
+        store(f.candidate, 0x58, 0);
+        f.run_baseline();
+        check(f.events.end() == std::find(f.events.begin(), f.events.end(), "prepare-movement") &&
+                  f.caller_abi_reads == 0,
+              "early global gate demanded an unreachable leaf ABI provider");
+    }
+    for (unsigned route = 0; route < 5; ++route) {
+        ++leaf_join_cases;
+        Fixture f;
+        configure_leaf_condition(f);
+        WorkerLeafJoin join(worker_leaf_resolver(f));
+        bind_worker_leaves(f, join);
+        if (route == 0)
+            f.cell(Fixture::profile + 0xC7C) = 0x80; // Partial AL, unavailable high24.
+        if (route == 2 || route == 3)
+            f.cell(Fixture::profile + 0xB8C) = 1;
+        if (route == 2)
+            f.put(Fixture::actor + 0x184, 3); // Nonzero EAX with false AL.
+        if (route == 4) {
+            f.cell(0x4223F42Cu) = 0;
+            f.put(Fixture::actor + 0x184, 1); // First actor mismatch, full XOR.
+        }
+        f.run_baseline();
+        const bool accepted = route == 0 || route == 3;
+        check(join.sites == std::vector<Site>{Site::Condition} &&
+                  join.cpu().reg(Reg::Esp).read() == Fixture::frame_base &&
+                  (join.cpu().reg(Reg::Eax).read_masked(0xFFu) != 0) == accepted &&
+                  (f.adjust_option == 0xFFFFFFFFu) == accepted,
+              "Worker did not consume the real condition AL at its movement branch");
+        require_leaf_call(join, 0x414A72F3u);
+        if (route == 0) {
+            bool unavailable = false;
+            try {
+                (void)join.cpu().reg(Reg::Eax).read();
+            } catch (const fc::UnsupportedCandidateNativeAbiPath&) {
+                unavailable = true;
+            }
+            check(unavailable && join.unexpected_inputs == 0,
+                  "AL-only Worker join acquired or invented preserved high24 EAX");
+        } else
+            check(join.cpu().reg(Reg::Eax).read() == (route == 2   ? Fixture::actor
+                                                      : route == 3 ? Fixture::actor + 1u
+                                                                   : 0u),
+                  "condition's complete source-defined EAX bits changed in the caller");
+    }
+    {
+        ++leaf_join_cases;
+        Fixture f;
+        configure_leaf_condition(f);
+        f.cell(0x42500974u) = 0;
+        f.run_baseline();
+        check(f.adjust_option == 0 && f.caller_abi_reads == 0,
+              "false condition guard still demanded a leaf provider");
+    }
+    {
+        ++leaf_join_cases;
+        Fixture f;
+        configure_leaf_condition(f);
+        f.cell(0x4223F42Cu) = 0;
+        f.cell(Fixture::profile + 0xB8C) = 1;
+        f.cell(Fixture::local + 0x18C) = 0;
+        f.put(Fixture::local + 0x184, 3);
+        WorkerLeafJoin join(worker_leaf_resolver(f));
+        bind_worker_leaves(f, join);
+        unsigned reads = 0;
+        join.before_read = [&](U token, U) {
+            if (token == Fixture::profile + 0xB48 && ++reads == 2) {
+                f.put(Fixture::profile + 0xB48, Fixture::local);
+                store(join.context->candidate, 0xF0, 0x55667788u);
+            }
+        };
+        f.run_baseline();
+        check(reads == 2 && join.cpu().reg(Reg::Eax).read() == Fixture::local && f.adjust_option == 0 &&
+                  word(f.candidate, 0xF0) == 0x55667788u,
+              "real leaf did not retain fresh actor and shared candidate mutations");
+        require_leaf_call(join, 0x414A72F3u);
+    }
+    for (U object : {0u, leaf_member_object})
+        for (unsigned flag : {0u, 0x80u}) {
+            ++leaf_join_cases;
+            Fixture f;
+            configure_leaf_member(f, object);
+            f.cell(leaf_member_object + 0x109) = static_cast<std::uint8_t>(flag);
+            WorkerLeafJoin join(worker_leaf_resolver(f));
+            bind_worker_leaves(f, join);
+            std::optional<std::uint8_t> frame84;
+            f.hook = [&](const std::string& event) {
+                if (join.context && event == "global:" + std::to_string(0x42505204u))
+                    frame84 = join.context->parent_data[0x84];
+            };
+            f.run_baseline();
+            const bool accepted = object != 0 && flag != 0;
+            check(join.sites == std::vector<Site>{Site::ActorMember} &&
+                      join.cpu().reg(Reg::Eax).read() == object &&
+                      join.cpu().reg(Reg::Ecx).read() == Fixture::local &&
+                      join.cpu().reg(Reg::Esp).read() == Fixture::frame_base &&
+                      frame84 == static_cast<std::uint8_t>(accepted),
+                  "full-EAX member source did not control the live Worker frame+84 byte");
+            const auto byte_read = "byte:" + std::to_string(leaf_member_object + 0x109);
+            check((std::find(f.events.begin(), f.events.end(), byte_read) != f.events.end()) ==
+                      (object != 0),
+                  "member null gate acquired +109 or low-byte-zero pointer was treated as null");
+            require_leaf_call(join, 0x414A8066u);
+        }
+    for (Site site : {Site::Condition, Site::ActorMember}) {
+        ++leaf_join_cases;
+        Fixture f;
+        if (site == Site::Condition)
+            configure_leaf_condition(f);
+        else
+            configure_leaf_member(f);
+        std::fill(f.caller_abi_bytes.begin(), f.caller_abi_bytes.end(), std::uint8_t{0xA6});
+        bool caught = false;
+        try {
+            f.run_baseline();
+        } catch (const fc::UnsupportedPointWorkerPath&) {
+            caught = true;
+        }
+        check(caught && f.unbound_leaf == site && f.caller_abi_reads == 0 &&
+                  std::all_of(f.caller_abi_bytes.begin(), f.caller_abi_bytes.end(),
+                              [](auto b) { return b == 0xA6; }) &&
+                  f.get(Fixture::entry + 0xB4) == 0xFFFFFFFFu,
+              "missing provider invented CALL input, used raw fallback or erased prior writes");
+    }
+    for (Site site : {Site::Condition, Site::ActorMember}) {
+        ++leaf_join_cases;
+        Fixture f;
+        if (site == Site::Condition)
+            configure_leaf_condition(f);
+        else
+            configure_leaf_member(f);
+        WorkerLeafJoin join(worker_leaf_resolver(f));
+        bind_worker_leaves(f, join);
+        join.missing_read =
+            site == Site::Condition ? Fixture::profile + 0xC7E : Fixture::local + 0x9960;
+        std::uint8_t frame84{};
+        join.before_read = [&](U token, U) {
+            if (join.missing_read == token)
+                frame84 = join.context->parent_data[0x84];
+        };
+        bool caught = false;
+        try {
+            f.run_baseline();
+        } catch (const std::runtime_error& e) {
+            caught = std::string(e.what()) == "missing worker leaf byte input";
+        }
+        const U return_eip = site == Site::Condition ? 0x414A72F3u : 0x414A8066u;
+        check(caught && join.writes.size() == 1 && word(f.caller_abi_bytes, 4) == return_eip &&
+                  join.cpu().reg(Reg::Esp).read() == Fixture::frame_base - 4u &&
+                  f.get(Fixture::entry + 0xB4) == 0xFFFFFFFFu && word(f.candidate, 0x24) == bits(8) &&
+                  join.unexpected_inputs == 0,
+              "failed leaf lost the actual CALL prefix or continued the Worker");
+        if (site == Site::Condition)
+            check(f.adjust_option == 0xFFFFFFFFu && join.cpu().reg(Reg::Ecx).read() == Fixture::profile,
+                  "condition load failure ran later movement policy or lost prior ECX");
+        else
+            check(frame84 == 0xA5, "member load failure published a reduction flag");
+    }
+    {
+        ++leaf_join_cases;
+        Fixture f;
+        configure_leaf_member(f);
+        WorkerLeafJoin join(worker_leaf_resolver(f));
+        bind_worker_leaves(f, join);
+        std::uint8_t frame84{};
+        join.before_read = [&](U token, U) {
+            if (token == Fixture::frame_base - 4u) {
+                frame84 = join.context->parent_data[0x84];
+                store(f.caller_abi_bytes, 4, 0xBAD0E1F0u);
+            }
+        };
+        bool caught = false;
+        try {
+            f.run_baseline();
+        } catch (const fc::UnsupportedCandidateNativeAbiPath&) {
+            caught = true;
+        }
+        check(caught && word(f.caller_abi_bytes, 4) == 0xBAD0E1F0u &&
+                  join.cpu().reg(Reg::Eax).read() == leaf_member_object && frame84 == 0xA5,
+              "changed current RET word was ignored or a caller flag was published after rejection");
+    }
+    for (Site site : {Site::Condition, Site::ActorMember}) {
+        ++leaf_join_cases;
+        Fixture f;
+        if (site == Site::Condition)
+            configure_leaf_condition(f);
+        else
+            configure_leaf_member(f);
+        WorkerLeafJoin join(worker_leaf_resolver(f));
+        bind_worker_leaves(f, join);
+        join.before_write = [&](U token, std::span<const std::uint8_t> bytes) {
+            check(token == Fixture::frame_base - 4u && bytes.size() == 4 &&
+                      word(bytes, 0) == (site == Site::Condition ? 0x414A72F3u : 0x414A8066u),
+                  "source CALL write failure occurred at the wrong site");
+            throw Failure{};
+        };
+        bool caught = false;
+        try {
+            f.run_baseline();
+        } catch (const Failure&) {
+            caught = true;
+        }
+        check(caught && join.reads.empty() && join.writes.empty() &&
+                  join.cpu().reg(Reg::Esp).read() == Fixture::frame_base &&
+                  word(f.caller_abi_bytes, 4) == 0xCCCCCCCCu &&
+                  f.get(Fixture::entry + 0xB4) == 0xFFFFFFFFu,
+              "failed source CALL store entered the leaf, advanced ESP or erased Worker prefix");
+    }
+    for (Site site : {Site::Condition, Site::ActorMember}) {
+        ++leaf_join_cases;
+        Fixture f;
+        if (site == Site::Condition)
+            configure_leaf_condition(f);
+        else
+            configure_leaf_member(f);
+        WorkerLeafJoin join(worker_leaf_resolver(f));
+        bind_worker_leaves(f, join);
+        const auto acquire = f.leaf_provider;
+        f.leaf_provider =
+            [&, acquire](Site reached,
+                         fc::PointWorkerEntryPreparationContext value) -> fc::CandidateNativeAbiState& {
+            auto& cpu = acquire(reached, value);
+            cpu.define_register(Reg::Esp, Fixture::frame_base - 0x10u);
+            return cpu;
+        };
+        bool caught = false;
+        try {
+            f.run_baseline();
+        } catch (const fc::UnsupportedPointWorkerPath&) {
+            caught = true;
+        }
+        bool untouched = false;
+        try {
+            (void)join.cpu().reg(Reg::Ecx).read();
+        } catch (const fc::UnsupportedCandidateNativeAbiPath&) {
+            untouched = true;
+        }
+        check(caught && untouched && join.reads.empty() && join.writes.empty() &&
+                  join.cpu().reg(Reg::Esp).read() == Fixture::frame_base - 0x10u &&
+                  word(f.caller_abi_bytes, 4) == 0xCCCCCCCCu,
+              "wrong current ESP reached a source CALL or callee-register setup");
+    }
+    {
+        ++leaf_join_cases;
+        Fixture f;
+        configure_leaf_member(f);
+        constexpr U actor_at_call_word = Fixture::frame_base - 0x9964u;
+        f.add(actor_at_call_word, 0x9A00);
+        f.put(Fixture::actor_cell, actor_at_call_word);
+        f.add(0x414A8066u, 0x10A);
+        f.cell(0x414A8066u + 0x109u) = 1;
+        WorkerLeafJoin join(worker_leaf_resolver(f));
+        bind_worker_leaves(f, join);
+        std::optional<std::uint8_t> frame84;
+        f.hook = [&](const std::string& event) {
+            if (join.context && event == "global:" + std::to_string(0x42505204u))
+                frame84 = join.context->parent_data[0x84];
+        };
+        f.run_baseline();
+        check(join.sites == std::vector<Site>{Site::ActorMember} &&
+                  join.cpu().reg(Reg::Eax).read() == 0x414A8066u &&
+                  join.cpu().reg(Reg::Ecx).read() == actor_at_call_word && frame84 == 1 &&
+                  std::count(join.reads.begin(), join.reads.end(),
+                             std::pair{Fixture::frame_base - 4u, 4u}) == 2,
+              "getter did not see the CALL-word alias or parent did not consume its returned pointer");
+        require_leaf_call(join, 0x414A8066u);
+    }
+    for (Site site : {Site::Condition, Site::ActorMember}) {
+        ++leaf_join_cases;
+        Fixture f;
+        if (site == Site::Condition)
+            configure_leaf_condition(f);
+        else
+            configure_leaf_member(f);
+        WorkerLeafJoin join(worker_leaf_resolver(f));
+        bind_worker_leaves(f, join);
+        bool caught = false;
+        try {
+            f.run();
+        } catch (const Failure& failure) {
+            caught = failure.raw_leaf == site;
+        }
+        check(caught && join.sites.empty() && join.writes.empty() && f.caller_abi_reads == 0,
+              "raw Worker API stopped using its original named leaf effect");
+    }
+}
+}
+
+namespace {
+unsigned filter_join_cases{};
+using FilterSite = fc::PointWorkerFilterSite;
+
+void configure_filter_path(Fixture& f, FilterSite site) {
+    if (site == FilterSite::ReferenceProbe) {
+        configure_prepass(f);
+        f.candidate[0x1E] = 1;
+        store(f.candidate, 0x58, 0);
+    } else
+        configure_movement(f, true);
+}
+
+void bind_worker_filters(Fixture& f, WorkerFilterJoin& join) {
+    f.native_caller_bytes.fill(0xCC);
+    f.caller_abi_present = true;
+    f.filter_provider =
+        [&](FilterSite site,
+            fc::PointWorkerEntryPreparationContext value) -> fc::CandidateNativeAbiState& {
+        check(value.parent_stack == Fixture::frame_base &&
+                  value.candidate_token == Fixture::candidate_address &&
+                  &value.candidate == &f.candidate,
+              "filter provider received different Worker storage");
+        auto& cpu = join.enter(site, value);
+        check(join.bind_bytes(value.parent_stack + 0x1F8u, 16).data() ==
+                      value.parent_data.data() + 0x1F8u &&
+                  join.bind_bytes(value.parent_stack - 8u, 8).data() == f.caller_abi_bytes.data(),
+              "filter output or physical arguments use a shadow backing");
+        return cpu;
+    };
+}
+
+WorkerFilterJoin::Output expected_filter_output(std::array<U, 3> fields = {Fixture::local, 8, 0}) {
+    WorkerFilterJoin::Output output{};
+    store(output, 0, 0x4206D2C4u);
+    for (U n = 0; n < fields.size(); ++n)
+        store(output, (n + 1u) * 4u, fields[n]);
+    return output;
+}
+
+void require_filter_log(WorkerFilterJoin& join, FilterSite site, std::size_t ordinal = 0,
+                        std::array<U, 3> fields = {Fixture::local, 8, 0}) {
+    constexpr U s = Fixture::frame_base, output = s + 0x1F8u;
+    const U ret = site == FilterSite::ReferenceProbe ? 0x414A646Bu : 0x414A768Fu;
+    const std::array<U, 9> addresses{s - 4u, s - 8u,      s - 0xCu,    s - 0x10u,    s - 0x14u,
+                                     output, output + 4u, output + 8u, output + 0xCu};
+    const std::array<U, 9> values{0,           8,         Fixture::local, ret,      s,
+                                  0x4206D2C4u, fields[0], fields[1],      fields[2]};
+    check(join.writes.size() >= (ordinal + 1u) * addresses.size(),
+          "source filter write sequence is incomplete");
+    for (std::size_t n = 0; n < addresses.size(); ++n) {
+        const auto& write = join.writes[ordinal * addresses.size() + n];
+        check(write.first == addresses[n] && write.second.size() == 4 &&
+                  word(write.second, 0) == values[n],
+              "source filter changed PUSH/CALL/save/object write order or values");
+    }
+    const std::array<U, 5> read_addresses{s - 4u, s - 8u, s - 0xCu, s - 0x14u, s - 0x10u};
+    check(join.reads.size() >= (ordinal + 1u) * read_addresses.size(),
+          "source filter physical reads are incomplete");
+    for (std::size_t n = 0; n < read_addresses.size(); ++n)
+        check(join.reads[ordinal * read_addresses.size() + n] == std::pair{read_addresses[n], 4u},
+              "filter did not read reversed physical formals before saved ESI and RET12");
+    check(join.completed_output.at(ordinal) == expected_filter_output(fields) &&
+              join.cpu().reg(fc::CandidateNativeRegister::Esp).read() == s &&
+              join.cpu().reg(fc::CandidateNativeRegister::Esi).read() == s &&
+              join.cpu().reg(fc::CandidateNativeRegister::Eax).read() == output &&
+              join.cpu().reg(fc::CandidateNativeRegister::Ecx).read() == fields[2] &&
+              join.cpu().reg(fc::CandidateNativeRegister::Edx).read() == fields[1] &&
+              join.unexpected_inputs == 0,
+          "Filter11 did not retain source return registers, live output and RET12 balance");
+}
+
+void observe_filter_downstream(Fixture& f, WorkerFilterJoin& join, unsigned& observations) {
+    f.hook = [&](const std::string& event) {
+        if (join.context && (event == "probe" || event == "trace")) {
+            const auto bytes = join.bind_bytes(Fixture::frame_base + 0x1F8u, 16);
+            check(!join.completed_output.empty() &&
+                      std::equal(bytes.begin(), bytes.end(), join.completed_output.back().begin()) &&
+                      bytes.data() == join.context->parent_data.data() + 0x1F8u,
+                  "downstream probe or trace did not see the same constructed sixteen bytes");
+            ++observations;
+        }
+    };
+}
+
+void worker_filter_source_joins() {
+    using Reg = fc::CandidateNativeRegister;
+    constexpr U s = Fixture::frame_base, output = s + 0x1F8u;
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference}) {
+        ++filter_join_cases;
+        Fixture f;
+        configure_filter_path(f, site);
+        WorkerFilterJoin join(f.native_caller_bytes);
+        bind_worker_filters(f, join);
+        unsigned seen{};
+        observe_filter_downstream(f, join, seen);
+        f.run_baseline();
+        check(join.sites == std::vector<FilterSite>{site} && join.writes.size() == 9 &&
+                  join.reads.size() == 5 && seen != 0 &&
+                  std::count(f.events.begin(), f.events.end(), "filter-worker") == 0,
+              "baseline Worker did not reach its real selected Filter11 call");
+        require_filter_log(join, site);
+        if (site == FilterSite::ReferenceProbe)
+            check(join.cpu().reg(Reg::Ebx).read() == output,
+                  "reference caller did not keep its source LEA EBX result");
+        else {
+            bool unbound = false;
+            try {
+                (void)join.cpu().reg(Reg::Ebx).read();
+            } catch (const fc::UnsupportedCandidateNativeAbiPath&) {
+                unbound = true;
+            }
+            check(unbound, "movement filter acquired or invented untouched EBX");
+        }
+    }
+    {
+        ++filter_join_cases;
+        Fixture f;
+        configure_prepass(f);
+        configure_movement(f, true);
+        WorkerFilterJoin join(f.native_caller_bytes);
+        bind_worker_filters(f, join);
+        unsigned seen{};
+        observe_filter_downstream(f, join, seen);
+        f.run_baseline();
+        check(join.sites == std::vector<FilterSite>{FilterSite::ReferenceProbe,
+                                                    FilterSite::MovementReference} &&
+                  join.writes.size() == 18 && join.reads.size() == 10 && seen >= 3 &&
+                  join.entered_output.at(1) == join.completed_output.at(0),
+              "both actual filter callers did not share the same live object and ABI invocation");
+        require_filter_log(join, FilterSite::ReferenceProbe);
+        require_filter_log(join, FilterSite::MovementReference, 1);
+    }
+    {
+        ++filter_join_cases;
+        Fixture f;
+        configure_filter_path(f, FilterSite::ReferenceProbe);
+        bool source_seen = false;
+        f.hook = [&](const std::string& event) {
+            if (event == "probe") {
+                source_seen = f.active_filter && f.active_filter->completed_output.size() == 1 &&
+                              f.active_filter->completed_output[0] == expected_filter_output();
+            }
+        };
+        f.run_baseline();
+        check(source_seen && !f.active_filter,
+              "existing baseline fixture did not acquire actual source filter ABI lazily");
+    }
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference}) {
+        ++filter_join_cases;
+        Fixture f;
+        configure_filter_path(f, site);
+        WorkerFilterJoin join(f.native_caller_bytes);
+        bind_worker_filters(f, join);
+        constexpr std::array<U, 3> changed{0x12345678u, 0x87654321u, 0xABCDEF01u};
+        bool changed_at_call = false;
+        join.before_write = [&](U token, std::span<const std::uint8_t>) {
+            if (token == s - 0x10u) {
+                // The three source PUSHes have completed. Replace their live
+                // current bytes before the closed callee acquires its formals.
+                auto stack = join.stack();
+                store(stack, 8, changed[0]);
+                store(stack, 0xC, changed[1]);
+                store(stack, 0x10, changed[2]);
+                changed_at_call = true;
+            }
+        };
+        unsigned seen{};
+        observe_filter_downstream(f, join, seen);
+        f.run_baseline();
+        check(changed_at_call && seen != 0,
+              "changed physical formals did not reach a real downstream filter consumer");
+        require_filter_log(join, site, 0, changed);
+    }
+    for (unsigned gate = 0; gate < 3; ++gate) {
+        ++filter_join_cases;
+        Fixture f;
+        store(f.candidate, 0x58, 0);
+        if (gate == 1) {
+            configure_filter_path(f, FilterSite::ReferenceProbe);
+            f.cell(0x424B1C9Cu) = 1;
+        } else if (gate == 2) {
+            configure_filter_path(f, FilterSite::MovementReference);
+            f.put(0x424F4B10u, 0);
+        }
+        unsigned providers{};
+        f.filter_provider =
+            [&](FilterSite, fc::PointWorkerEntryPreparationContext) -> fc::CandidateNativeAbiState& {
+            ++providers;
+            throw Failure{};
+        };
+        f.run_baseline();
+        check(providers == 0 && f.caller_abi_reads == 0,
+              "unreached filter site demanded a provider or physical stack bytes");
+    }
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference}) {
+        ++filter_join_cases;
+        Fixture f;
+        configure_filter_path(f, site);
+        f.missing_filter_inputs = true;
+        f.native_caller_bytes.fill(0xA6);
+        bool caught = false;
+        try {
+            f.run_baseline();
+        } catch (const fc::UnsupportedPointWorkerPath&) {
+            caught = true;
+        }
+        check(caught && f.unbound_filter == site && f.trace_calls == 0 && f.probe_calls == 0 &&
+                  std::all_of(f.native_caller_bytes.begin(), f.native_caller_bytes.end(),
+                              [](auto b) { return b == 0xA6; }) &&
+                  f.get(Fixture::entry + 0xB4) == 0xFFFFFFFFu &&
+                  std::count(f.events.begin(), f.events.end(), "filter-worker") == 0,
+              "missing filter ABI used a completed-effect fallback, wrote the stack or erased prefix");
+    }
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference})
+        for (unsigned stage = 0; stage < 9; ++stage) {
+            ++filter_join_cases;
+            Fixture f;
+            configure_filter_path(f, site);
+            WorkerFilterJoin join(f.native_caller_bytes);
+            bind_worker_filters(f, join);
+            join.failed_write = stage;
+            join.write_prefix = stage < 5 ? 1 : 2;
+            bool caught = false;
+            try {
+                f.run_baseline();
+            } catch (const std::runtime_error& e) {
+                caught = std::string(e.what()) == "partial Worker filter source write";
+            }
+            const U ret = site == FilterSite::ReferenceProbe ? 0x414A646Bu : 0x414A768Fu;
+            const std::array<U, 9> values{0, 8, Fixture::local, ret, s, 0x4206D2C4u, Fixture::local,
+                                          8, 0};
+            auto expected = join.entered_output.at(0);
+            if (stage >= 5) {
+                for (unsigned n = 5; n < stage; ++n)
+                    store(expected, (n - 5u) * 4u, values[n]);
+                for (unsigned n = 0; n < join.write_prefix; ++n)
+                    expected[(stage - 5u) * 4u + n] =
+                        static_cast<std::uint8_t>(values[stage] >> (n * 8u));
+            } else {
+                const U token = s - (stage + 1u) * 4u;
+                const U offset = token - (s - 0x14u);
+                for (unsigned n = 0; n < 4; ++n)
+                    check(f.native_caller_bytes[offset + n] ==
+                              (n < join.write_prefix
+                                   ? static_cast<std::uint8_t>(values[stage] >> (n * 8u))
+                                   : 0xCCu),
+                          "failed PUSH/CALL/save did not retain its exact byte prefix");
+            }
+            check(caught && join.failed_output == expected && join.writes.size() == stage &&
+                      join.write_attempts == stage + 1u &&
+                      join.cpu().reg(Reg::Esp).read() == s - std::min(stage, 5u) * 4u &&
+                      f.trace_calls == 0 && f.probe_calls == 0 &&
+                      f.get(Fixture::entry + 0xB4) == 0xFFFFFFFFu,
+                  "filter write failure advanced a later stage, rolled back bytes or continued Worker");
+        }
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference})
+        for (unsigned stage = 0; stage < 5; ++stage) {
+            ++filter_join_cases;
+            Fixture f;
+            configure_filter_path(f, site);
+            WorkerFilterJoin join(f.native_caller_bytes);
+            bind_worker_filters(f, join);
+            const std::array<U, 5> cells{s - 4u, s - 8u, s - 0xCu, s - 0x14u, s - 0x10u};
+            join.missing_read = cells[stage];
+            bool caught = false;
+            try {
+                f.run_baseline();
+            } catch (const std::runtime_error& e) {
+                caught = std::string(e.what()) == "missing Worker filter source read";
+            }
+            const auto expected = stage < 3 ? join.entered_output.at(0) : expected_filter_output();
+            check(caught && join.failed_output == expected && join.reads.size() == stage + 1u &&
+                      join.writes.size() == (stage < 3 ? 5u : 9u) &&
+                      join.cpu().reg(Reg::Esp).read() == s - (stage == 4 ? 0x10u : 0x14u) &&
+                      f.trace_calls == 0 && f.probe_calls == 0,
+                  "filter read failure lost source formal/store/save/RET timing");
+        }
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference}) {
+        ++filter_join_cases;
+        Fixture f;
+        configure_filter_path(f, site);
+        WorkerFilterJoin join(f.native_caller_bytes);
+        bind_worker_filters(f, join);
+        join.short_read = s - 0xCu;
+        bool caught = false;
+        try {
+            f.run_baseline();
+        } catch (const std::runtime_error&) {
+            caught = true;
+        }
+        check(caught && join.reads.size() == 3 && join.writes.size() == 5 &&
+                  join.failed_output == join.entered_output.at(0) &&
+                  join.cpu().reg(Reg::Esp).read() == s - 0x14u,
+              "short physical formal was padded or published output before all three reads");
+    }
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference}) {
+        ++filter_join_cases;
+        Fixture f;
+        configure_filter_path(f, site);
+        WorkerFilterJoin join(f.native_caller_bytes);
+        bind_worker_filters(f, join);
+        join.before_read = [&](U token, U) {
+            if (token == s - 0x10u) {
+                auto stack = join.stack();
+                store(stack, 4, 0xBAD0E1F0u);
+            }
+        };
+        bool caught = false;
+        try {
+            f.run_baseline();
+        } catch (const fc::UnsupportedCandidateNativeAbiPath&) {
+            caught = true;
+        }
+        check(caught &&
+                  join.completed_output ==
+                      std::vector<WorkerFilterJoin::Output>{expected_filter_output()} &&
+                  join.cpu().reg(Reg::Esi).read() == s &&
+                  join.cpu().reg(Reg::Esp).read() == s - 0x10u &&
+                  word(join.stack(), 4) == 0xBAD0E1F0u && f.trace_calls == 0 && f.probe_calls == 0,
+              "filter ignored the current RET word or continued the parent after a rejected RET12");
+    }
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference})
+        for (bool wrong_esi : {false, true}) {
+            ++filter_join_cases;
+            Fixture f;
+            configure_filter_path(f, site);
+            WorkerFilterJoin join(f.native_caller_bytes);
+            bind_worker_filters(f, join);
+            const auto acquire = f.filter_provider;
+            f.filter_provider =
+                [&, acquire](
+                    FilterSite reached,
+                    fc::PointWorkerEntryPreparationContext context) -> fc::CandidateNativeAbiState& {
+                auto& cpu = acquire(reached, context);
+                cpu.define_register(wrong_esi ? Reg::Esi : Reg::Esp, s - 0x10u);
+                return cpu;
+            };
+            bool caught = false;
+            try {
+                f.run_baseline();
+            } catch (const fc::UnsupportedPointWorkerPath&) {
+                caught = true;
+            }
+            check(caught && join.writes.empty() && join.reads.empty() && join.write_attempts == 0 &&
+                      std::all_of(f.native_caller_bytes.begin(), f.native_caller_bytes.end(),
+                                  [](auto b) { return b == 0xCC; }),
+                  "wrong current Worker ESP/ESI reached a filter stack or output write");
+        }
+    for (FilterSite site : {FilterSite::ReferenceProbe, FilterSite::MovementReference}) {
+        ++filter_join_cases;
+        Fixture f;
+        configure_filter_path(f, site);
+        WorkerFilterJoin join(f.native_caller_bytes);
+        bind_worker_filters(f, join);
+        f.run();
+        check(join.sites.empty() && join.writes.empty() &&
+                  std::count(f.events.begin(), f.events.end(), "filter-worker") == 1 &&
+                  f.caller_abi_reads == 0,
+              "raw Worker changed its existing typed filter-effect route");
+    }
+}
+}
+
+int worker_filter_source_join_main() {
+    try {
+        check(std::fegetround() == FE_TONEAREST, "nearest/even required");
+        check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "masked SSE/gradual underflow required");
+        worker_filter_source_joins();
+        std::cout << "point worker filter joins: " << checks << " checks passed; " << filter_join_cases
+                  << " cases\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "point worker filter joins failed after " << checks << " checks: " << e.what()
+                  << '\n';
+        return 1;
+    }
+}
+
+int worker_leaf_source_join_main() {
+    try {
+        check(std::fegetround() == FE_TONEAREST, "nearest/even required");
+        check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "masked SSE/gradual underflow required");
+        worker_leaf_source_joins();
+        std::cout << "point worker leaf joins: " << checks << " checks passed; " << leaf_join_cases
+                  << " cases\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "point worker leaf joins failed after " << checks << " checks: " << e.what()
+                  << '\n';
+        return 1;
+    }
+}
+
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--filter-source-join")
+        return worker_filter_source_join_main();
+    if (argc == 2 && std::string(argv[1]) == "--leaf-source-join")
+        return worker_leaf_source_join_main();
+    if (argc != 1) {
+        std::cerr << "unexpected point worker fixture arguments\n";
+        return 2;
+    }
     try {
         check(std::fegetround() == FE_TONEAREST, "nearest/even required");
         check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "masked SSE/gradual underflow required");

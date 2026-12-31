@@ -1,0 +1,102 @@
+{
+  "base": "0x412a0000",
+  "source_sha256": "682ce73b371349f87da6fd9365f8550e240dcdb97951e80445e70286275ad96e",
+  "ranges": [
+    {
+      "begin": "0x414a5530",
+      "end_exclusive": "0x414a5541",
+      "instructions": [
+        "0x414a5530",
+        "0x414a5531",
+        "0x414a5533",
+        "0x414a5534",
+        "0x414a5535",
+        "0x414a5536",
+        "0x414a5539",
+        "0x414a553f"
+      ],
+      "sha256": "718f607d6702a320d4a799871797e2b65fd1dc16dbf21a5afec010254c0dab2d",
+      "idb_bytes_equal_original": true
+    },
+    {
+      "begin": "0x414a6452",
+      "end_exclusive": "0x414a646b",
+      "instructions": [
+        "0x414a6452",
+        "0x414a6457",
+        "0x414a6459",
+        "0x414a645f",
+        "0x414a6461",
+        "0x414a6463",
+        "0x414a6465",
+        "0x414a6466"
+      ],
+      "sha256": "2c49d4a0f7454b5fac7f68ec891eef56c57f1a4fbdb3f4d6b5d59c2ba4afd144",
+      "idb_bytes_equal_original": true
+    },
+    {
+      "begin": "0x414a7678",
+      "end_exclusive": "0x414a768f",
+      "instructions": [
+        "0x414a7678",
+        "0x414a767d",
+        "0x414a767f",
+        "0x414a7685",
+        "0x414a7687",
+        "0x414a7689",
+        "0x414a768a"
+      ],
+      "sha256": "82c81416dd36863850882c88ffe641d33f3cb7adcc52fd1201b0a3dfe5037c78",
+      "idb_bytes_equal_original": true
+    },
+    {
+      "begin": "0x41b7fca0",
+      "end_exclusive": "0x41b7fcc2",
+      "instructions": [
+        "0x41b7fca0",
+        "0x41b7fca1",
+        "0x41b7fca3",
+        "0x41b7fca7",
+        "0x41b7fcab",
+        "0x41b7fcaf",
+        "0x41b7fcb5",
+        "0x41b7fcb8",
+        "0x41b7fcbb",
+        "0x41b7fcbe",
+        "0x41b7fcbf"
+      ],
+      "sha256": "e899c041cc6a552c0151f1223885781faa1f06b1dfd143f642dc35fc9b624668",
+      "idb_bytes_equal_original": true
+    }
+  ],
+  "scope": "Read-only IDA corroboration of the Worker frame prologue, both Filter caller corridors, and the existing eleven-row constructor. No native code execution.",
+  "calls": [
+    {
+      "site": "ReferenceProbe",
+      "instruction": "0x414A6466",
+      "size": 5,
+      "target": "0x41B7FCA0",
+      "return_eip": "0x414A646B",
+      "receiver": "ESI+0x1F8",
+      "caller_registers": "EBX=receiver; ECX=EBX"
+    },
+    {
+      "site": "MovementReference",
+      "instruction": "0x414A768A",
+      "size": 5,
+      "target": "0x41B7FCA0",
+      "return_eip": "0x414A768F",
+      "receiver": "ESI+0x1F8",
+      "caller_registers": "ECX=receiver; EBX unchanged"
+    }
+  ],
+  "stack_offsets_from_S": {
+    "saved_ESI": "-0x14",
+    "return_word": "-0x10",
+    "actor": "-0x0C",
+    "mode_8": "-0x08",
+    "zero": "-0x04",
+    "output_begin": "+0x1F8",
+    "output_end_exclusive": "+0x208"
+  }
+}

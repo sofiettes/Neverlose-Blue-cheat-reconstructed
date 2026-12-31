@@ -142,6 +142,9 @@ struct PointWorkerSettingsInputs {
 class CandidateNativeAbiState;
 struct CandidateWorkerFinalNativeComponents;
 
+enum class PointWorkerLeafSite { Condition, ActorMember };
+enum class PointWorkerFilterSite { ReferenceProbe, MovementReference };
+
 // At 414A5D1A the ABI must use the current stack, including the preceding
 // feedback call's effects, and the same live candidate and parent bytes.
 // Supply worker ESP, EBP, exception-chain data and reached primitive phases.
@@ -245,6 +248,15 @@ public:
     virtual void construct_filter_41b7fca0(std::span<std::uint8_t, 0x10> storage,
                                            PointScalarToken actor, std::uint32_t mode,
                                            std::uint32_t zero) = 0; //Observed mode8,zero0; EAX unused.
+    // Both baseline callers construct directly at parent_stack+1F8. Supply
+    // current ESP/ESI and the same live parent-data backing, plus actual stack
+    // storage through parent_stack-14h for three PUSHes, CALL and saved ESI.
+    // The preparation context's negative8-byte accessor alone is insufficient.
+    // The recovered constructor owns its four stores, POP ESI and RET12.
+    virtual CandidateNativeAbiState& filter_inputs(PointWorkerFilterSite site,
+                                                   PointWorkerEntryPreparationContext context);
+    virtual void construct_filter_baseline_41b7fca0(PointWorkerFilterSite site, PointScalarToken actor,
+                                                    PointWorkerEntryPreparationContext context);
     virtual void probe_414b3fc0(PointWorkerProbeContext context, PointWorkerVectorView start,
                                 PointWorkerVectorView end, std::uint32_t option);
     // Baseline nested calls use the real recovered probe with the same required
@@ -271,6 +283,15 @@ public:
     virtual PointScalarToken object_41b70930(PointScalarToken actor) = 0;
     virtual void prepare_candidate_4148ec00(CandidateResultRecord& candidate) = 0;
     virtual bool condition_414f2240() = 0;
+    // Required only at the actual baseline leaf CALL. The ABI describes the
+    // current physical worker stack and shares the live frame/candidate backing
+    // in context, including the current negative caller-stack window. Unwritten
+    // registers remain unbound or deferred; the condition consumes only AL.
+    virtual CandidateNativeAbiState& leaf_inputs(PointWorkerLeafSite site,
+                                                 PointWorkerEntryPreparationContext context);
+    virtual bool condition_baseline_414f2240(PointWorkerEntryPreparationContext context);
+    virtual PointScalarToken object_baseline_41b70930(PointScalarToken actor,
+                                                      PointWorkerEntryPreparationContext context);
     // Both actual volatile outputs are explicit: the first caller changes only
     // DL with SETNE before storing the entire EDX DWORD in its live frame.
     virtual PointWorkerIntegerResult integer_virtual34(PointScalarToken convar) = 0;

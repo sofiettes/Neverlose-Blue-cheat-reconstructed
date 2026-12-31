@@ -9,9 +9,12 @@ the [offline model](../../src/text_setting_import.cpp) and
 [synthetic replay](reference/README.md). The existing
 [value reader](../../recovered/ui-controls/text_setting.hpp) already clears
 the incoming override and handles missing, valid and mistyped values.
-The new [C++ interface](../../include/fc/text_setting_import.hpp) takes typed
-fields in traversal order and continues from that read. I left the
-`FCFG/1` reader, export code and original tests unchanged.
+The [typed interface](../../include/fc/text_setting_import.hpp) takes
+bindings in traversal order and continues from that read. I use the
+[field reader](FIELDS.md) to check which changes survive up to a failed
+conversion in a synthetic JSON document. Both entry points share the same
+rebuild and notification logic. The `FCFG/1` reader and export code stay
+unchanged.
 
 ## Why the intermediate values matter
 
@@ -38,7 +41,7 @@ check both cases.
 
 Assume the control stores `S`, the default is `D`, the children leave the
 control alone and no binding restores text. With a listener present and
-suppression off, each successful read calls the listener once. It gets a
+suppression off, each successful import calls the listener once. It gets a
 reference to the stored string. The default stays `D` and clearing the
 override leaves its owner token intact.
 
@@ -49,7 +52,7 @@ override leaves its owner token intact.
 | New string, including empty | Assign new value | Clear override, assign new value | Continue to children |
 | Boolean, integer or null | No control write | Last control write clears `+EC` at `41AC86B4` | Stop at the type error |
 
-On a type error the previous bindings, manager entries and flags `+7E` and
+On a text type error the previous bindings, manager entries and flags `+7E` and
 `+7F` survive up to the throw. A malformed field *inside* a binding can fail
 later, after the control has already discarded old records. The
 [additional observations](reference/supplement.tsv) stop at the error.
@@ -146,7 +149,7 @@ Original names and child types remain uncertain. I use `rank` (`8F049009`),
 
 ## What I verified
 
-I ran the [four related tests](../../BUILDING.md#text-setting-import)
+I ran the [typed import, replay, value and foundation tests](../../BUILDING.md#text-setting-import)
 in Win32 Debug and Release with Visual Studio 2022. Each configuration
 passed 289 import checks, 30 original value checks and 145 configuration
 and lifecycle checks, including 100 mock lifecycles. The library also built
@@ -170,6 +173,6 @@ outside those simulated locks.
 
 I compared the C++ output with the saved observations. I did not repeat the
 original capture. These checks cover values and ordering at selected points.
-They leave native object layout, locking, callback reentrancy, malformed
-binding conversion and exception cleanup unverified. The model stays separate
-from the playable runtime.
+The [field tests](FIELDS.md#reference-cases) cover malformed bindings
+separately. Native object layout, locking, callback reentrancy and exception
+cleanup remain unverified. The model stays separate from the playable runtime.

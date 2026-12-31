@@ -46,7 +46,7 @@ the source layers and terms, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Offline component tests
 
-With full Core disabled, `fc_offline_checks` groups 51 Win32 tests. From the
+With full Core disabled, `fc_offline_checks` groups 55 Win32 tests. From the
 repository root, use a separate build directory for this configuration.
 
 ```powershell
@@ -71,18 +71,20 @@ also have Python tests that run without Visual Studio.
 
 I use the [text model](research-tools/text-setting-import/README.md) to
 check what happens after a value is read. The [replay](research-tools/text-setting-import/reference/README.md)
-compares the model with saved synthetic observations. The existing
-`foundation.contracts` suite tests configuration and mock lifecycles
-independently. These checks leave the `FCFG/1` reader and export behavior unchanged.
+compares the model with saved synthetic observations. The
+[field reader](research-tools/text-setting-import/FIELDS.md) uses the existing
+JSON header and records the field and partially built row at a conversion
+error. The existing `foundation.contracts` suite tests configuration
+and mock lifecycles independently. These checks leave the `FCFG/1` reader and export behavior unchanged.
 
-Run the four related tests from the repository root in PowerShell.
+Run the five related tests from the repository root in PowerShell.
 
 ```powershell
 $b = "Neverlose/build/text-x86"
 cmake -S Neverlose -B $b -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON -DFC_BUILD_FULL_CORE=OFF
 if ($LASTEXITCODE) { throw "Configure failed" }
-$targets = "fc_text_setting_import_tests", "fc_text_setting_replay", "recovered_text_setting_tests", "fc_foundation_tests"
-$match = '^(research\.text_setting_(import|replay)|recovered_text_setting_tests|foundation\.contracts)$'
+$targets = "fc_text_setting_import_tests", "fc_text_setting_fields_tests", "fc_text_setting_replay", "recovered_text_setting_tests", "fc_foundation_tests"
+$match = '^(research\.text_setting_(import|fields|replay)|recovered_text_setting_tests|foundation\.contracts)$'
 foreach ($cfg in "Release", "Debug") {
     cmake --build $b --config $cfg --target @targets --parallel 4
     if ($LASTEXITCODE) { throw "$cfg build failed" }
@@ -92,8 +94,52 @@ foreach ($cfg in "Release", "Debug") {
 ```
 
 The original `recovered_text_setting_tests` suite keeps its `recovered-model`
-label. The other three run under `offline`. To build just the library,
-use `--target fc_text_setting_import`. It also builds with `BUILD_TESTING=OFF`.
+label. The other four run under `offline`. Use `--target fc_text_setting_fields`
+to build both libraries or `--target fc_text_setting_import` for the typed
+model alone. Both work with `BUILD_TESTING=OFF`.
+
+## Worker and selection tests
+
+The [point worker](research-tools/WORKER_CALLS.md) now uses the existing
+condition, member and filter helpers. The [builder and selector](research-tools/CANDIDATE_BUILDER.md#from-construction-to-selection)
+share the same candidate records on two paths. Three suites exercise these
+calls with synthetic inputs. They reuse the worker and builder test
+executables with separate arguments so the original invocations still run
+their full test lists.
+
+From the repository root in PowerShell, run the three new suites and the
+seven related component tests together.
+
+```powershell
+$b = "Neverlose/build/check"
+cmake -S Neverlose -B $b -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON -DFC_BUILD_FULL_CORE=OFF
+if ($LASTEXITCODE) { throw "Configure failed" }
+$targets = @(
+    "fc_point_worker_tests", "fc_candidate_builder_tests", "fc_candidate_dispatch_tests",
+    "fc_target_selection_tests", "fc_target_selection_helpers_tests",
+    "fc_worker_leaf_tests", "fc_candidate_filter_native_tests"
+)
+$match = '^research\.(point_worker(_(leaf|filter)_join)?|candidate_(builder|dispatch|selection_corridor|worker_leaves_native|filter_native)|target_selection(_helpers)?)$'
+foreach ($cfg in "Release", "Debug") {
+    cmake --build $b --config $cfg --target @targets --parallel 4
+    if ($LASTEXITCODE) { throw "$cfg build failed" }
+    ctest --test-dir $b -C $cfg -R $match --no-tests=error --output-on-failure
+    if ($LASTEXITCODE) { throw "$cfg tests failed" }
+}
+```
+
+To select one suite, use the matching target and CTest name.
+
+| Build target | CTest name | Cases |
+| --- | --- | ---: |
+| `fc_point_worker_leaf_join_tests` | `research.point_worker_leaf_join` | 24 |
+| `fc_point_worker_filter_join_tests` | `research.point_worker_filter_join` | 49 |
+| `fc_candidate_selection_corridor_tests` | `research.candidate_selection_corridor` | 35 |
+
+The existing [shifted capsule assertion](research-tools/WORKER_CALLS.md#shifted-capsule-result)
+has produced different results across machines. The regular worker test
+still includes that assertion. With `BUILD_TESTING=OFF`, build
+`fc_point_worker` or `fc_candidate_selection_corridor` directly.
 
 ## Prerequisites
 

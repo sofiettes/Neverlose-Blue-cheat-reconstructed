@@ -1,4 +1,6 @@
 #include "fc/candidate_builder.hpp"
+#include "fc/candidate_selection_corridor.hpp"
+#include "point_worker_filter_join.hpp"
 #include "fc/candidate_history.hpp"
 #include "fc/candidate_entry_state.hpp"
 #include "fc/point_calculation_gates.hpp"
@@ -119,8 +121,11 @@ struct WorkerFixture final : fc::PointWorkerEffects,
     const std::uint8_t* expected_reference{reference.data()};
     fc::CandidateResultRecord* active_candidate{&candidate};
     U bound_reference_token{reference_address}, bound_candidate_token{candidate_address};
+    std::array<std::uint8_t, 0x14> native_filter_stack;
+    std::unique_ptr<WorkerFilterJoin> native_filter;
 
     WorkerFixture() {
+        native_filter_stack.fill(0xA5);
         scratch.fill(0xA5);
         helper_ray.fill(0x9B);
         calculator_scratch.scalar_context.fill(0x6D);
@@ -388,6 +393,33 @@ struct WorkerFixture final : fc::PointWorkerEffects,
         retained_accumulator = d;
         put(0x425006E8u, 0x200);
         event("format");
+    }
+
+    fc::CandidateNativeAbiState& filter_inputs(fc::PointWorkerFilterSite site,
+                                               fc::PointWorkerEntryPreparationContext value) override {
+        if (!native_filter) {
+            native_filter = std::make_unique<WorkerFilterJoin>(native_filter_stack);
+            native_filter->before_write = [this](U address, std::span<const std::uint8_t>) {
+                if (address != native_filter->context->parent_stack + 0x1F8u)
+                    return;
+                using Reg = fc::CandidateNativeRegister;
+                auto& cpu = native_filter->cpu();
+                check(cpu.reg(Reg::Esi).read() == local && cpu.reg(Reg::Edx).read() == 8 &&
+                          cpu.reg(Reg::Ecx).read() == 0,
+                      "worker native filter arguments differ");
+                event("filter-worker");
+            };
+        }
+        return native_filter->enter(site, value);
+    }
+
+    std::span<std::uint8_t> current_caller_stack_bytes(U token, U count) override {
+        if (!native_filter)
+            return fc::PointWorkerEffects::current_caller_stack_bytes(token, count);
+        const U delta = token - (native_filter->context->parent_stack - 8u);
+        if (delta > 8u || count > 8u - delta)
+            throw std::runtime_error("worker filter caller window is outside the supplied stack");
+        return std::span(native_filter_stack).subspan(12u + delta, count);
     }
 
     void construct_filter_41b7fca0(std::span<std::uint8_t, 0x10>, U object, U mode, U zero) override {
@@ -911,6 +943,8 @@ struct Fixture final : fc::CandidateBuilderEffects,
     std::function<void(const std::string&)> hook;
     std::function<void(U, const fc::CandidateResultRecord&)> at_worker_binding;
     std::function<void(U, fc::CandidateResultRecord&)> outcome;
+    std::function<void(U, U)> before_directional_read;
+    std::function<void(U, std::span<const std::uint8_t>)> after_directional_write;
     U next_allocation{0x10000000}, next_frame{0x23000000}, next_arguments{0x22000000},
         next_insert{0x26000000}, next_handle{0x52000000};
     U next_collection_frame{0x27000000};
@@ -1087,6 +1121,18 @@ struct Fixture final : fc::CandidateBuilderEffects,
     std::span<std::uint8_t> bind_bytes(U token, U size) override {
         event("bind:" + std::to_string(token) + ":" + std::to_string(size));
         return locate(token, size);
+    }
+
+    std::span<const std::uint8_t> read_bytes(U token, U size) override {
+        if (before_directional_read)
+            before_directional_read(token, size);
+        return fc::CandidateBuilderEffects::read_bytes(token, size);
+    }
+
+    void write_bytes(U token, std::span<const std::uint8_t> bytes) override {
+        fc::CandidateBuilderEffects::write_bytes(token, bytes);
+        if (after_directional_write)
+            after_directional_write(token, bytes);
     }
 
     U allocate_41da7b7c(U size) override {
@@ -2506,7 +2552,589 @@ void all_reached_dependency_failure_prefixes() {
 }
 }
 
-int main() {
+namespace {
+using SelectionSite = fc::CandidateSelectionSite;
+using SelectionExit = fc::CandidateSelectionExit;
+unsigned selection_join_cases{};
+
+struct SelectionInputFailure final : std::runtime_error {
+    SelectionInputFailure() : std::runtime_error("authored selection input failure") {}
+};
+
+struct BuilderSelectionAdapter final : fc::TargetSelectionEffects {
+    Fixture& f;
+    std::vector<std::pair<char, U>> inputs;
+    std::vector<U> candidate_tokens;
+    unsigned qualify_calls{}, gate_calls{};
+    std::function<void(char, U, U)> before_input;
+    std::function<void(unsigned, U, U, U)> before_qualify;
+    std::function<void(unsigned, U)> before_gate;
+
+    explicit BuilderSelectionAdapter(Fixture& fixture) : f(fixture) {}
+
+    void input(char kind, U address, U width) {
+        inputs.emplace_back(kind, address);
+        if (before_input)
+            before_input(kind, address, width);
+    }
+
+    fc::CandidateResultRecord& candidate_for_token(U token) override {
+        input('c', token, 0x170);
+        candidate_tokens.push_back(token);
+        return f.candidate_record(token);
+    }
+
+    U global_word(U address) override {
+        input('g', address, 4);
+        return f.get(address);
+    }
+
+    std::uint8_t global_byte(U address) override {
+        input('b', address, 1);
+        return f.cell(address);
+    }
+
+    U read_word(U object, U offset) override {
+        input('w', object + offset, 4);
+        return f.get(object + offset);
+    }
+
+    std::uint8_t read_byte(U object, U offset) override {
+        input('r', object + offset, 1);
+        return f.cell(object + offset);
+    }
+
+    U thread_epoch(U index) override {
+        input('t', index, 0);
+        return f.thread_epoch(index);
+    }
+
+    std::uint8_t qualify_414b4d50(U receiver, U index, U scalar) override {
+        const auto ordinal = qualify_calls++;
+        if (before_qualify)
+            before_qualify(ordinal, receiver, index, scalar);
+        return fc::TargetSelectionEffects::qualify_414b4d50(receiver, index, scalar);
+    }
+
+    std::uint8_t entry_gate_413f6d50(U entry) override {
+        const auto ordinal = gate_calls++;
+        if (before_gate)
+            before_gate(ordinal, entry);
+        return fc::TargetSelectionEffects::entry_gate_413f6d50(entry);
+    }
+};
+
+struct SelectionScene {
+    static constexpr U ordinary_frame = 0x61000000u, owner = 0x62000000u, qualifier = 0x62800000u,
+                       ring = 0x62900000u, old_selected = 0xCAFE1234u, owner_value = 0x55667788u,
+                       old_owner_value = 0x11223344u, old_stamp = 0xA1B2C3D4u;
+    Fixture f;
+    BuilderSelectionAdapter selector;
+    U parent;
+
+    explicit SelectionScene(U count = 1, U caller_frame = ordinary_frame)
+        : f(count), selector(f), parent(caller_frame) {
+        std::array<std::uint8_t, 12> candidate_seed{}, pointer_seed{};
+        const auto c = f.locate(Fixture::candidates, 12), p = f.locate(Fixture::pointers, 12);
+        std::copy(c.begin(), c.end(), candidate_seed.begin());
+        std::copy(p.begin(), p.end(), pointer_seed.begin());
+        if (std::uint64_t(parent) < std::uint64_t(Fixture::arguments) + 28u &&
+            std::uint64_t(Fixture::arguments) < std::uint64_t(parent) + 0x1A8u)
+            f.regions.erase(Fixture::arguments);
+        f.add(parent, 0x1A8, 0xD7);
+        auto candidates = f.locate(parent + 0x190, 12), pointers = f.locate(parent + 0x19C, 12);
+        std::copy(candidate_seed.begin(), candidate_seed.end(), candidates.begin());
+        std::copy(pointer_seed.begin(), pointer_seed.end(), pointers.begin());
+        f.put(parent + 0x100, 64);
+        f.put(parent + 0x104, 200);
+        for (U n = 0; n < 3; ++n)
+            f.put(parent + 0x110 + n * 4u, bits(static_cast<float>(n + 1u)));
+        f.put(parent + 0x11C, owner);
+        f.put(parent + 0x15C, owner_value);
+        f.put(parent + 0xD0, old_selected);
+        f.put(parent + 0xE0, old_selected);
+        f.cell(parent + 0x8F) = 0xEE;
+        f.add(owner, 0x34);
+        f.put(owner + 0x30, old_owner_value);
+        f.add(qualifier, 0x1160);
+        f.put(0x424B1C98u, qualifier);
+        f.put(0x42500990u, 0);
+        f.put(0x425009D0u, 0x280);
+        f.put(0x4223DC24u, 20);
+        f.put(0x424B1C74u, 0);
+        f.put(0x4223E328u, 0);
+        f.put(0x42505850u, old_stamp);
+    }
+
+    U descriptor() const { return parent + 0x190u; }
+
+    U begin() { return f.get(descriptor()); }
+
+    U end() { return f.get(descriptor() + 4u); }
+
+    U slot(SelectionSite site) const {
+        return parent + (site == SelectionSite::At4147BA0C ? 0xD0u : 0xE0u);
+    }
+
+    fc::CandidateSelectionResult run(SelectionSite site) {
+        fc::CandidateHistoryBaselineComponents baseline{f, f.unavailable_state};
+        return fc::build_and_select_candidates_ordinary(
+            site, {parent, Fixture::arguments}, {f, f, {f.math, f}, f, f}, f, baseline, selector);
+    }
+};
+
+U selection_next(SelectionSite site, SelectionExit exit) {
+    if (site == SelectionSite::At4147BA0C)
+        return exit == SelectionExit::BuilderRejected     ? 0x4147C9FDu
+               : exit == SelectionExit::NoActiveSelection ? 0x4147E4D7u
+                                                          : 0x4147BA6Eu;
+    return exit == SelectionExit::BuilderRejected     ? 0x41480FC1u
+           : exit == SelectionExit::NoActiveSelection ? 0x41483C2Au
+                                                      : 0x4148005Eu;
+}
+
+void builder_selection_source_joins() {
+    for (SelectionSite site : {SelectionSite::At4147BA0C, SelectionSite::At4147FFFC})
+        for (U count : {1u, 2u}) {
+            ++selection_join_cases;
+            SelectionScene scene(count);
+            bool builder_entry = false;
+            scene.f.hook = [&](const std::string& event) {
+                if (event == "builder-frame") {
+                    builder_entry = true;
+                    const std::array<U, 7> expected{64,
+                                                    200,
+                                                    scene.parent + 0x110u,
+                                                    scene.descriptor(),
+                                                    scene.parent + 0x19Cu,
+                                                    scene.parent + 0x8Fu,
+                                                    0};
+                    for (U n = 0; n < expected.size(); ++n)
+                        check(scene.f.get(Fixture::arguments + n * 4u) == expected[n],
+                              "actual Builder entry did not receive the seven pushed arguments");
+                }
+            };
+            scene.selector.before_input = [&](char, U, U) {
+                check(scene.f.get(Fixture::arguments + 24u) == scene.descriptor(),
+                      "Selector PUSH did not replace the actual outgoing mode word before entry");
+            };
+            const auto result = scene.run(site);
+            check(builder_entry && result.exit == SelectionExit::Selected &&
+                      result.next_instruction == selection_next(site, SelectionExit::Selected) &&
+                      result.selected_token == scene.begin() &&
+                      scene.f.get(scene.slot(site)) == scene.begin(),
+                  "real Builder and Selector did not return the same live first record");
+            check(scene.f.get(Fixture::arguments + 24u) == scene.descriptor(),
+                  "normal Selector PUSH must remain in the actual outgoing seventh word");
+            check(count != 1 || scene.selector.inputs.empty(),
+                  "single-record Selector acquired unused globals or record data");
+        }
+}
+}
+
+namespace {
+void seed_selection_ring(SelectionScene& scene, U index = 3, U scalar = 1000) {
+    scene.f.add(SelectionScene::ring, 0xF1A0);
+    scene.f.put(SelectionScene::qualifier + 0x1154, SelectionScene::ring);
+    scene.f.put(SelectionScene::qualifier + 0x1158, SelectionScene::ring + 0xF1A0u);
+    scene.f.put(SelectionScene::ring + 0x1C, scene.f.get(0x424F4B18u));
+    scene.f.put(SelectionScene::ring + 0x18, index);
+    scene.f.cell(SelectionScene::ring + 0xCC) = 1;
+    scene.f.put(SelectionScene::ring + 0xA8, 91);
+    scene.f.put(SelectionScene::ring + 0xB0, scalar);
+}
+
+void builder_selection_extended_source_joins() {
+    for (SelectionSite site : {SelectionSite::At4147BA0C, SelectionSite::At4147FFFC}) {
+        {
+            ++selection_join_cases;
+            SelectionScene scene(0);
+            scene.f.before_directional_read = [&](U token, U) {
+                if (token == scene.parent + 0x11Cu || token == scene.parent + 0x15Cu)
+                    throw SelectionInputFailure{};
+            };
+            const auto result = scene.run(site);
+            check(result.exit == SelectionExit::BuilderRejected && result.builder_eax == 0 &&
+                      result.next_instruction == selection_next(site, result.exit) &&
+                      !result.selected_token && scene.selector.inputs.empty() &&
+                      scene.begin() == scene.end() && scene.f.cell(scene.parent + 0x8F) == 0 &&
+                      scene.f.get(scene.slot(site)) == SelectionScene::old_selected &&
+                      scene.f.get(SelectionScene::owner + 0x30) == SelectionScene::old_owner_value &&
+                      scene.f.get(0x42505850u) == SelectionScene::old_stamp &&
+                      scene.f.get(Fixture::arguments + 24u) == 0,
+                  "empty Builder acquired lazy owner/Selector inputs or changed rejected-path output");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(2);
+            scene.f.outcome = [&](U token, fc::CandidateResultRecord& record) {
+                record[0xC0] = 0;
+                record[0x1B] = token == scene.begin() + 0x170u ? 0x80 : 0;
+            };
+            const auto result = scene.run(site);
+            check(
+                result.exit == SelectionExit::BuilderRejected && result.builder_eax != 0 &&
+                    (result.builder_eax & 255u) == 0 && !result.selected_token &&
+                    result.next_instruction == selection_next(site, result.exit) &&
+                    scene.begin() == scene.end() && scene.selector.inputs.empty() &&
+                    scene.f.cell(scene.parent + 0x8F) == 0x80 &&
+                    scene.f.get(SelectionScene::owner + 0x30) == SelectionScene::owner_value &&
+                    scene.f.get(scene.slot(site)) == SelectionScene::old_selected &&
+                    scene.f.get(0x42505850u) == SelectionScene::old_stamp,
+                "inactive final marker did not publish before false AL or nonzero high24 ran Selector");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(3);
+            scene.f.outcome = [&](U token, fc::CandidateResultRecord& record) {
+                const U index = (token - scene.begin()) / 0x170u;
+                store(record, 0xEC, 30u - 10u * index);
+            };
+            const auto result = scene.run(site);
+            const auto winner = scene.begin() + 2u * 0x170u;
+            check(result.exit == SelectionExit::Selected && result.selected_token == winner &&
+                      scene.f.get(scene.slot(site)) == winner && scene.f.dispatched.size() == 3 &&
+                      scene.selector.qualify_calls == 3 && scene.selector.gate_calls == 3 &&
+                      &scene.f.candidate_record(winner) ==
+                          scene.f.workers.at(winner)->active_candidate &&
+                      scene.f.get(0x42505850u) == scene.f.get(0x424F4B7Cu),
+                  "multi-candidate source rank did not select the actual shared Builder record");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(3);
+            scene.f.outcome = [&](U token, fc::CandidateResultRecord& record) {
+                const U index = (token - scene.begin()) / 0x170u;
+                record[0x1B] = static_cast<std::uint8_t>(1u << index);
+                if (index == 0)
+                    record[0xCA] = 1;
+                else
+                    store(record, 0xEC, index == 1 ? 10 : 5);
+            };
+            const auto result = scene.run(site);
+            const auto winner = scene.begin() + 0x170u;
+            check(result.exit == SelectionExit::Selected && result.selected_token == winner &&
+                      scene.end() == scene.begin() + 2u * 0x170u &&
+                      scene.f.cell(scene.begin() + 0x1B) == 2 && scene.f.cell(winner + 0x1B) == 4 &&
+                      winner != scene.f.dispatched.back() && scene.selector.qualify_calls == 2 &&
+                      scene.f.cell(scene.parent + 0x8F) == 6 &&
+                      scene.f.get(SelectionScene::owner + 0x30) == SelectionScene::owner_value,
+                  "Selector used pre-compaction tokens or lost real move/destruction order");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(2);
+            seed_selection_ring(scene, 3, 1);
+            scene.f.outcome = [&](U token, fc::CandidateResultRecord& record) {
+                store(record, 0x4C, token == scene.begin() ? 3 : 4);
+                store(record, 0x50, 0xBEEF0080u);
+            };
+            const auto result = scene.run(site);
+            check(
+                result.exit == SelectionExit::Selected &&
+                    result.selected_token == scene.begin() + 0x170u &&
+                    scene.f.cell(scene.begin() + 0xC8) == 1 &&
+                    scene.f.cell(scene.begin() + 0x170u + 0xC8) == 0 &&
+                    scene.selector.qualify_calls == 2 && scene.selector.gate_calls == 1,
+                "real qualification helper did not preserve hit/miss AL with nonzero scalar high bits");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(2);
+            scene.f.outcome = [&](U token, fc::CandidateResultRecord& record) {
+                store(record, 0x4C, token == scene.begin() ? 3 : 4);
+            };
+            scene.f.put(0x425056E8u + 3u * 4u, 315);
+            scene.f.put(0x425056E8u + 4u * 4u, 320);
+            const auto result = scene.run(site);
+            check(
+                result.exit == SelectionExit::Selected &&
+                    result.selected_token == scene.begin() + 0x170u &&
+                    scene.f.cell(scene.begin() + 0xC9) == 0 &&
+                    scene.f.cell(scene.begin() + 0x170u + 0xC9) == 1 &&
+                    scene.selector.qualify_calls == 2 && scene.selector.gate_calls == 2,
+                "real entry gate and recency inputs did not publish the selected C9 in shared records");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(2);
+            constexpr U alternate = 0x62100000u;
+            scene.f.add(alternate, 12);
+            const U old_time = scene.f.get(0x424F4B7Cu);
+            bool redirected = false, fresh_time = false;
+            scene.f.after_directional_write = [&](U token, std::span<const std::uint8_t>) {
+                if (token == 0x42505850u) {
+                    redirected = true;
+                    scene.f.put(Fixture::arguments + 12u, alternate);
+                    scene.f.put(0x424F4B7Cu, old_time + 17u);
+                }
+            };
+            scene.selector.before_input = [&](char kind, U token, U) {
+                if (kind == 'g' && token == 0x424F4B7Cu)
+                    fresh_time = scene.f.get(token) == old_time + 17u;
+            };
+            const auto result = scene.run(site);
+            check(
+                redirected && fresh_time && result.exit == SelectionExit::Selected &&
+                    result.selected_token == scene.begin() &&
+                    scene.f.get(Fixture::arguments + 12u) == alternate &&
+                    scene.f.get(Fixture::arguments + 24u) == scene.descriptor() &&
+                    scene.f.get(0x42505850u) == old_time,
+                "parent rebound mutated Builder args instead of original local descriptor or reused old time");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(3);
+            seed_selection_ring(scene);
+            scene.f.outcome = [&](U token, fc::CandidateResultRecord& record) {
+                store(record, 0xEC,
+                      token == scene.begin()            ? 30
+                      : token == scene.begin() + 0x170u ? 20
+                                                        : 0);
+            };
+            bool captured_arguments = false;
+            scene.selector.before_qualify = [&](unsigned ordinal, U receiver, U index, U scalar) {
+                if (ordinal == 0) {
+                    captured_arguments = receiver == SelectionScene::qualifier && index == 3 &&
+                                         scalar == scene.f.get(scene.begin() + 0x50);
+                    scene.f.put(scene.begin() + 0x4C, 64);
+                    scene.f.put(scene.begin() + 0x50, 0);
+                    scene.f.put(scene.descriptor() + 4u, scene.begin() + 2u * 0x170u);
+                }
+            };
+            const auto result = scene.run(site);
+            check(
+                captured_arguments && result.selected_token == scene.begin() + 0x170u &&
+                    scene.selector.qualify_calls == 3 && scene.end() == scene.begin() + 2u * 0x170u &&
+                    scene.f.cell(scene.begin() + 0xC8) == 1,
+                "real helper did not retain captured args, cached first walk and fresh ranking extent");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(2);
+            seed_selection_ring(scene);
+            scene.selector.before_input = [&](char kind, U token, U) {
+                if (kind == 'w' && token == SelectionScene::qualifier + 0x1154u &&
+                    scene.selector.qualify_calls == 2)
+                    throw SelectionInputFailure{};
+            };
+            bool caught = false;
+            try {
+                (void)scene.run(site);
+            } catch (const SelectionInputFailure&) {
+                caught = true;
+            }
+            check(
+                caught && scene.f.dispatched.size() == 2 && scene.f.cell(scene.begin() + 0xC8) == 1 &&
+                    scene.f.cell(scene.begin() + 0x170u + 0xC8) == 0 &&
+                    scene.f.get(scene.slot(site)) == SelectionScene::old_selected &&
+                    scene.f.get(Fixture::arguments + 24u) == scene.descriptor() &&
+                    scene.f.get(0x42505850u) == scene.f.get(0x424F4B7Cu),
+                "real helper input failure rolled back C8/Builder/stamp/PUSH or wrote an output token");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(1);
+            scene.f.after_directional_write = [&](U token, std::span<const std::uint8_t>) {
+                if (token == scene.slot(site))
+                    scene.f.put(token, 0);
+            };
+            scene.f.before_directional_read = [&](U token, U) {
+                if (token == 0xC0u)
+                    throw SelectionInputFailure{};
+            };
+            const auto result = scene.run(site);
+            check(result.exit == SelectionExit::NoActiveSelection &&
+                      result.next_instruction == selection_next(site, result.exit) &&
+                      result.selected_token && *result.selected_token == 0 &&
+                      scene.f.get(scene.slot(site)) == 0 && scene.f.cell(scene.begin() + 0xC0) == 1,
+                  "parent did not reload its output slot or acquired record C0 after a null reload");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(2);
+            scene.f.outcome = [&](U token, fc::CandidateResultRecord& record) {
+                store(record, 0xEC, token == scene.begin() ? 0 : 1);
+            };
+            U actual_record_read{};
+            scene.f.after_directional_write = [&](U token, std::span<const std::uint8_t> bytes) {
+                if (token == scene.slot(site)) {
+                    check(word(bytes, 0) == scene.begin(),
+                          "setup did not select the expected active incumbent");
+                    scene.f.put(token, scene.begin() + 0x170u);
+                    scene.f.cell(scene.begin() + 0x170u + 0xC0) = 0;
+                }
+            };
+            scene.f.before_directional_read = [&](U token, U width) {
+                if (width == 1 && token == scene.begin() + 0x170u + 0xC0u)
+                    actual_record_read = token;
+            };
+            const auto result = scene.run(site);
+            check(result.exit == SelectionExit::NoActiveSelection &&
+                      result.selected_token == scene.begin() + 0x170u &&
+                      result.next_instruction == selection_next(site, result.exit) &&
+                      actual_record_read == scene.begin() + 0x170u + 0xC0u &&
+                      scene.f.cell(scene.begin() + 0xC0) == 1,
+                  "parent used stale Selector token or stale active state after the output-slot write");
+        }
+        {
+            ++selection_join_cases;
+            const U slot_offset = site == SelectionSite::At4147BA0C ? 0xD0u : 0xE0u;
+            SelectionScene scene(2, Fixture::arguments + 24u - slot_offset);
+            scene.selector.before_input = [&](char, U, U) {
+                check(scene.f.get(scene.slot(site)) == scene.descriptor(),
+                      "Selector PUSH did not reach the selected-slot alias before actual child input");
+                throw SelectionInputFailure{};
+            };
+            bool caught = false;
+            try {
+                (void)scene.run(site);
+            } catch (const SelectionInputFailure&) {
+                caught = true;
+            }
+            check(caught && scene.slot(site) == Fixture::arguments + 24u &&
+                      scene.f.get(scene.slot(site)) == scene.descriptor() &&
+                      scene.end() == scene.begin() + 2u * 0x170u &&
+                      scene.f.get(0x42505850u) == scene.f.get(0x424F4B7Cu),
+                  "failed Selector rolled back aliased PUSH bytes or fabricated an output token");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(1, Fixture::arguments + 24u - 0x100u);
+            bool entry = false;
+            scene.f.hook = [&](const std::string& event) {
+                if (event == "builder-frame") {
+                    entry = true;
+                    check(scene.f.get(Fixture::arguments) == 0 &&
+                              scene.f.get(Fixture::arguments + 4u) == 200,
+                          "caller eagerly captured scalarA before its aliased first PUSH0");
+                }
+            };
+            const auto result = scene.run(site);
+            check(
+                entry && result.exit == SelectionExit::Selected &&
+                    scene.parent + 0x100u == Fixture::arguments + 24u &&
+                    word(scene.f.argument_blocks.front()->bytes, 4) == 0 &&
+                    word(scene.f.argument_blocks.front()->bytes, 8) == 200 &&
+                    scene.f.get(Fixture::arguments + 24u) == scene.descriptor(),
+                "actual Builder constructor did not consume scalar words after source-order PUSH aliases");
+        }
+        {
+            ++selection_join_cases;
+            SelectionScene scene(1);
+            scene.f.put(scene.parent + 0x11Cu, scene.slot(site) - 0x30u);
+            scene.f.outcome = [](U, fc::CandidateResultRecord& record) {
+                record[0xC0] = 0;
+                record[0x1B] = 8;
+            };
+            const auto result = scene.run(site);
+            check(
+                result.exit == SelectionExit::BuilderRejected && !result.selected_token &&
+                    scene.f.get(scene.slot(site)) == SelectionScene::owner_value &&
+                    scene.selector.inputs.empty() &&
+                    scene.f.get(0x42505850u) == SelectionScene::old_stamp,
+                "marker owner-store alias did not precede AL or its prefix was replaced by old output");
+        }
+    }
+    {
+        ++selection_join_cases;
+        SelectionScene scene(0);
+        scene.f.put(WorkerFixture::clock + 0x18, 3);
+        scene.f.entity_for_first = WorkerFixture::actor;
+        configure_population_and_trace(scene.f);
+        const auto result = scene.run(SelectionSite::At4147BA0C);
+        const auto token = scene.begin();
+        const auto& worker = *scene.f.workers.at(token);
+        check(
+            result.exit == SelectionExit::Selected && result.selected_token == token &&
+                scene.f.enumerated == std::vector<U>{1, 2, 3} && scene.f.population_float_calls == 1 &&
+                worker.probe_calls == 1 && worker.trace_calls == 2 && worker.native_filter &&
+                worker.native_filter->completed_output.size() == 1 &&
+                word(worker.native_filter->completed_output[0], 0) == 0x4206D2C4u &&
+                worker.active_candidate == &scene.f.candidate_record(token),
+            "Builder/Selector corridor bypassed real enumeration/population/05 Filter/probe/trace or copied records");
+    }
+    {
+        ++selection_join_cases;
+        SelectionScene scene(0);
+        scene.f.put(WorkerFixture::clock + 0x18, 3);
+        scene.f.entity_for_first = WorkerFixture::actor;
+        configure_population_and_trace(scene.f);
+        const auto previous = scene.f.hook;
+        bool trace_failed = false;
+        scene.f.hook = [&, previous](const std::string& event) {
+            if (previous)
+                previous(event);
+            if (event == "worker:trace") {
+                trace_failed = true;
+                throw SelectionInputFailure{};
+            }
+        };
+        bool caught = false;
+        try {
+            (void)scene.run(SelectionSite::At4147FFFC);
+        } catch (const SelectionInputFailure&) {
+            caught = true;
+        }
+        const auto token = scene.begin();
+        check(
+            caught && trace_failed && scene.selector.inputs.empty() &&
+                scene.f.get(scene.slot(SelectionSite::At4147FFFC)) == SelectionScene::old_selected &&
+                scene.f.get(0x42505850u) == SelectionScene::old_stamp &&
+                scene.f.frame.dispatch.cursor == token + 0x170u &&
+                scene.f.workers.at(token)->native_filter->completed_output.size() == 1,
+            "actual Builder trace failure ran Selector, rolled back Filter/claim or wrote a parent result");
+    }
+    {
+        ++selection_join_cases;
+        SelectionScene scene(1);
+        scene.f.outcome = [](U, fc::CandidateResultRecord& record) {
+            record[0xC0] = 0;
+            record[0x1B] = 8;
+        };
+        scene.f.before_directional_read = [&](U token, U) {
+            if (token == scene.parent + 0x11Cu)
+                throw SelectionInputFailure{};
+        };
+        bool caught = false;
+        try {
+            (void)scene.run(SelectionSite::At4147BA0C);
+        } catch (const SelectionInputFailure&) {
+            caught = true;
+        }
+        check(caught && scene.end() == scene.begin() && scene.f.cell(scene.parent + 0x8F) == 8 &&
+                  scene.f.get(SelectionScene::owner + 0x30) == SelectionScene::old_owner_value &&
+                  scene.f.get(scene.slot(SelectionSite::At4147BA0C)) == SelectionScene::old_selected &&
+                  scene.selector.inputs.empty() &&
+                  scene.f.get(0x42505850u) == SelectionScene::old_stamp,
+              "marker owner-input failure reached AL/Selector or rolled back completed compaction");
+    }
+}
+}
+
+int builder_selection_source_join_main() {
+    try {
+        check(std::fegetround() == FE_TONEAREST, "nearest/even required");
+        check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "masked SSE/gradual underflow required");
+        builder_selection_source_joins();
+        builder_selection_extended_source_joins();
+        std::cout << "builder selection joins: " << checks << " checks passed; " << selection_join_cases
+                  << " cases\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "builder selection joins failed after " << checks << " checks: " << e.what()
+                  << '\n';
+        return 1;
+    }
+}
+
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--selection-source-join")
+        return builder_selection_source_join_main();
+    if (argc != 1) {
+        std::cerr << "unexpected candidate builder fixture arguments\n";
+        return 2;
+    }
     try {
         check(std::fegetround() == FE_TONEAREST, "nearest/even required");
         check((_mm_getcsr() & 0xFFC0u) == 0x1F80u, "masked SSE/gradual underflow required");

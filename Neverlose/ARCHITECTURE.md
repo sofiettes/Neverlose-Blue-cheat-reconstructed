@@ -25,6 +25,9 @@ give the measured outcomes and the limits of each run.
 | Question | Interface | Implementation | Example |
 | --- | --- | --- | --- |
 | What can a text listener see after import? | [Typed fields and callbacks](include/fc/text_setting_import.hpp) | [Binding rebuild and notification](src/text_setting_import.cpp) | [Import tests](tests/text_setting_import_tests.cpp) |
+| What remains when a text field conversion stops? | [Stop and field](include/fc/text_setting_fields.hpp) | [Synthetic field reader](src/text_setting_fields.cpp) | [Partial rows and callbacks](tests/text_setting_fields_tests.cpp) |
+| How does the worker call the condition, member and filter helpers? | [Worker inputs](include/fc/point_worker.hpp) | [Worker](src/point_worker.cpp) | [Call order and tests](research-tools/WORKER_CALLS.md) |
+| Which candidates reach the selector? | [Caller inputs and results](include/fc/candidate_selection_corridor.hpp) | [Construction and selection](src/candidate_selection_corridor.cpp) | [Builder tests](tests/candidate_builder_tests.cpp) |
 | How do I read a record? | [Resolver](include/fc/resolver.hpp) | [Record access](src/resolver.cpp) | [Resolver tests](tests/resolver_tests.cpp) |
 | Which snapshot does a replay use? | [Replay input](include/fc/resolver_replay.hpp) | [Replay](src/resolver_replay.cpp) | [Synthetic snapshots](tests/resolver_replay_tests.cpp) |
 | What changes a matrix row? | [Preparation](include/fc/resolver_preparation.hpp) | [Preparation steps](src/resolver_preparation.cpp) | [Paired cases](tests/projection_output_cases.hpp) |
