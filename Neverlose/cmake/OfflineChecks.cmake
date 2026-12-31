@@ -25,6 +25,9 @@ foreach(component IN ITEMS
 endforeach()
 
 fc_register_offline_check(features.straight_throw fc_straight_throw_tests)
+fc_register_offline_check(research.text_setting_import fc_text_setting_import_tests)
+fc_register_offline_check(research.text_setting_replay fc_text_setting_replay)
+fc_register_offline_check(foundation.contracts fc_foundation_tests)
 if(NOT FC_BUILD_FULL_CORE)
   fc_register_offline_check(research.uniform_random_base fc_uniform_random_base_tests)
 endif()

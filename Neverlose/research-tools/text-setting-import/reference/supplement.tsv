@@ -1,0 +1,11 @@
+case	landmarks	lock_boundaries	final_capacity	error_id	last_observed_control_write
+null-collection	clear,value,continuation,base,set7f,destroy,lookup,passes,sync,unregister,slot40,entry40,snapshot,restore,gate,slot58,notify,return	control+,control-,control+,control-,manager+,manager-,control+,control-	4	-	0x41aca2d2:0x7e:1
+scalar-collection	clear,value,copy-value,continuation,base,set7f,destroy,lookup,exception	control+	4	305	0x41ac8726:0x84:4
+bad-key-in-second	value,copy-value,continuation,base,set7f,destroy,lookup,read-bind,exception	control+	4	302	0x41ac8c7c:0x84:4
+bad-new-value	value,copy-value,continuation,base,set7f,destroy,lookup,read-bind,wrong-string,throw302,exception	control+	4	302	0x41ac8c7c:0x84:4
+duplicate-registration	value,continuation,base,set7f,destroy,lookup,read-bind,passes,sync,register,slot40,entry40,snapshot,restore,gate,slot58,notify,return	control+,control-,control+,control-,manager+,manager-,control+,control-	4	-	0x41aca2d2:0x7e:1
+long-old-rank	value,copy-value,continuation,base,set7f,destroy,lookup,read-bind,passes,grow-rank,rank,sync,register,slot40,entry40,snapshot,restore,gate,slot58,notify,return	control+,control-,control+,control-,manager+,manager-,control+,control-	4	-	0x41aca2d2:0x7e:1
+long-old-zero	value,copy-value,continuation,base,set7f,destroy,lookup,read-bind,passes,grow-zero,zero,sync,register,slot40,entry40,snapshot,restore,gate,slot58,notify,return	control+,control-,control+,control-,manager+,manager-,control+,control-	4	-	0x41aca2d2:0x7e:1
+child-reoverride-at-sync	value,copy-value,continuation,base,74,set7f,destroy,lookup,read-bind,passes,zero,sync,register,slot40,entry40,clear40,snapshot,restore,gate,slot58,notify,return	control+,control-,control+,control-,manager+,manager-,control+,control-	4	-	0x41aca2d2:0x7e:1
+direct-suppressed	entry40,clear40,snapshot,zero40,zero40,restore,gate	control+,control-	4	-	0x41a92f50:0xcc:4
+colliding-text	clear,value,copy-value,continuation,base,78,74,set7f,destroy,lookup,read-bind,passes,rank,sync,register,slot40,entry40,snapshot,restore,gate,slot58,notify,return	control+,control-,control+,control-,manager+,manager-,control+,control-	4	-	0x41aca2d2:0x7e:1

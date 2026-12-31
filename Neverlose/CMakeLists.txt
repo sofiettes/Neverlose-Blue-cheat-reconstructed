@@ -107,6 +107,7 @@ if(MSVC)
   endif()
 endif()
 set(FC_ORDINARY_COMPONENTS
+  text_setting_import
   point_scalar
   point_scalar_loss
   point_scalar_target_gate
@@ -192,6 +193,8 @@ foreach(component IN LISTS FC_ORDINARY_COMPONENTS)
     endif()
   endif()
 endforeach()
+target_include_directories(fc_text_setting_import PUBLIC recovered/ui-controls)
+target_compile_features(fc_text_setting_import PUBLIC cxx_std_20)
 target_link_libraries(fc_point_pose_count PUBLIC fc_point_ray_test)
 target_link_libraries(fc_point_policy_adjust PUBLIC fc_point_ray_test)
 target_link_libraries(fc_point_calculation_gates PUBLIC fc_candidate_geometry)
@@ -304,10 +307,12 @@ endif()
 if(BUILD_TESTING)
   add_subdirectory(recovered)
   add_executable(fc_straight_throw_tests tests/straight_throw_tests.cpp)
+  add_executable(fc_foundation_tests tests/foundation_tests.cpp)
   if(FC_BUILD_FULL_CORE)
     target_link_libraries(fc_straight_throw_tests PRIVATE fc_core)
+    target_link_libraries(fc_foundation_tests PRIVATE fc_core)
   else()
-    # Share the existing mock Core and ordinary generator across both tests.
+    # The existing config/lifecycle fixture also needs no exponent calls.
     # Exponent calls require the separate, excluded table.
     add_library(fc_test_core_without_exp STATIC
       src/config.cpp src/core.cpp src/bruteforce.cpp src/records.cpp src/uniform_random.cpp)
@@ -315,6 +320,7 @@ if(BUILD_TESTING)
     target_include_directories(fc_test_core_without_exp PUBLIC recovered/ui-controls)
     target_link_libraries(fc_test_core_without_exp PUBLIC fc_straight_throw)
     target_link_libraries(fc_straight_throw_tests PRIVATE fc_test_core_without_exp)
+    target_link_libraries(fc_foundation_tests PRIVATE fc_test_core_without_exp)
     add_executable(fc_uniform_random_base_tests tests/uniform_random_tests.cpp)
     target_link_libraries(fc_uniform_random_base_tests PRIVATE fc_test_core_without_exp)
     if(MSVC)
@@ -328,10 +334,8 @@ if(BUILD_TESTING)
     target_compile_options(fc_straight_throw_tests PRIVATE /W4 /permissive- /EHsc /fp:strict)
   endif()
   add_test(NAME features.straight_throw COMMAND fc_straight_throw_tests)
-  if(FC_BUILD_FULL_CORE)
-  add_executable(fc_foundation_tests tests/foundation_tests.cpp)
-  target_link_libraries(fc_foundation_tests PRIVATE fc_core)
   add_test(NAME foundation.contracts COMMAND fc_foundation_tests)
+  if(FC_BUILD_FULL_CORE)
   add_executable(fc_bruteforce_owned_tests tests/bruteforce_owned_tests.cpp)
   target_link_libraries(fc_bruteforce_owned_tests PRIVATE fc_core)
   add_test(NAME foundation.bruteforce_owned COMMAND fc_bruteforce_owned_tests)
@@ -2991,6 +2995,17 @@ endif()
 # FC_RUNTIME_MATH_CONTEXT_ALLOCATION_SOURCE_END
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+if(BUILD_TESTING)
+  set(text_reference "${CMAKE_CURRENT_SOURCE_DIR}/research-tools/text-setting-import/reference")
+  add_executable(fc_text_setting_replay "${text_reference}/replay.cpp")
+  target_link_libraries(fc_text_setting_replay PRIVATE fc_text_setting_import)
+  if(MSVC)
+    target_compile_options(fc_text_setting_replay PRIVATE /W4 /WX /permissive- /EHsc)
+  endif()
+  add_test(NAME research.text_setting_replay
+    COMMAND "${Python3_EXECUTABLE}" -B "${text_reference}/verify.py" "$<TARGET_FILE:fc_text_setting_replay>")
+endif()
 
 # FC_RUNTIME_MATH_CONTEXT_COMPOSED_SOURCE_BEGIN
 add_library(fc_runtime_math_context_composed_source STATIC

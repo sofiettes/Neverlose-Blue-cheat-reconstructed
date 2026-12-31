@@ -46,7 +46,7 @@ the source layers and terms, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Offline component tests
 
-I grouped 48 Win32 Release tests under `fc_offline_checks`. From the
+With full Core disabled, `fc_offline_checks` groups 51 Win32 tests. From the
 repository root, use a separate build directory for this configuration.
 
 ```powershell
@@ -58,13 +58,42 @@ ctest --test-dir $build -C Release -L '^offline$' --no-tests=error --output-on-f
 
 The [target list](cmake/OfflineChecks.cmake) pairs each dependency with
 its CTest label. It covers the resolver and anti-aim models, projection,
-prediction, point calculations, random samples and the straight throw
-fixture. The ordinary random stream test uses the mock core with exponent
-calls excluded. The default smoke build stays small.
+prediction, point calculations, random samples, straight throws, text
+setting import and configuration lifecycles. The random stream and
+foundation tests share a mock core that excludes exponent calls.
+The default smoke build still runs five tests.
 
 For individual experiments, see the [source map](ARCHITECTURE.md#offline-models-and-tests).
 The [published comparison tables](research-tools/offline-results/README.md)
 also have Python tests that run without Visual Studio.
+
+## Text setting import
+
+I use the [text model](research-tools/text-setting-import/README.md) to
+check what happens after a value is read. The [replay](research-tools/text-setting-import/reference/README.md)
+compares the model with saved synthetic observations. The existing
+`foundation.contracts` suite tests configuration and mock lifecycles
+independently. These checks leave the `FCFG/1` reader and export behavior unchanged.
+
+Run the four related tests from the repository root in PowerShell.
+
+```powershell
+$b = "Neverlose/build/text-x86"
+cmake -S Neverlose -B $b -G "Visual Studio 17 2022" -A Win32 -DBUILD_TESTING=ON -DFC_BUILD_FULL_CORE=OFF
+if ($LASTEXITCODE) { throw "Configure failed" }
+$targets = "fc_text_setting_import_tests", "fc_text_setting_replay", "recovered_text_setting_tests", "fc_foundation_tests"
+$match = '^(research\.text_setting_(import|replay)|recovered_text_setting_tests|foundation\.contracts)$'
+foreach ($cfg in "Release", "Debug") {
+    cmake --build $b --config $cfg --target @targets --parallel 4
+    if ($LASTEXITCODE) { throw "$cfg build failed" }
+    ctest --test-dir $b -C $cfg -R $match --no-tests=error --output-on-failure
+    if ($LASTEXITCODE) { throw "$cfg tests failed" }
+}
+```
+
+The original `recovered_text_setting_tests` suite keeps its `recovered-model`
+label. The other three run under `offline`. To build just the library,
+use `--target fc_text_setting_import`. It also builds with `BUILD_TESTING=OFF`.
 
 ## Prerequisites
 
